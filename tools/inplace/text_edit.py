@@ -1,0 +1,335 @@
+"""In-place text edits on a PDF: wording changes only, the format stays the source's. For each approved edit it finds
+the old text in its line (case-sensitive), removes the glyphs from the match to the end of the line, and writes the
+new text back on the same baseline in Trebuchet (Windows fonts), keeping every character's size, colour, weight and
+the line's letter spacing. If the new line would run past the paragraph's measure, the rest of the paragraph is
+re-wrapped onto its own baselines (one extra line is added below only if the space is free). Graphics and images are
+never touched. The edit is written in the source span's own font when an installed file matches (Trebuchet, Gotham
+Book/Light/Medium, Calibri, Arial); otherwise it is NOT DONE with "UNSUPPORTED FONT" (triage routes the page to T2).
+
+Usage: python -P tools/inplace/text_edit.py <in.pdf> <out.pdf> <change-map.md | edits.json>
+From a change map: rows "| ID | page | ... | Original | Proposed | Type | ... | Approved |". Split rows (L-002 /
+L-002b) are each a one-line edit. Image-text rows ("(image text)") are reported as SKIPPED.
+Capitals: the source's are kept (keep_case). A row with "[exact-case]" in any cell (JSON: "exact_case": true) applies
+the Proposed capitals exactly: product names with the name map's official capitals (CLAUDE.md 2026-12-03).
+"""
+import json, re, sys
+import pymupdf
+
+import os
+FONT_DIRS = ['C:/Windows/Fonts', os.path.expandvars('%LOCALAPPDATA%/Microsoft/Windows/Fonts')]
+FILES = {os.path.splitext(f)[0].lower(): os.path.join(d, f) for d in FONT_DIRS if os.path.isdir(d) for f in os.listdir(d)
+         if f.lower().endswith(('.ttf', '.otf'))}
+FAMILIES = {  # family -> {(bold, italic): installed file stem}; the edit is written in the source's own font when installed
+    'trebuchet': {(False, False): 'trebuc', (True, False): 'trebucbd', (False, True): 'trebucit', (True, True): 'trebucbi'},
+    'calibri': {(False, False): 'calibri', (True, False): 'calibrib', (False, True): 'calibrii', (True, True): 'calibriz'},
+    'arial': {(False, False): 'arial', (True, False): 'arialbd', (False, True): 'ariali', (True, True): 'arialbi'},
+}
+_CACHE = {}
+
+
+def font_of(span):
+    """(fontfile, pdf font name, Font) for a source span, or None when no installed file matches (report, never
+    substitute: a different font on one word is a visible defect -> T2 / Manual, FINAL-PLAN §3)."""
+    n = span['font'].split('+')[-1].lower().replace(' ', '').replace('-', '')
+    bold = bool(span['flags'] & 16) or 'bold' in n or 'black' in n
+    italic = bool(span['flags'] & 2) or 'italic' in n or 'oblique' in n
+    stem = None
+    if 'gotham' in n and not italic:
+        w = 'light' if 'light' in n else 'medium' if 'medium' in n else 'bold' if bold else 'book'
+        stem = ('gothamnarrow-' if 'narrow' in n else 'gotham-') + w
+    for fam, files in FAMILIES.items():
+        if fam in n: stem = files[(bold, italic)]
+    if not stem or stem not in FILES: return None
+    if stem not in _CACHE: _CACHE[stem] = (FILES[stem], 'F' + re.sub(r'\W', '', stem)[:12], pymupdf.Font(fontfile=FILES[stem]))
+    return _CACHE[stem]
+
+
+def edits_from_map(path):
+    rows = []
+    for line in open(path, encoding='utf-8'):
+        c = [x.strip() for x in line.split('|')]
+        if len(c) < 10 or not re.match(r'^(N|L)-\d+[a-z]?$', c[1]) or c[-2] != 'Approved': continue
+        rid, page, orig, prop = c[1], c[2], c[4], c[5]
+        if any('[outlined]' in x for x in c): rows.append({'id': rid, 'skip': 'outlined text: outline_text.py'}); continue
+        if not page.isdigit() or orig.startswith('('): rows.append({'id': rid, 'skip': 'image text, not live text'}); continue
+        fit = ' '.join(re.findall(r'\[fit:([a-z-]+)\]', ' '.join(c)))
+        rows.append({'id': rid, 'page': int(page), 'old': orig, 'new': prop, 'fit': fit, 'line': c[3],
+                     'exact_case': any('[exact-case]' in x.lower() for x in c)})
+    return rows
+
+
+def keep_case(old, new, caps=None):
+    """User 2026-12-03: the source's capitalisation is format, not wording. ALL-CAPS stays all caps; a word that is
+    in the source keeps the source's casing; only new/changed words come from the map."""
+    if caps is None: caps = any(c.isalpha() for c in old) and old.upper() == old   # caps: judged on the whole source line
+    if caps: return new.upper()
+    olds = [w for w in re.findall(r'[A-Za-z0-9™®]+', old)]
+    out, k = [], 0
+    for tok in re.split(r'([A-Za-z0-9™®]+)', new):
+        hit = next((j for j in range(k, len(olds)) if olds[j].lower() == tok.lower()), None) if tok else None
+        if hit is not None: out.append(olds[hit]); k = hit + 1
+        else: out.append(tok)
+    return ''.join(out)
+
+
+assert keep_case('NETWORK FABRIC', 'Network Fabric') == 'NETWORK FABRIC'
+assert keep_case('Key Use Cases', 'Key use cases') == 'Key Use Cases'
+assert keep_case('First time right deployment', 'First-time-right deployment') == 'First-time-right deployment'
+assert keep_case('IZO™+ Multi Cloud Connect', 'Tata Communications Multi Cloud Connect') == 'Tata Communications Multi Cloud Connect'
+assert keep_case('IZO™+', 'Tata Communications', caps=False) == 'Tata Communications'  # fragment of a mixed-case line (A's fix)
+
+
+def width(chars):
+    return sum(font_of(s)[2].text_length(ch, s['size']) for ch, s in chars)
+
+
+def lines_of(page):
+    out = []
+    for b in page.get_text('dict')['blocks']:
+        for ln in b.get('lines', []):
+            spans = [s for s in ln['spans'] if s['text']]
+            if spans: out.append(spans)
+    return out
+
+
+def tracking(spans):
+    """Extra advance per character the source line uses (letter spacing / justification)."""
+    chars = [(ch, s) for s in spans for ch in s['text']]
+    natural = width(chars)
+    real = spans[-1]['bbox'][2] - spans[0]['origin'][0]
+    return (real - natural) / max(1, len(chars) - 1) if abs(real - natural) > 0.3 else 0.0
+
+
+def following(lines, spans):
+    """Lines that continue the same paragraph below `spans`: same left edge (or the paragraph's), same size."""
+    size, y, x = spans[0]['size'], spans[0]['origin'][1], spans[0]['origin'][0]
+    out = []
+    while True:
+        nxt = [l for l in lines if abs(l[0]['size'] - size) < 0.2 and 0.9 * size < l[0]['origin'][1] - y < 1.9 * size
+               and abs(l[0]['origin'][0] - x) < 3]
+        if not nxt: return out
+        l = min(nxt, key=lambda l: l[0]['origin'][1]); out.append(l); y = l[0]['origin'][1]
+
+
+def band(x0, x1, s):
+    """Redaction area for one line: a thin strip through the letters' middle. The full bbox of a tightly set line
+    overlaps the next line's glyphs, and the redaction then deletes that line too (whitepaper p6 "Connect (MCC)")."""
+    oy = s['origin'][1]
+    return pymupdf.Rect(x0, oy - 0.6 * s['size'], x1, oy - 0.2 * s['size'])
+
+
+def draw(page, x, y, chars, tc):
+    for ch, s in chars:
+        if not ch.strip('\r\n'): continue   # insert_text fails on '' and on a bare line break
+        ff, fname, fo = font_of(s)
+        col = tuple(((s['color'] >> sh) & 255) / 255 for sh in (16, 8, 0))
+        page.insert_text((x, y), ch, fontsize=s['size'], fontfile=ff, fontname=fname, color=col)
+        x += fo.text_length(ch, s['size']) + tc
+
+
+def layout(stream, x0, para_x, measure, tc, k=1.0):
+    """Wrap (char, span) stream onto lines within the measure at size scale k: (lines, None) or (None, reason)."""
+    if k != 1.0:
+        scaled = {}
+        stream = [(ch, scaled.setdefault(id(s), dict(s, size=s['size'] * k))) for ch, s in stream]
+    words, cur = [], []
+    for c in stream:
+        if c[0] == ' ': words.append(cur); cur = []
+        else: cur.append(c)
+    words.append(cur)
+    out, cur_line = [], []
+    space = lambda s: font_of(s)[2].text_length(' ', s['size']) + tc
+    for w in words:
+        if not w: continue
+        need = (space(w[0][1]) if cur_line else 0) + width(w) + tc * len(w)
+        start = x0 if not out else para_x
+        if cur_line and start + width(cur_line) + tc * len(cur_line) + need > measure:
+            out.append(cur_line); cur_line = []
+        if cur_line: cur_line.append((' ', w[0][1]))
+        cur_line += w
+    out.append(cur_line)
+    if x0 + width(out[0]) + tc * len(out[0]) > measure + 1 or any(para_x + width(l) + tc * len(l) > measure + 1 for l in out[1:]):
+        return None, 'overflow: a word is wider than the measure'
+    return out, None
+
+
+_PAGE = {}  # per-page cache of drawings and text lines (get_drawings is slow on vector-heavy pages); cleared on each edit
+
+
+def cached(page):
+    k = (id(page.parent), page.number)
+    if k not in _PAGE:
+        _PAGE[k] = dict(rects=[d['rect'] for d in page.get_drawings()],
+                        lines=[(pymupdf.Rect(ln['bbox']), ''.join(x['text'] for x in ln['spans']))
+                               for b in page.get_text('dict')['blocks'] for ln in b.get('lines', [])])
+    return _PAGE[k]
+
+
+def area_free(page, r, text_only=False):
+    """No text and (unless text_only) no vector shape inside r (a background that covers the whole area doesn't count)."""
+    c = cached(page)
+    if any(t.strip() and lr.intersects(r) for lr, t in c['lines']): return False
+    return text_only or not any(d.intersects(r) and not d.contains(r) for d in c['rects'])
+
+
+def free_right(page, spans):
+    """Right edge a one-line label can grow to: the next text on its band, else the page margin (mirror of its left)."""
+    b = pymupdf.Rect(spans[0]['bbox'][0], spans[0]['bbox'][1], spans[-1]['bbox'][2], spans[-1]['bbox'][3])
+    edge = page.rect.width - max(b.x0, 20)
+    for r, t in cached(page)['lines']:
+        if r.x0 >= b.x1 - 1 and r.y0 < b.y1 and r.y1 > b.y0 and t.strip(): edge = min(edge, r.x0 - 6)
+    return edge
+
+
+def exact_first(lines, old):
+    """Lines whose whole text is `old` come first (a one-line call-out beats the same words inside a paragraph);
+    otherwise the page order is kept (stable sort)."""
+    return sorted(lines, key=lambda l: ''.join(s['text'] for s in l).strip() != old)
+
+
+def cell_layout(page, spans, rest, stream, x0, para_x, measure, tc, lead, fit):
+    """[fit:cell] (dc p3 table header "IZO™ DC Dynamic / Connectivity" needs 3 lines): the smallest shape that holds
+    the paragraph is its cell; if only this paragraph is in it, lay the text out inside the cell (same left padding
+    on the right), centred vertically. (lines, scale, first baseline) or None. Never leaves the cell."""
+    para = [spans] + rest
+    box = pymupdf.Rect(min(l[0]['bbox'][0] for l in para), min(l[0]['bbox'][1] for l in para),
+                       max(l[-1]['bbox'][2] for l in para), max(l[0]['bbox'][3] for l in para))
+    cells = [r for r in cached(page)['rects'] if r.contains(box) and r.get_area() < 0.2 * page.rect.get_area() and r.height >= box.height]
+    if not cells or x0 > para_x + 0.5: return None   # only an edit at the start of the paragraph's first line
+    cell = +min(cells, key=lambda r: r.get_area())
+    # a fill can run on under the next cell (drawn on top): the cell ends where the next shape or text column starts
+    for r in cached(page)['rects']:
+        if box.x1 < r.x0 < cell.x1 and r.y0 < cell.y1 and r.y1 > cell.y0: cell.x1 = r.x0
+    for lr, t in cached(page)['lines']:
+        if t.strip() and box.x1 < lr.x0 < cell.x1 and lr.y0 < cell.y1 and lr.y1 > cell.y0: cell.x1 = lr.x0 - 6
+    mine = [pymupdf.Rect(l[0]['bbox'][0], l[0]['bbox'][1], l[-1]['bbox'][2], l[0]['bbox'][3]) for l in para]
+    if any(t.strip() and lr.intersects(cell) and not any(lr.intersects(m) for m in mine) for lr, t in cached(page)['lines']): return None
+    size = spans[0]['size']
+    right = cell.x1 - (para_x - cell.x0)   # the cell, not the old line ends, is the measure here
+    for k in ([1.0] + [round(1 - 0.03 * j, 2) for j in range(1, 6)] if 'shrink' in fit else [1.0]):
+        lines_out, why = layout(stream, x0, para_x, right, tc, k)
+        if why: continue
+        h = lead * k * (len(lines_out) - 1) + size * k
+        y = cell.y0 + (cell.height - h) / 2 + 0.78 * size * k
+        if y - 0.78 * size * k >= cell.y0 + 1 and y + lead * k * (len(lines_out) - 1) + 0.22 * size * k <= cell.y1 - 1:
+            return lines_out, k, y
+    return None
+
+
+def anchor(doc, edits):
+    """Pin each edit to its source line: the row's Line id (P3.L34) counted on the unedited page -> that line's origin.
+    After an earlier edit on the page the line order changes, and the first match can be another line (dc p3:
+    N-004's table cell edit landed on the title)."""
+    lines = {}
+    for e in edits:
+        m = re.match(r'P(\d+)\.L(\d+)$', e.get('line') or '')
+        if 'skip' in e or not m or int(m[1]) != e['page']: continue
+        ls = lines.setdefault(e['page'], lines_of(doc[e['page'] - 1]))
+        k = int(m[2]) - 1
+        if k < len(ls) and e['old'] in ''.join(s['text'] for s in ls[k]): e['at'] = ls[k][0]['origin']
+
+
+def apply_edit(page, e):
+    lines = lines_of(page)
+    order = exact_first(lines, e['old'])
+    if e.get('at'):   # the anchored line first; others only when it is gone (e.g. a second-line part already redrawn)
+        d = lambda l: abs(l[0]['origin'][0] - e['at'][0]) + abs(l[0]['origin'][1] - e['at'][1])
+        near = [l for l in order if d(l) < 3]
+        order = near + [l for l in order if d(l) >= 3] if near else order
+    for spans in order:
+        text = ''.join(s['text'] for s in spans)
+        i = text.find(e['old'])
+        if i < 0: continue
+        if not e.get('exact_case'):
+            e = dict(e, new=keep_case(e['old'], e['new'], any(c.isalpha() for c in text) and text.upper() == text))
+        if e['old'] == e['new']: return 'unchanged (case-only change, source capitals kept)'
+        rest = following(lines, spans)
+        missing = {s['font'] for l in [spans] + rest for s in l if not font_of(s)}
+        if missing: return 'UNSUPPORTED FONT (no installed file): ' + ', '.join(sorted(missing))
+        chars = [(ch, s) for s in spans for ch in s['text']]
+        x0 = spans[0]['origin'][0] + width(chars[:i]) + tracking(spans) * i
+        y = spans[0]['origin'][1]
+        tc = tracking(spans)
+        # new tail, each character keeping the style of the source character it replaces
+        old_tail = chars[i:]
+        new_tail = []
+        for k, ch in enumerate(e['new']):
+            src = old_tail[min(k, len(e['old']) - 1)][1]
+            new_tail.append((ch, src))
+        new_tail += old_tail[len(e['old']):]
+        measure = max([spans[-1]['bbox'][2]] + [l[-1]['bbox'][2] for l in rest]) + 0.5
+        right = spans[-1]['bbox'][2]
+        if not rest or spans[0]['size'] >= 12:  # a label or heading may grow into free space (never a body column)
+            measure = max(measure, min(free_right(page, l) for l in [spans] + rest))
+        redact = [band(x0 - 0.2, right + 0.5, spans[0])] + [band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in rest]
+        if x0 + width(new_tail) + tc * len(new_tail) <= measure:  # fits on its own line: only that line changes
+            page.add_redact_annot(redact[0]); page.apply_redactions(images=0, graphics=0, text=0); _PAGE.clear()
+            draw(page, x0, y, new_tail, tc)
+            return 'applied' if x0 + width(new_tail) + tc * len(new_tail) <= right + 1 else 'applied (line longer, into free space)'
+        para_x = rest[0][0]['origin'][0] if rest else spans[0]['origin'][0]
+        lead = (rest[0][0]['origin'][1] - y) if rest else 1.2 * spans[0]['size']
+        stream = list(new_tail)
+        for l in rest: stream.append((' ', l[0])); stream += [(ch, s) for s in l for ch in s['text']]
+        fit = e.get('fit', '')
+        # Laid out first; nothing is removed unless the result fits (an edit that doesn't fit is NOT DONE, no text lost).
+        # fit options (change-map Reason cell, chosen by the advisor): [fit:shrink] scales the paragraph down to 85 %;
+        # [fit:extra-lines] lets up to 2 extra lines sit over graphics/photos (never over text).
+        why = None
+        for k in ([1.0] + [round(1 - 0.03 * j, 2) for j in range(1, 6)] if 'shrink' in fit else [1.0]):
+            lines_out, why = layout(stream, x0, para_x, measure, tc, k)
+            if why: continue
+            extra = len(lines_out) - len(rest) - 1
+            if extra > 2: why = f'overflow: needs {extra} extra lines'; continue
+            if extra > 0:
+                below = pymupdf.Rect(para_x, y + lead * k * len(rest) + 0.3 * lead, measure, y + lead * k * (len(rest) + extra) + 0.3 * lead)
+                if not area_free(page, below, text_only='extra-lines' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
+            break
+        if why and 'cell' in fit:   # [fit:cell]: re-set the paragraph vertically centred inside its table cell
+            got = cell_layout(page, spans, rest, stream, x0, para_x, measure, tc, lead, fit)
+            if got: lines_out, k, y = got; why = None
+        if why: return why + (' (fit options tried: ' + fit + ')' if fit else '')
+        for r in redact: page.add_redact_annot(r)
+        page.apply_redactions(images=0, graphics=0, text=0); _PAGE.clear()
+        for n, ln in enumerate(lines_out):
+            draw(page, x0 if n == 0 else para_x, y + lead * k * n, ln, tc)
+        out = lines_out
+        if k < 1: return f'applied (paragraph set at {k:.0%} size on {len(out)} lines, fit:shrink)'
+        if len(out) == 1: return 'applied' if x0 + width(out[0]) <= right + 1 else 'applied (line longer, into free space)'
+        return f'applied (paragraph re-wrapped onto {len(out)} lines)'
+    return None
+
+
+def fix_hyphens(doc):
+    """Trebuchet's hyphen glyph serves U+002D and U+2010; the embedded font's text map picks U+2010, so copy/search
+    (and our content checks) would see a different character. Map it back to the plain hyphen the source uses."""
+    for x in range(1, doc.xref_length()):
+        if doc.xref_get_key(x, 'Type')[1] != '/Font' or doc.xref_get_key(x, 'ToUnicode')[0] != 'xref': continue
+        tu = int(doc.xref_get_key(x, 'ToUnicode')[1].split()[0])
+        s = doc.xref_stream(tu)
+        if re.search(rb'<2010>', s): doc.update_stream(tu, re.sub(rb'<2010>', b'<002D>', s))
+
+
+def main(src, dst, spec):
+    edits = edits_from_map(spec) if spec.endswith('.md') else json.load(open(spec, encoding='utf-8'))
+    doc = pymupdf.open(src)
+    done, missing, skipped = [], [], []
+    anchor(doc, edits)
+    for e in edits:
+        if 'skip' in e: skipped.append(f"{e['id']}: {e['skip']}"); continue
+        r = apply_edit(doc[e['page'] - 1], e)
+        bad = not r or r.startswith(('UNSUPPORTED', 'overflow'))
+        (missing if bad else done).append(f"{e['id']} p{e['page']}: {e['old']!r} -> {e['new']!r}  {r or 'not found'}")
+    doc.subset_fonts()
+    fix_hyphens(doc)
+    doc.save(dst, garbage=3, deflate=True)
+    print(f'applied {len(done)}, not found {len(missing)}, skipped {len(skipped)} -> {dst}')
+    for t in done: print('  OK       ', t)
+    for t in missing: print('  NOT DONE ', t)
+    for t in skipped: print('  SKIPPED  ', t)
+
+
+if __name__ == '__main__':
+    L = lambda t: [{'text': t}]
+    assert exact_first([L('and business continuity disciplines'), L('business continuity ')], 'business continuity')[0] == L('business continuity ')
+    assert exact_first([L('a b'), L('b')], 'x') == [L('a b'), L('b')]
+    main(*sys.argv[1:4])

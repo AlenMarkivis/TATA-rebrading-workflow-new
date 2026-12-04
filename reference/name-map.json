@@ -1,0 +1,4436 @@
+{
+ "builtAt": "2026-11-26T07:33:28.523Z",
+ "portalNameMap": "1.1, 21 November 2026",
+ "approvedNames": [
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Private Line",
+   "refs": [
+    "our Private Line Offering",
+    "the Private Line Solution",
+    "our Managed Private Line Service",
+    "the Enterprise Private Line Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R2"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications DC Dynamic Connectivity",
+   "refs": [
+    "our DC Dynamic Connectivity Offering",
+    "the DC Dynamic Connectivity Solution",
+    "our Managed DC Dynamic Connectivity Service",
+    "the Enterprise DC Dynamic Connectivity Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R3"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Internet Access Service",
+   "refs": [
+    "our Enterprise Internet Service",
+    "the Dedicated Internet Connectivity Solution",
+    "our Business Internet Access",
+    "the Managed Internet Service",
+    "the High-Performance Internet Connection"
+   ],
+   "ref": "Nomenclature!All Products!R4"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications IP Transit/ DIA",
+   "refs": [
+    "our IP Transit/ DIA Offering",
+    "the IP Transit/ DIA Solution",
+    "our Managed IP Transit/ DIA Service",
+    "the Enterprise IP Transit/ DIA Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R5"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Global VPN",
+   "refs": [
+    "our global Private Network",
+    "the Managed VPN Service",
+    "our Secure Enterprise WAN",
+    "the Private Connectivity Solution",
+    "the global Business Network"
+   ],
+   "ref": "Nomenclature!All Products!R6"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Multi Cloud Connect",
+   "refs": [
+    "our Multi Cloud Connect Offering",
+    "the Multi Cloud Connect Environment",
+    "our Managed Multi Cloud Connect Service",
+    "the Enterprise Multi Cloud Connect Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R7"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Global Internet WAN",
+   "refs": [
+    "our global Internet WAN Offering",
+    "the global Internet WAN Solution",
+    "our Managed global Internet WAN Service",
+    "the Enterprise global Internet WAN Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R8"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Managed Wi-Fi & LAN",
+   "refs": [
+    "our Managed Wi-Fi & LAN Offering",
+    "the Managed Wi-Fi & LAN Solution",
+    "our Managed Managed Wi-Fi & LAN Service ⚠ portal R-6.3: do not use",
+    "the Enterprise Managed Wi-Fi & LAN Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R9"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Enterprise Broadband",
+   "refs": [
+    "our Enterprise Broadband Offering",
+    "the Enterprise Broadband Solution",
+    "our Managed Enterprise Broadband Service",
+    "the Enterprise Enterprise Broadband Capability ⚠ portal R-6.3: do not use",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R10"
+  },
+  {
+   "portfolio": "Network",
+   "name": "Tata Communications Multi Cloud Network",
+   "refs": [
+    "our Multi Cloud Network Offering",
+    "the Multi Cloud Network Environment",
+    "our Managed Multi Cloud Network Service",
+    "the Enterprise Multi Cloud Network Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R11"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Cloud",
+   "refs": [
+    "our Enterprise Cloud Portfolio",
+    "the Unified Cloud Environment",
+    "our Cloud-to-Edge Platform",
+    "the Enterprise Cloud Foundation",
+    "our Managed Cloud Ecosystem"
+   ],
+   "ref": "Nomenclature!All Products!R12"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Cloud IaaS",
+   "refs": [
+    "our Cloud IaaS Offering",
+    "the Cloud IaaS Environment",
+    "our Managed Cloud IaaS Service",
+    "the Enterprise Cloud IaaS Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R13"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Cloud Storage",
+   "refs": [
+    "our Cloud Storage Offering",
+    "the Cloud Storage Environment",
+    "our Managed Cloud Storage Service",
+    "the Enterprise Cloud Storage Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R14"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Speciality Cloud",
+   "refs": [
+    "our Speciality Cloud Offering",
+    "the Speciality Cloud Environment",
+    "our Managed Speciality Cloud Service",
+    "the Enterprise Speciality Cloud Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R15"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications GovCloud",
+   "refs": [
+    "our GovCloud Offering",
+    "the GovCloud Environment",
+    "our Managed GovCloud Service",
+    "the Enterprise GovCloud Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R16"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Managed Hosting",
+   "refs": [
+    "our Managed Hosting Offering",
+    "the Managed Hosting Solution",
+    "our Managed Managed Hosting Service ⚠ portal R-6.3: do not use",
+    "the Enterprise Managed Hosting Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R17",
+   "sheetName": "Tata Communication Managed Hosting"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Cloud PaaS",
+   "refs": [
+    "our Cloud PaaS Offering",
+    "the Cloud PaaS Environment",
+    "our Managed Cloud PaaS Service",
+    "the Enterprise Cloud PaaS Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R18"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Cloud Data Platform",
+   "refs": [
+    "our Cloud Data Platform",
+    "the Cloud Data Platform",
+    "our Enterprise Cloud Data Platform",
+    "the Unified Cloud Data Platform",
+    "this Cloud Data Platform"
+   ],
+   "ref": "Nomenclature!All Products!R19"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Kubernetes as a Service",
+   "refs": [
+    "our Kubernetes as a Service",
+    "the Managed Kubernetes as a Service",
+    "our Enterprise Kubernetes as a Service",
+    "the Kubernetes as a Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R20",
+   "sheetName": "Tata Communications Kubernetes as a Services"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Cloud DRaaS",
+   "refs": [
+    "our Cloud DRaaS Offering",
+    "the Cloud DRaaS Environment",
+    "our Managed Cloud DRaaS Service",
+    "the Enterprise Cloud DRaaS Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R21"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Cloud DBaaS",
+   "refs": [
+    "our Cloud DBaaS Offering",
+    "the Cloud DBaaS Environment",
+    "our Managed Cloud DBaaS Service",
+    "the Enterprise Cloud DBaaS Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R22"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Edge Cloud",
+   "refs": [
+    "our Edge Cloud Offering",
+    "the Edge Cloud Environment",
+    "our Managed Edge Cloud Service",
+    "the Enterprise Edge Cloud Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R23"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications AI Cloud",
+   "refs": [
+    "our AI Cloud Offering",
+    "the AI Cloud Environment",
+    "our Managed AI Cloud Service",
+    "the Enterprise AI Cloud Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R24"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications AI Studio",
+   "refs": [
+    "our AI Studio Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R25"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications GPUaaS",
+   "refs": [
+    "our GPUaaS Offering",
+    "the GPUaaS Environment",
+    "our Managed GPUaaS Service",
+    "the Enterprise GPUaaS Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R26"
+  },
+  {
+   "portfolio": "Cloud",
+   "name": "Tata Communications Managed Public Cloud",
+   "refs": [
+    "our Managed Public Cloud Offering",
+    "the Managed Public Cloud Environment",
+    "our Managed Managed Public Cloud Service ⚠ portal R-6.3: do not use",
+    "the Enterprise Managed Public Cloud Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R27"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications CCaaS",
+   "refs": [
+    "our Cloud Contact Centre Platform",
+    "the Customer Service Platform",
+    "our Omnichannel Contact Centre Solution",
+    "the Agent Engagement Platform",
+    "our Cloud-Based Customer Interaction Solution"
+   ],
+   "ref": "Nomenclature!All Products!R28"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Total Experience Hub",
+   "refs": [
+    "our Total Experience Hub Offering",
+    "the Total Experience Hub Solution",
+    "our Managed Total Experience Hub Service",
+    "the Enterprise Total Experience Hub Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R29"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Managed CCaaS",
+   "refs": [
+    "our Managed CCaaS Offering",
+    "the Managed CCaaS Solution",
+    "our Managed Managed CCaaS Service ⚠ portal R-6.3: do not use",
+    "the Enterprise Managed CCaaS Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R30"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications CPaaS",
+   "refs": [
+    "our Programmable Communications Platform",
+    "our Cloud Communications Platform",
+    "our Communications Apis",
+    "the Customer Engagement Platform",
+    "the Omnichannel Communications Solution"
+   ],
+   "ref": "Nomenclature!All Products!R31"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications SMS",
+   "refs": [
+    "our SMS Offering",
+    "the SMS Solution",
+    "our Managed SMS Service",
+    "the Enterprise SMS Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R32"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications RCS",
+   "refs": [
+    "our RCS Offering",
+    "the RCS Solution",
+    "our Managed RCS Service",
+    "the Enterprise RCS Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R33"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications WhatsApp",
+   "refs": [
+    "our WhatsApp Offering",
+    "the WhatsApp Solution",
+    "our Managed WhatsApp Service",
+    "the Enterprise WhatsApp Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R34",
+   "sheetName": "Tata Communications Whatsapp"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Email",
+   "refs": [
+    "our Email Offering",
+    "the Email Solution",
+    "our Managed Email Service",
+    "the Enterprise Email Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R35"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Push Notifications",
+   "refs": [
+    "our Push Notifications Offering",
+    "the Push Notifications Solution",
+    "our Managed Push Notifications Service",
+    "the Enterprise Push Notifications Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R36"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Programmable Voice",
+   "refs": [
+    "our Programmable Voice Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R37"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Business Phone",
+   "refs": [
+    "our Business Phone Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R38"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Managed UCaaS",
+   "refs": [
+    "our Managed UCaaS Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R39"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Cloud Voice",
+   "refs": [
+    "our Cloud Voice Offering",
+    "the Cloud Voice Environment",
+    "our Managed Cloud Voice Service",
+    "the Enterprise Cloud Voice Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R40"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Cloud Number",
+   "refs": [
+    "our Cloud Number Offering",
+    "the Cloud Number Environment",
+    "our Managed Cloud Number Service",
+    "the Enterprise Cloud Number Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R41"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Enterprise Voice Solutions",
+   "refs": [
+    "our Enterprise Voice Solutions",
+    "the Enterprise Voice Solutions",
+    "our Managed Enterprise Voice Solutions",
+    "the Enterprise Enterprise Voice Solutions ⚠ portal R-6.3: do not use",
+    "this Solution"
+   ],
+   "ref": "Nomenclature!All Products!R42"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications mVoIP services",
+   "refs": [
+    "our mVoIP Services",
+    "the Managed mVoIP Service",
+    "our Enterprise mVoIP Service",
+    "the mVoIP Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R43"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications FPaaS",
+   "refs": [
+    "our FPaaS Offering",
+    "the FPaaS Environment",
+    "our Managed FPaaS Service",
+    "the Enterprise FPaaS Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R44"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications BYOC",
+   "refs": [
+    "our BYOC Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R45"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Collaboration Endpoint and Devices",
+   "refs": [
+    "our Collaboration Endpoint and Devices Offering",
+    "the Collaboration Endpoint and Devices Solution",
+    "our Managed Collaboration Endpoint and Devices Service",
+    "the Enterprise Collaboration Endpoint and Devices Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R46"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications SBCaaS",
+   "refs": [
+    "our SBCaaS Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R47"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Cloud Number Mobile",
+   "refs": [
+    "our Cloud Number Mobile Offering",
+    "the Cloud Number Mobile Environment",
+    "our Managed Cloud Number Mobile Service",
+    "the Enterprise Cloud Number Mobile Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R48"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications India Voice Service",
+   "refs": [
+    "our India Voice Service",
+    "the Managed India Voice Service",
+    "our Enterprise India Voice Service",
+    "the India Voice Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R49"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Voice Access Services",
+   "refs": [
+    "our Voice Access Services",
+    "the Managed Voice Access Service",
+    "our Enterprise Voice Access Service",
+    "the Voice Access Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R50"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications BYOC with Zoom",
+   "refs": [
+    "our BYOC with Zoom Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R51"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications BYOC with Google",
+   "refs": [
+    "our BYOC with Google Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R52"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications BYOC with Genesys",
+   "refs": [
+    "our BYOC with Genesys Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R53"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Microsoft Teams Operator Connect",
+   "refs": [
+    "our for Microsoft Teams Operator Connect Offering",
+    "the for Microsoft Teams Operator Connect Solution",
+    "our Managed for Microsoft Teams Operator Connect Service",
+    "the Enterprise for Microsoft Teams Operator Connect Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R54"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Microsoft Teams Direct Routing",
+   "refs": [
+    "our for Microsoft Teams Direct Routing Offering",
+    "the for Microsoft Teams Direct Routing Solution",
+    "our Managed for Microsoft Teams Direct Routing Service",
+    "the Enterprise for Microsoft Teams Direct Routing Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R55"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Microsoft Teams Rooms",
+   "refs": [
+    "our for Microsoft Teams Rooms Offering",
+    "the for Microsoft Teams Rooms Solution",
+    "our Managed for Microsoft Teams Rooms Service",
+    "the Enterprise for Microsoft Teams Rooms Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R56"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Webex Suite",
+   "refs": [
+    "our for Webex Suite Offering",
+    "the for Webex Suite Solution",
+    "our Managed for Webex Suite Service",
+    "the Enterprise for Webex Suite Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R57"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Webex Calling",
+   "refs": [
+    "our for Webex Calling Offering",
+    "the for Webex Calling Solution",
+    "our Managed for Webex Calling Service",
+    "the Enterprise for Webex Calling Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R58"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Webex Calling - India",
+   "refs": [
+    "our for Webex Calling - India Offering",
+    "the for Webex Calling - India Solution",
+    "our Managed for Webex Calling - India Service",
+    "the Enterprise for Webex Calling - India Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R59"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Webex Meetings",
+   "refs": [
+    "our for Webex Meetings Offering",
+    "the for Webex Meetings Solution",
+    "our Managed for Webex Meetings Service",
+    "the Enterprise for Webex Meetings Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R60"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Webex Wholesale",
+   "refs": [
+    "our for Webex Wholesale Offering",
+    "the for Webex Wholesale Solution",
+    "our Managed for Webex Wholesale Service",
+    "the Enterprise for Webex Wholesale Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R61"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Cellular IoT",
+   "refs": [
+    "our Cellular IoT Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R62"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications eSIM",
+   "refs": [
+    "our eSIM Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R63"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Travel SIM",
+   "refs": [
+    "our Travel SIM Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R64"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Managed Connectivity",
+   "refs": [
+    "our Managed Connectivity Offering",
+    "the Managed Connectivity Solution",
+    "our Managed Managed Connectivity Service ⚠ portal R-6.3: do not use",
+    "the Enterprise Managed Connectivity Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R65"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications MVNO",
+   "refs": [
+    "our MVNO Offering",
+    "the MVNO Solution",
+    "our Managed MVNO Service",
+    "the Enterprise MVNO Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R66"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications SIM Connect",
+   "refs": [
+    "our SIM Connect Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R67"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications ICVP",
+   "refs": [
+    "our ICVP Offering",
+    "the ICVP Solution",
+    "our Managed ICVP Service",
+    "the Enterprise ICVP Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R68"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications IoT Solutions",
+   "refs": [
+    "our IoT Solutions",
+    "the IoT Solutions",
+    "our Managed IoT Solutions",
+    "the Enterprise IoT Solutions",
+    "this Solution"
+   ],
+   "ref": "Nomenclature!All Products!R69"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Industrial IoT",
+   "refs": [
+    "our Industrial IoT Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R70"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Private Network",
+   "refs": [
+    "our Private Network Offering",
+    "the Private Network Solution",
+    "our Managed Private Network Service",
+    "the Enterprise Private Network Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R71"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Smart Streetlighting",
+   "refs": [
+    "our Smart Streetlighting Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R72"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Asset Tracking",
+   "refs": [
+    "our Asset Tracking Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R73"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Smart Utilities",
+   "refs": [
+    "our Smart Utilities Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R74"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Connected Worker",
+   "refs": [
+    "our Connected Worker Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R75"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications LoRaWAN",
+   "refs": [
+    "our LoRaWAN Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R76"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications WiFi",
+   "refs": [
+    "our WiFi Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R77"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Smart Parking",
+   "refs": [
+    "our Smart Parking Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R78"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications SafePass® 1.0",
+   "refs": [
+    "our SafePass® 1.0 Offering",
+    "the SafePass® 1.0 Solution",
+    "our Managed SafePass® 1.0 Service",
+    "the Enterprise SafePass® 1.0 Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R79"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications SafePass® 3.0",
+   "refs": [
+    "our SafePass® 3.0 Offering",
+    "the SafePass® 3.0 Solution",
+    "our Managed SafePass® 3.0 Service",
+    "the Enterprise SafePass® 3.0 Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R80"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications SafePass® 4.0",
+   "refs": [
+    "our SafePass® 4.0 Offering",
+    "the SafePass® 4.0 Solution",
+    "our Managed SafePass® 4.0 Service",
+    "the Enterprise SafePass® 4.0 Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R81"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Smart Watch",
+   "refs": [
+    "our Smart Watch Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R82"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Smart Wristband",
+   "refs": [
+    "our Smart Wristband Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R83"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Smart Helmet",
+   "refs": [
+    "our Smart Helmet Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R84"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Video Analytics",
+   "refs": [
+    "our Video Analytics Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R85"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Factory 360",
+   "refs": [
+    "our Factory 360 Solution",
+    "the Connected Operations Capability",
+    "our Managed IoT Service",
+    "the Enterprise Connectivity Solution",
+    "this IoT Offering"
+   ],
+   "ref": "Nomenclature!All Products!R86"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications IoT Platform",
+   "refs": [
+    "our IoT Platform",
+    "the IoT Platform",
+    "our Enterprise IoT Platform",
+    "the Unified IoT Platform",
+    "this IoT Platform"
+   ],
+   "ref": "Nomenclature!All Products!R87"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling ANSI-ITU Conversion",
+   "refs": [
+    "our Signalling ANSI-ITU Conversion Service",
+    "the Carrier-Grade Signalling ANSI-ITU Conversion Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R88"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Interworking Solutions",
+   "refs": [
+    "our Roaming Interworking Solutions",
+    "the Roaming Interworking Solutions",
+    "our Managed Roaming Interworking Solutions",
+    "the Enterprise Roaming Interworking Solutions",
+    "this Solution"
+   ],
+   "ref": "Nomenclature!All Products!R89"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Managed Roaming Steering",
+   "refs": [
+    "our Managed Roaming Steering Service",
+    "the Carrier-Grade Managed Roaming Steering Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R90"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Border Roaming Gateway",
+   "refs": [
+    "our Border Roaming Gateway Service",
+    "the Carrier-Grade Border Roaming Gateway Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R91"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Welcome SMS",
+   "refs": [
+    "our Roaming Welcome SMS Service",
+    "the Carrier-Grade Roaming Welcome SMS Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R92"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Conversion Services",
+   "refs": [
+    "our Signalling Conversion Services",
+    "the Managed Signalling Conversion Service",
+    "our Enterprise Signalling Conversion Service",
+    "the Signalling Conversion Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R93"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Security-SCCP",
+   "refs": [
+    "our Signalling Security-SCCP Service",
+    "the Carrier-Grade Signalling Security-SCCP Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R94"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Security-DSX",
+   "refs": [
+    "our Signalling Security-DSX Service",
+    "the Carrier-Grade Signalling Security-DSX Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R95"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Security-GTP",
+   "refs": [
+    "our Signalling Security-GTP Service",
+    "the Carrier-Grade Signalling Security-GTP Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R96"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Security-5GR",
+   "refs": [
+    "our Signalling Security-5GR Service",
+    "the Carrier-Grade Signalling Security-5GR Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R97"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Traffic Intelligence",
+   "refs": [
+    "our Roaming Traffic Intelligence Service",
+    "the Carrier-Grade Roaming Traffic Intelligence Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R98"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming KPI Monitoring",
+   "refs": [
+    "our Roaming KPI Monitoring Service",
+    "the Carrier-Grade Roaming KPI Monitoring Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R99"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Tracing & Troubleshooting",
+   "refs": [
+    "our Roaming Tracing & Troubleshooting Service",
+    "the Carrier-Grade Roaming Tracing & Troubleshooting Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R100"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Enhanced Roaming Insight",
+   "refs": [
+    "our Enhanced Roaming Insight Service",
+    "the Carrier-Grade Enhanced Roaming Insight Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R101"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Agreement Management",
+   "refs": [
+    "our Roaming Agreement Management Service",
+    "the Carrier-Grade Roaming Agreement Management Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R102"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Managed Testing",
+   "refs": [
+    "our Roaming Managed Testing Service",
+    "the Carrier-Grade Roaming Managed Testing Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R103"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Business Intelligence",
+   "refs": [
+    "our Roaming Business Intelligence Service",
+    "the Carrier-Grade Roaming Business Intelligence Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R104"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Data Clearing",
+   "refs": [
+    "our Roaming Data Clearing Service",
+    "the Carrier-Grade Roaming Data Clearing Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R105"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Financial Clearing",
+   "refs": [
+    "our Roaming Financial Clearing Service",
+    "the Carrier-Grade Roaming Financial Clearing Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R106"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Roaming Management Hub",
+   "refs": [
+    "our Roaming Management Hub Service",
+    "the Carrier-Grade Roaming Management Hub Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R107"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Hosted Roaming Solutions",
+   "refs": [
+    "our Hosted Roaming Solutions",
+    "the Hosted Roaming Solutions",
+    "our Managed Hosted Roaming Solutions",
+    "the Enterprise Hosted Roaming Solutions",
+    "this Solution"
+   ],
+   "ref": "Nomenclature!All Products!R108"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Google powered solutions by Tata Communications",
+   "refs": [
+    "our Google Powered Solutions",
+    "the Google Powered Solutions",
+    "our Managed Google Powered Solutions",
+    "the Enterprise Google Powered Solutions",
+    "this Solution"
+   ],
+   "ref": "Nomenclature!All Products!R109"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Zoom Solutions powered by Tata Communications",
+   "refs": [
+    "our Zoom Solutions",
+    "the Zoom Solutions",
+    "our Managed Zoom Solutions",
+    "the Enterprise Zoom Solutions",
+    "this Solution"
+   ],
+   "ref": "Nomenclature!All Products!R110"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Microsoft Teams",
+   "refs": [
+    "our for Microsoft Teams Offering",
+    "the for Microsoft Teams Solution",
+    "our Managed for Microsoft Teams Service",
+    "the Enterprise for Microsoft Teams Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R111"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications for Webex",
+   "refs": [
+    "our for Webex Offering",
+    "the for Webex Solution",
+    "our Managed for Webex Service",
+    "the Enterprise for Webex Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R112"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications IPX Roaming Data",
+   "refs": [
+    "our IPX Roaming Data Service",
+    "the Carrier-Grade IPX Roaming Data Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R113"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications IPX Local Breakout",
+   "refs": [
+    "our IPX Local Breakout Service",
+    "the Carrier-Grade IPX Local Breakout Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R114"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Services SCCP",
+   "refs": [
+    "our Signalling Services SCCP",
+    "the Managed Signalling Services SCCP",
+    "our Enterprise Signalling Services SCCP",
+    "the Signalling Services SCCP Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R115"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Services Diameter",
+   "refs": [
+    "our Signalling Services Diameter",
+    "the Managed Signalling Services Diameter",
+    "our Enterprise Signalling Services Diameter",
+    "the Signalling Services Diameter Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R116"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Signalling Services 5GR",
+   "refs": [
+    "our Signalling Services 5GR",
+    "the Managed Signalling Services 5GR",
+    "our Enterprise Signalling Services 5GR",
+    "the Signalling Services 5GR Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R117"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Voice Termination Services Prime",
+   "refs": [
+    "our Voice Termination Services Prime",
+    "the Managed Voice Termination Services Prime",
+    "our Enterprise Voice Termination Services Prime",
+    "the Voice Termination Services Prime Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R118"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Voice Termination Services Preferred",
+   "refs": [
+    "our Voice Termination Services Preferred",
+    "the Managed Voice Termination Services Preferred",
+    "our Enterprise Voice Termination Services Preferred",
+    "the Voice Termination Services Preferred Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R119"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Voice Termination Services Budget",
+   "refs": [
+    "our Voice Termination Services Budget",
+    "the Managed Voice Termination Services Budget",
+    "our Enterprise Voice Termination Services Budget",
+    "the Voice Termination Services Budget Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R120"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications International Toll Free",
+   "refs": [
+    "our International Toll Free Service",
+    "the Carrier-Grade International Toll Free Capability",
+    "our Managed Carrier Service",
+    "the global Connectivity Solution",
+    "this Telecom Service"
+   ],
+   "ref": "Nomenclature!All Products!R121"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Local Number Services",
+   "refs": [
+    "our Local Number Services",
+    "the Managed Local Number Service",
+    "our Enterprise Local Number Service",
+    "the Local Number Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R122"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Mobile Local Numbers",
+   "refs": [
+    "our Mobile Local Numbers Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R123"
+  },
+  {
+   "portfolio": "Interactions",
+   "name": "Tata Communications Universal International Freephone Number",
+   "refs": [
+    "our Universal International Freephone Number Offering",
+    "the Enterprise Voice Solution",
+    "our Cloud Communications Service",
+    "the Managed Calling Capability",
+    "this Voice Service"
+   ],
+   "ref": "Nomenclature!All Products!R124"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications Customer Experience Platform",
+   "refs": [
+    "our Customer Experience Platform",
+    "the AI-Powered CX Platform",
+    "our Customer Interaction Environment",
+    "the Intelligent Engagement Platform",
+    "our Unified CX Solution"
+   ],
+   "ref": "Nomenclature!All Products!R125"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications Voice AI",
+   "refs": [
+    "our Enterprise Voice AI Solution",
+    "the Conversational Voice Platform",
+    "our Speech-to-Speech AI Capability",
+    "the Automated Voice Engagement Solution",
+    "our Intelligent Voice Technology"
+   ],
+   "ref": "Nomenclature!All Products!R126"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications Voice AI Agent",
+   "refs": [
+    "our AI Voice Agent",
+    "the Virtual Voice Agent",
+    "the Automated Calling Agent",
+    "our Conversational AI Agent",
+    "the Intelligent Voice Assistant"
+   ],
+   "ref": "Nomenclature!All Products!R127"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications AI Workers",
+   "refs": [
+    "our AI Workers",
+    "the Digital Workforce",
+    "our Autonomous Work Agents",
+    "the Enterprise AI Workforce",
+    "our Task-Execution Agents"
+   ],
+   "ref": "Nomenclature!All Products!R128"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications AI Workforce",
+   "refs": [
+    "our AI Workforce Offering",
+    "the AI Workforce Solution",
+    "our Managed AI Workforce Service",
+    "the Enterprise AI Workforce Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R129"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications AI Operating System",
+   "refs": [
+    "our AI Operating System Offering",
+    "the AI Operating System Solution",
+    "our Managed AI Operating System Service",
+    "the Enterprise AI Operating System Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R130"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications AI Vibe App Layer",
+   "refs": [
+    "our AI Vibe App Layer Offering",
+    "the AI Vibe App Layer Solution",
+    "our Managed AI Vibe App Layer Service",
+    "the Enterprise AI Vibe App Layer Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R131"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications Vibe Coding Layer",
+   "refs": [
+    "our Vibe Coding Layer Offering",
+    "the Vibe Coding Layer Solution",
+    "our Managed Vibe Coding Layer Service",
+    "the Enterprise Vibe Coding Layer Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R132"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications AI Agent Assist",
+   "refs": [
+    "our AI Agent Assist Offering",
+    "the AI Agent Assist Solution",
+    "our Managed AI Agent Assist Service",
+    "the Enterprise AI Agent Assist Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R133"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications Conversational AI",
+   "refs": [
+    "our Conversational AI Offering",
+    "the Conversational AI Solution",
+    "our Managed Conversational AI Service",
+    "the Enterprise Conversational AI Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R134"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications AI Services",
+   "refs": [
+    "our AI Services",
+    "the Managed AI Service",
+    "our Enterprise AI Service",
+    "the AI Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R135"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications URL Shortening",
+   "refs": [
+    "our URL Shortening Offering",
+    "the URL Shortening Solution",
+    "our Managed URL Shortening Service",
+    "the Enterprise URL Shortening Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R136"
+  },
+  {
+   "portfolio": "Intelligence",
+   "name": "Tata Communications AI Capabilities",
+   "refs": [
+    "our AI Capabilities Offering",
+    "the AI Capabilities Solution",
+    "our Managed AI Capabilities Service",
+    "the Enterprise AI Capabilities Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R137"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications DDoS Protection",
+   "refs": [
+    "our DDoS Protection Platform",
+    "the Threat Detection and Mitigation Service",
+    "our Cloud-Based DDoS Defence",
+    "the Network Availability Protection Solution",
+    "our Managed Attack Mitigation Capability"
+   ],
+   "ref": "Nomenclature!All Products!R138"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications SASE",
+   "refs": [
+    "our Secure Access Service Edge Solution",
+    "the Unified Networking and Security Platform",
+    "our Cloud-Delivered Security Architecture",
+    "the Secure Connectivity Framework",
+    "our Managed SASE Solution"
+   ],
+   "ref": "Nomenclature!All Products!R139"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications Edge Distribution Platform (EDP)",
+   "refs": [
+    "our Edge Distribution Platform",
+    "the Edge Distribution Platform",
+    "our Enterprise Edge Distribution Platform",
+    "the Unified Edge Distribution Platform",
+    "this Edge Distribution Platform"
+   ],
+   "ref": "Nomenclature!All Products!R140"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications Managed Detection & Response (MDR)",
+   "refs": [
+    "our Managed Detection & Response (MDR) Service",
+    "the Managed Security Solution",
+    "our Cyber Defence Capability",
+    "the Enterprise Protection Service",
+    "this Security Offering"
+   ],
+   "ref": "Nomenclature!All Products!R141"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications Cyber Threat Intel",
+   "refs": [
+    "our Cyber Threat Intel Service",
+    "the Managed Security Solution",
+    "our Cyber Defence Capability",
+    "the Enterprise Protection Service",
+    "this Security Offering"
+   ],
+   "ref": "Nomenclature!All Products!R142"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications Cyber Intelligence",
+   "refs": [
+    "our Cyber Intelligence Offering",
+    "the Cyber Intelligence Solution",
+    "our Managed Cyber Intelligence Service",
+    "the Enterprise Cyber Intelligence Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R143"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications OT Security",
+   "refs": [
+    "our OT Security Service",
+    "the Managed Security Solution",
+    "our Cyber Defence Capability",
+    "the Enterprise Protection Service",
+    "this Security Offering"
+   ],
+   "ref": "Nomenclature!All Products!R144"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications Security Consulting Services",
+   "refs": [
+    "our Security Consulting Services",
+    "the Managed Security Consulting Service",
+    "our Enterprise Security Consulting Service",
+    "the Security Consulting Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R145"
+  },
+  {
+   "portfolio": "Cybersecurity",
+   "name": "Tata Communications Cloud Security Services",
+   "refs": [
+    "our Cloud Security Services",
+    "the Managed Cloud Security Service",
+    "our Enterprise Cloud Security Service",
+    "the Cloud Security Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R146"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Services",
+   "refs": [
+    "our Media Services Portfolio",
+    "the Media Delivery Ecosystem",
+    "our Broadcast and Production Capabilities",
+    "the global Media Platform",
+    "our end-to-end Media Solution"
+   ],
+   "ref": "Nomenclature!All Products!R147"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Transmission",
+   "refs": [
+    "our Media Transmission Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R148"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Live Contribution",
+   "refs": [
+    "our Media Live Contribution Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R149"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Global Distribution",
+   "refs": [
+    "our Media global Distribution Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R150"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Video Connect",
+   "refs": [
+    "our Media Video Connect Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R151"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media MIMiC Transmission",
+   "refs": [
+    "our Media MIMiC Transmission Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R152"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Stream Gateway",
+   "refs": [
+    "our Media Stream Gateway Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R153"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Content Exchange (MCX)",
+   "refs": [
+    "our Media Content Exchange (MCX) Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R154"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Video CDN",
+   "refs": [
+    "our Media Video CDN Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R155"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Teleport Services",
+   "refs": [
+    "our Media Teleport Services",
+    "the Managed Media Teleport Service",
+    "our Enterprise Media Teleport Service",
+    "the Media Teleport Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R156"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Production",
+   "refs": [
+    "our Media Production Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R157"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Production Facilities",
+   "refs": [
+    "our Media Production Facilities Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R158"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Victory Studio",
+   "refs": [
+    "our Media Victory Studio Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R159"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Host Broadcast Services",
+   "refs": [
+    "our Media Host Broadcast Services",
+    "the Managed Media Host Broadcast Service",
+    "our Enterprise Media Host Broadcast Service",
+    "the Media Host Broadcast Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R160"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Cloud Production",
+   "refs": [
+    "our Media Cloud Production Offering",
+    "the Media Cloud Production Environment",
+    "our Managed Media Cloud Production Service",
+    "the Enterprise Media Cloud Production Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R161"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications MIMiC Production",
+   "refs": [
+    "our MIMiC Production Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R162"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Ecosystem",
+   "refs": [
+    "our Media Ecosystem Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R163"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Cloud",
+   "refs": [
+    "our Media Cloud Offering",
+    "the Media Cloud Environment",
+    "our Managed Media Cloud Service",
+    "the Enterprise Media Cloud Solution",
+    "this Cloud Capability"
+   ],
+   "ref": "Nomenclature!All Products!R164"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media MIMiC Edge",
+   "refs": [
+    "our Media MIMiC Edge Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R165"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Storage",
+   "refs": [
+    "our Media Storage Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R166"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Hub",
+   "refs": [
+    "our Media Hub Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R167"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications MAM Application",
+   "refs": [
+    "our MAM Application Offering",
+    "the MAM Application Solution",
+    "our Managed MAM Application Service",
+    "the Enterprise MAM Application Capability",
+    "this Offering"
+   ],
+   "ref": "Nomenclature!All Products!R168"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Playout",
+   "refs": [
+    "our Media Playout Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R169"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media MIMiC Playout",
+   "refs": [
+    "our Media MIMiC Playout Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R170"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Storage & Archive",
+   "refs": [
+    "our Media Storage & Archive Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R171"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Enterprise Events as a Service",
+   "refs": [
+    "our Media Enterprise Events as a Service",
+    "the Managed Media Enterprise Events as a Service",
+    "our Enterprise Media Enterprise Events as a Service",
+    "the Media Enterprise Events as a Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R172"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media REMI",
+   "refs": [
+    "our Media REMI Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R173"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Fan Engagement",
+   "refs": [
+    "our Media Fan Engagement Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R174"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Satellite Alternatives",
+   "refs": [
+    "our Media Satellite Alternatives Service",
+    "the Media Workflow Solution",
+    "our Broadcast-Grade Capability",
+    "the Managed Media Offering",
+    "this Media Service"
+   ],
+   "ref": "Nomenclature!All Products!R175"
+  },
+  {
+   "portfolio": "Media",
+   "name": "Tata Communications Media Live Event Services",
+   "refs": [
+    "our Media Live Event Services",
+    "the Managed Media Live Event Service",
+    "our Enterprise Media Live Event Service",
+    "the Media Live Event Service Offering",
+    "this Managed Service"
+   ],
+   "ref": "Nomenclature!All Products!R176"
+  }
+ ],
+ "mappings": [
+  {
+   "old": "Private Line",
+   "aliases": [
+    "Private Line"
+   ],
+   "proposed": "Tata Communications Private Line",
+   "clientName": "Tata Communications Private Line",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R2"
+  },
+  {
+   "old": "IZO™ DC Dynamic Connectivity",
+   "aliases": [
+    "IZO™ DC Dynamic Connectivity"
+   ],
+   "proposed": "Tata Communications DC Dynamic Connectivity",
+   "clientName": "Tata Communications DC Dynamic Connectivity",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R3"
+  },
+  {
+   "old": "Internet Access Service",
+   "aliases": [
+    "Internet Access Service"
+   ],
+   "proposed": "Tata Communications Internet Access Service",
+   "clientName": "Tata Communications Internet Access Service",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R4"
+  },
+  {
+   "old": "IP Transit/ DIA",
+   "aliases": [
+    "IP Transit/ DIA",
+    "IP Transit",
+    "DIA"
+   ],
+   "proposed": "Tata Communications IP Transit/ DIA",
+   "clientName": "Tata Communications IP Transit/ DIA",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R5"
+  },
+  {
+   "old": "Global VPN",
+   "aliases": [
+    "Global VPN"
+   ],
+   "proposed": "Tata Communications Global VPN",
+   "clientName": "Tata Communications Global VPN",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R6"
+  },
+  {
+   "old": "IZO™+ Multi Cloud Connect",
+   "aliases": [
+    "IZO™+ Multi Cloud Connect"
+   ],
+   "proposed": "Tata Communications Multi Cloud Connect",
+   "clientName": "Tata Communications Multi Cloud Connect",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R9"
+  },
+  {
+   "old": "IZO™+ Internet WAN",
+   "aliases": [
+    "IZO™+ Internet WAN"
+   ],
+   "proposed": "Tata Communications Global Internet WAN",
+   "clientName": "Tata Communications Global Internet WAN",
+   "status": "FLAG",
+   "why": "sheet says: Tata Communications Global Internet WAN Awaiting approval from Rupesh",
+   "statusRaw": "Tata Communications Global Internet WAN Awaiting approval from Rupesh",
+   "ref": "Portfolio!Network!R10"
+  },
+  {
+   "old": "IZO™+ Managed Wi-Fi & LAN",
+   "aliases": [
+    "IZO™+ Managed Wi-Fi & LAN"
+   ],
+   "proposed": "Tata Communications Managed Wi-Fi & LAN",
+   "clientName": "Tata Communications Managed Wi-Fi & LAN",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R11"
+  },
+  {
+   "old": "IZO™+ Enterprise Broadband",
+   "aliases": [
+    "IZO™+ Enterprise Broadband"
+   ],
+   "proposed": "Tata Communications Enterprise Broadband",
+   "clientName": "Tata Communications Enterprise Broadband",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Network!R12"
+  },
+  {
+   "old": "IZO™+ Multi Cloud Network",
+   "aliases": [
+    "IZO™+ Multi Cloud Network"
+   ],
+   "proposed": "Tata Communications Multi Cloud Network",
+   "clientName": "Tata Communications Multi Cloud Network",
+   "status": "FLAG",
+   "why": "sheet says: Retain existing name in A",
+   "statusRaw": "Retain existing name in A",
+   "ref": "Portfolio!Network!R13"
+  },
+  {
+   "old": "Vayu Cloud",
+   "aliases": [
+    "Vayu Cloud"
+   ],
+   "proposed": "Tata Communications Cloud",
+   "clientName": "Tata Communications Cloud",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R2"
+  },
+  {
+   "old": "Vayu Infrastructure Services",
+   "aliases": [
+    "Vayu Infrastructure Services"
+   ],
+   "proposed": "Tata Communications Cloud IaaS",
+   "clientName": "Tata Communications Cloud IaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "Cloud IaaS",
+   "ref": "Portfolio!Cloud!R3"
+  },
+  {
+   "old": "Vayu Cloud Storage",
+   "aliases": [
+    "Vayu Cloud Storage"
+   ],
+   "proposed": "Tata Communications Cloud Storage",
+   "clientName": "Tata Communications Cloud Storage",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R4"
+  },
+  {
+   "old": "Vayu Specialised Cloud",
+   "aliases": [
+    "Vayu Specialised Cloud"
+   ],
+   "proposed": "Tata Communications Speciality Cloud",
+   "clientName": "Tata Communications Speciality Cloud",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "Speciality Cloud",
+   "ref": "Portfolio!Cloud!R5"
+  },
+  {
+   "old": "Vayu Govt. Community Cloud",
+   "aliases": [
+    "Vayu Govt. Community Cloud"
+   ],
+   "proposed": "Tata Communications GovCloud",
+   "clientName": "Tata Communications GovCloud",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "Gov. Cloud",
+   "ref": "Portfolio!Cloud!R6"
+  },
+  {
+   "old": "Vayu Dedicated Cloud",
+   "aliases": [
+    "Vayu Dedicated Cloud"
+   ],
+   "proposed": "Tata Communication Managed Hosting",
+   "clientName": "Tata Communications Managed Hosting",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file · spelling per portal",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R7",
+   "sheetName": "Tata Communication Managed Hosting"
+  },
+  {
+   "old": "Vayu Platform Services",
+   "aliases": [
+    "Vayu Platform Services"
+   ],
+   "proposed": "Tata Communications Cloud PaaS",
+   "clientName": "Tata Communications Cloud PaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "Cloud PaaS",
+   "ref": "Portfolio!Cloud!R8"
+  },
+  {
+   "old": "Vayu Data Platform",
+   "aliases": [
+    "Vayu Data Platform"
+   ],
+   "proposed": "Tata Communications Cloud Data Platform",
+   "clientName": "Tata Communications Cloud Data Platform",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R9"
+  },
+  {
+   "old": "Vayu Kubernetes Services",
+   "aliases": [
+    "Vayu Kubernetes Services"
+   ],
+   "proposed": "Tata Communications Kubernetes as a Services",
+   "clientName": "Tata Communications Kubernetes as a Service",
+   "status": "CHANGE",
+   "why": "in client file · spelling per portal",
+   "statusRaw": "KaaS",
+   "ref": "Portfolio!Cloud!R10",
+   "sheetName": "Tata Communications Kubernetes as a Services"
+  },
+  {
+   "old": "Vayu DRaaS",
+   "aliases": [
+    "Vayu DRaaS"
+   ],
+   "proposed": "Tata Communications Cloud DRaaS",
+   "clientName": "Tata Communications Cloud DRaaS",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R11"
+  },
+  {
+   "old": "Vayu DBaaS",
+   "aliases": [
+    "Vayu DBaaS"
+   ],
+   "proposed": "Tata Communications Cloud DBaaS",
+   "clientName": "Tata Communications Cloud DBaaS",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R12"
+  },
+  {
+   "old": "Vayu CloudLyte",
+   "aliases": [
+    "Vayu CloudLyte"
+   ],
+   "proposed": "Tata Communications Edge Cloud",
+   "clientName": "Tata Communications Edge Cloud",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "Edge Cloud",
+   "ref": "Portfolio!Cloud!R13"
+  },
+  {
+   "old": "Vayu AI Cloud",
+   "aliases": [
+    "Vayu AI Cloud"
+   ],
+   "proposed": "Tata Communications AI Cloud",
+   "clientName": "Tata Communications AI Cloud",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R14"
+  },
+  {
+   "old": "Vayu AI Studio",
+   "aliases": [
+    "Vayu AI Studio"
+   ],
+   "proposed": "Tata Communications AI Studio",
+   "clientName": "Tata Communications AI Studio",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R15"
+  },
+  {
+   "old": "Vayu AI Cloud GPUaaS",
+   "aliases": [
+    "Vayu AI Cloud GPUaaS"
+   ],
+   "proposed": "Tata Communications GPUaaS",
+   "clientName": "Tata Communications GPUaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "GPUaaS",
+   "ref": "Portfolio!Cloud!R16"
+  },
+  {
+   "old": "Tata Communications Managed Public Cloud",
+   "aliases": [
+    "Tata Communications Managed Public Cloud"
+   ],
+   "proposed": "Tata Communications Managed Public Cloud",
+   "clientName": "Tata Communications Managed Public Cloud",
+   "status": "CHANGE",
+   "why": "approved in sheet + client file",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cloud!R17"
+  },
+  {
+   "old": "InstaCC/ INstaCC Cloud / Kaleyra CCaaS",
+   "aliases": [
+    "InstaCC/ INstaCC Cloud / Kaleyra CCaaS",
+    "InstaCC",
+    "INstaCC Cloud",
+    "Kaleyra CCaaS"
+   ],
+   "proposed": "Tata Communications CCaaS",
+   "clientName": "Tata Communications CCaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R3"
+  },
+  {
+   "old": "InstaCC Dedicated",
+   "aliases": [
+    "InstaCC Dedicated"
+   ],
+   "proposed": "Not Applicable (EOL)",
+   "clientName": null,
+   "status": "FLAG",
+   "why": "sheet says: Not Applicable (EOL)",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R4"
+  },
+  {
+   "old": "InstaCC TX / Kaleyra TX Hub",
+   "aliases": [
+    "InstaCC TX / Kaleyra TX Hub",
+    "InstaCC TX",
+    "Kaleyra TX Hub"
+   ],
+   "proposed": "Tata Communications Total Experience Hub",
+   "clientName": "Tata Communications Total Experience Hub",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R5"
+  },
+  {
+   "old": "InstaCC Managed Services",
+   "aliases": [
+    "InstaCC Managed Services"
+   ],
+   "proposed": "Tata Communications Managed CCaaS",
+   "clientName": "Tata Communications Managed CCaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R6"
+  },
+  {
+   "old": "Kaleyra CPaaS",
+   "aliases": [
+    "Kaleyra CPaaS"
+   ],
+   "proposed": "Tata Communications CPaaS",
+   "clientName": "Tata Communications CPaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R7"
+  },
+  {
+   "old": "Kaleyra SMS",
+   "aliases": [
+    "Kaleyra SMS"
+   ],
+   "proposed": "Tata Communications SMS",
+   "clientName": "Tata Communications SMS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R8"
+  },
+  {
+   "old": "Kaleyra RCS/ Kaleyra RCS Messaging",
+   "aliases": [
+    "Kaleyra RCS/ Kaleyra RCS Messaging",
+    "Kaleyra RCS",
+    "Kaleyra RCS Messaging"
+   ],
+   "proposed": "Tata Communications RCS",
+   "clientName": "Tata Communications RCS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R9"
+  },
+  {
+   "old": "Kalerya Whatsapp/Kaleyra Whatsapp Messaging",
+   "aliases": [
+    "Kalerya Whatsapp/Kaleyra Whatsapp Messaging",
+    "Kalerya Whatsapp",
+    "Kaleyra Whatsapp Messaging"
+   ],
+   "proposed": "Tata Communications Whatsapp",
+   "clientName": "Tata Communications WhatsApp",
+   "status": "CHANGE",
+   "why": "in client file · spelling per portal",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R10",
+   "sheetName": "Tata Communications Whatsapp"
+  },
+  {
+   "old": "Kaleyra Email",
+   "aliases": [
+    "Kaleyra Email"
+   ],
+   "proposed": "Tata Communications Email",
+   "clientName": "Tata Communications Email",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R11"
+  },
+  {
+   "old": "Kaleyra Push/ Kaleyra Push Notifications",
+   "aliases": [
+    "Kaleyra Push/ Kaleyra Push Notifications",
+    "Kaleyra Push",
+    "Kaleyra Push Notifications"
+   ],
+   "proposed": "Tata Communications Push Notifications",
+   "clientName": "Tata Communications Push Notifications",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R12"
+  },
+  {
+   "old": "Kaleyra Programmable Voice/Digo Programmable Voice",
+   "aliases": [
+    "Kaleyra Programmable Voice/Digo Programmable Voice",
+    "Kaleyra Programmable Voice",
+    "Digo Programmable Voice"
+   ],
+   "proposed": "Tata Communications Programmable Voice",
+   "clientName": "Tata Communications Programmable Voice",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R13"
+  },
+  {
+   "old": "JAMVEE /Kaleyra Phone",
+   "aliases": [
+    "JAMVEE /Kaleyra Phone",
+    "JAMVEE",
+    "Kaleyra Phone"
+   ],
+   "proposed": "Tata Communications Business Phone",
+   "clientName": "Tata Communications Business Phone",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R15"
+  },
+  {
+   "old": "GlobalRapide/ Kaleyra UCaaS",
+   "aliases": [
+    "GlobalRapide/ Kaleyra UCaaS",
+    "GlobalRapide",
+    "Kaleyra UCaaS"
+   ],
+   "proposed": "Tata Communications Managed UCaaS",
+   "clientName": "Tata Communications Managed UCaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R16"
+  },
+  {
+   "old": "GlobalRapide Cloud Voice / Kaleyra Cloud Voice",
+   "aliases": [
+    "GlobalRapide Cloud Voice / Kaleyra Cloud Voice",
+    "GlobalRapide Cloud Voice",
+    "Kaleyra Cloud Voice"
+   ],
+   "proposed": "Tata Communications Cloud Voice",
+   "clientName": "Tata Communications Cloud Voice",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R17"
+  },
+  {
+   "old": "GlobalRapide Cloud Number / Kaleyra Cloud Number",
+   "aliases": [
+    "GlobalRapide Cloud Number / Kaleyra Cloud Number",
+    "GlobalRapide Cloud Number",
+    "Kaleyra Cloud Number"
+   ],
+   "proposed": "Tata Communications Cloud Number",
+   "clientName": "Tata Communications Cloud Number",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R18"
+  },
+  {
+   "old": "GlobalRapide Enterprise Voice solutions / Kaleyra Enterprise Voice Solutions",
+   "aliases": [
+    "GlobalRapide Enterprise Voice solutions / Kaleyra Enterprise Voice Solutions",
+    "GlobalRapide Enterprise Voice solutions",
+    "Kaleyra Enterprise Voice Solutions"
+   ],
+   "proposed": "Tata Communications Enterprise Voice Solutions",
+   "clientName": "Tata Communications Enterprise Voice Solutions",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R19"
+  },
+  {
+   "old": "GlobalRapide Voice over IP (mVoIP) services / Kaleyra Voice over IP (mVoIP) services",
+   "aliases": [
+    "GlobalRapide Voice over IP (mVoIP) services / Kaleyra Voice over IP (mVoIP) services",
+    "GlobalRapide Voice over IP (mVoIP) services",
+    "Kaleyra Voice over IP (mVoIP) services"
+   ],
+   "proposed": "Tata Communications mVoIP services",
+   "clientName": "Tata Communications mVoIP services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R20"
+  },
+  {
+   "old": "GlobalRapide FPaaS / Kaleyra FPaaS",
+   "aliases": [
+    "GlobalRapide FPaaS / Kaleyra FPaaS",
+    "GlobalRapide FPaaS",
+    "Kaleyra FPaaS"
+   ],
+   "proposed": "Tata Communications FPaaS",
+   "clientName": "Tata Communications FPaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R21"
+  },
+  {
+   "old": "GlobalRapide Bring your own carrier / Kaleyra Bring your own carrier",
+   "aliases": [
+    "GlobalRapide Bring your own carrier / Kaleyra Bring your own carrier",
+    "GlobalRapide Bring your own carrier",
+    "Kaleyra Bring your own carrier"
+   ],
+   "proposed": "Tata Communications BYOC",
+   "clientName": "Tata Communications BYOC",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R22"
+  },
+  {
+   "old": "GlobalRapide Collaboration Endpoint and Devices / Kaleyra Collaboration Endpoint and Devices",
+   "aliases": [
+    "GlobalRapide Collaboration Endpoint and Devices / Kaleyra Collaboration Endpoint and Devices",
+    "GlobalRapide Collaboration Endpoint and Devices",
+    "Kaleyra Collaboration Endpoint and Devices"
+   ],
+   "proposed": "Tata Communications Collaboration Endpoint and Devices",
+   "clientName": "Tata Communications Collaboration Endpoint and Devices",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R24"
+  },
+  {
+   "old": "Kaleyra SBCaaS & ATAaaS Solutions",
+   "aliases": [
+    "Kaleyra SBCaaS & ATAaaS Solutions"
+   ],
+   "proposed": "Tata Communications SBCaaS",
+   "clientName": "Tata Communications SBCaaS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R26"
+  },
+  {
+   "old": "GlobalRapide Cloud Number Mobile / Kaleyra Cloud Number Mobile",
+   "aliases": [
+    "GlobalRapide Cloud Number Mobile / Kaleyra Cloud Number Mobile",
+    "GlobalRapide Cloud Number Mobile",
+    "Kaleyra Cloud Number Mobile"
+   ],
+   "proposed": "Tata Communications Cloud Number Mobile",
+   "clientName": "Tata Communications Cloud Number Mobile",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R27"
+  },
+  {
+   "old": "GlobalRapide India Voice Service /Kaleyra India Voice Service",
+   "aliases": [
+    "GlobalRapide India Voice Service /Kaleyra India Voice Service",
+    "GlobalRapide India Voice Service",
+    "Kaleyra India Voice Service"
+   ],
+   "proposed": "Tata Communications India Voice Service",
+   "clientName": "Tata Communications India Voice Service",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R28"
+  },
+  {
+   "old": "GlobalRapide Voice access services / Kaleyra Voice Access Services",
+   "aliases": [
+    "GlobalRapide Voice access services / Kaleyra Voice Access Services",
+    "GlobalRapide Voice access services",
+    "Kaleyra Voice Access Services"
+   ],
+   "proposed": "Tata Communications Voice Access Services",
+   "clientName": "Tata Communications Voice Access Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R29"
+  },
+  {
+   "old": "Kaleyra Bring your own carrier with Zoom",
+   "aliases": [
+    "Kaleyra Bring your own carrier with Zoom"
+   ],
+   "proposed": "Tata Communications BYOC with Zoom",
+   "clientName": "Tata Communications BYOC with Zoom",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R30"
+  },
+  {
+   "old": "Kaleyra Bring your own carrier with Google",
+   "aliases": [
+    "Kaleyra Bring your own carrier with Google"
+   ],
+   "proposed": "Tata Communications BYOC with Google",
+   "clientName": "Tata Communications BYOC with Google",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R31"
+  },
+  {
+   "old": "Kaleyra Bring your own carrier with Genesys",
+   "aliases": [
+    "Kaleyra Bring your own carrier with Genesys"
+   ],
+   "proposed": "Tata Communications BYOC with Genesys",
+   "clientName": "Tata Communications BYOC with Genesys",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R32"
+  },
+  {
+   "old": "GlobalRapide for Microsoft Teams Operator Connect / Kaleyra for Microsoft Teams Operator Connect",
+   "aliases": [
+    "GlobalRapide for Microsoft Teams Operator Connect / Kaleyra for Microsoft Teams Operator Connect",
+    "GlobalRapide for Microsoft Teams Operator Connect",
+    "Kaleyra for Microsoft Teams Operator Connect"
+   ],
+   "proposed": "Tata Communications for Microsoft Teams Operator Connect",
+   "clientName": "Tata Communications for Microsoft Teams Operator Connect",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R33"
+  },
+  {
+   "old": "GlobalRapide for Microsoft Teams Direct Routing / Kaleyra for Microsoft Teams Direct Routing",
+   "aliases": [
+    "GlobalRapide for Microsoft Teams Direct Routing / Kaleyra for Microsoft Teams Direct Routing",
+    "GlobalRapide for Microsoft Teams Direct Routing",
+    "Kaleyra for Microsoft Teams Direct Routing"
+   ],
+   "proposed": "Tata Communications for Microsoft Teams Direct Routing",
+   "clientName": "Tata Communications for Microsoft Teams Direct Routing",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R34"
+  },
+  {
+   "old": "GlobalRapide for Microsoft Teams Rooms / Kaleyra for Microsoft Teams Rooms",
+   "aliases": [
+    "GlobalRapide for Microsoft Teams Rooms / Kaleyra for Microsoft Teams Rooms",
+    "GlobalRapide for Microsoft Teams Rooms",
+    "Kaleyra for Microsoft Teams Rooms"
+   ],
+   "proposed": "Tata Communications for Microsoft Teams Rooms",
+   "clientName": "Tata Communications for Microsoft Teams Rooms",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R35"
+  },
+  {
+   "old": "GlobalRapide for Webex Suite / Kaleyra for Webex Suite",
+   "aliases": [
+    "GlobalRapide for Webex Suite / Kaleyra for Webex Suite",
+    "GlobalRapide for Webex Suite",
+    "Kaleyra for Webex Suite"
+   ],
+   "proposed": "Tata Communications for Webex Suite",
+   "clientName": "Tata Communications for Webex Suite",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R36"
+  },
+  {
+   "old": "GlobalRapide for Webex Calling / Kaleyra for Webex Calling",
+   "aliases": [
+    "GlobalRapide for Webex Calling / Kaleyra for Webex Calling",
+    "GlobalRapide for Webex Calling",
+    "Kaleyra for Webex Calling"
+   ],
+   "proposed": "Tata Communications for Webex Calling",
+   "clientName": "Tata Communications for Webex Calling",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R37"
+  },
+  {
+   "old": "GlobalRapide for Webex Calling India / Kaleyra for Webex Calling India",
+   "aliases": [
+    "GlobalRapide for Webex Calling India / Kaleyra for Webex Calling India",
+    "GlobalRapide for Webex Calling India",
+    "Kaleyra for Webex Calling India"
+   ],
+   "proposed": "Tata Communications for Webex Calling - India",
+   "clientName": "Tata Communications for Webex Calling - India",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R38"
+  },
+  {
+   "old": "GlobalRapide for Webex Calling Meetings / Kaleyra for Webex Meetings",
+   "aliases": [
+    "GlobalRapide for Webex Calling Meetings / Kaleyra for Webex Meetings",
+    "GlobalRapide for Webex Calling Meetings",
+    "Kaleyra for Webex Meetings"
+   ],
+   "proposed": "Tata Communications for Webex Meetings",
+   "clientName": "Tata Communications for Webex Meetings",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R39"
+  },
+  {
+   "old": "GlobalRapide for Webex Calling Wholesale / Kaleyra for Webex Wholesale",
+   "aliases": [
+    "GlobalRapide for Webex Calling Wholesale / Kaleyra for Webex Wholesale",
+    "GlobalRapide for Webex Calling Wholesale",
+    "Kaleyra for Webex Wholesale"
+   ],
+   "proposed": "Tata Communications for Webex Wholesale",
+   "clientName": "Tata Communications for Webex Wholesale",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R40"
+  },
+  {
+   "old": "MOVE Cellular IoT / IoT",
+   "aliases": [
+    "MOVE Cellular IoT / IoT",
+    "MOVE Cellular IoT",
+    "IoT"
+   ],
+   "proposed": "Tata Communications Cellular IoT",
+   "clientName": "Tata Communications Cellular IoT",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R42"
+  },
+  {
+   "old": "MOVE Enterprise eSIM",
+   "aliases": [
+    "MOVE Enterprise eSIM"
+   ],
+   "proposed": "Tata Communications eSIM",
+   "clientName": "Tata Communications eSIM",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R43"
+  },
+  {
+   "old": "MOVE Travel SIM",
+   "aliases": [
+    "MOVE Travel SIM"
+   ],
+   "proposed": "Tata Communications Travel SIM",
+   "clientName": "Tata Communications Travel SIM",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R44"
+  },
+  {
+   "old": "MOVE Managed Connectivity",
+   "aliases": [
+    "MOVE Managed Connectivity"
+   ],
+   "proposed": "Tata Communications Managed Connectivity",
+   "clientName": "Tata Communications Managed Connectivity",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R45"
+  },
+  {
+   "old": "MOVE Mobile Virtual Network Enabler Services / MOVE MVNO",
+   "aliases": [
+    "MOVE Mobile Virtual Network Enabler Services / MOVE MVNO",
+    "MOVE Mobile Virtual Network Enabler Services",
+    "MOVE MVNO"
+   ],
+   "proposed": "Tata Communications MVNO",
+   "clientName": "Tata Communications MVNO",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R46"
+  },
+  {
+   "old": "MOVE Sim Connect",
+   "aliases": [
+    "MOVE Sim Connect"
+   ],
+   "proposed": "Tata Communications SIM Connect",
+   "clientName": "Tata Communications SIM Connect",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R47"
+  },
+  {
+   "old": "MOVE Intelligent Connected Vehicle Platform",
+   "aliases": [
+    "MOVE Intelligent Connected Vehicle Platform"
+   ],
+   "proposed": "Tata Communications ICVP",
+   "clientName": "Tata Communications ICVP",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R48"
+  },
+  {
+   "old": "MOVE IoT Solutions",
+   "aliases": [
+    "MOVE IoT Solutions"
+   ],
+   "proposed": "Tata Communications IoT Solutions",
+   "clientName": "Tata Communications IoT Solutions",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R49"
+  },
+  {
+   "old": "IIoT",
+   "aliases": [
+    "IIoT"
+   ],
+   "proposed": "Tata Communications Industrial IoT",
+   "clientName": "Tata Communications Industrial IoT",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R50"
+  },
+  {
+   "old": "MOVE Private Network",
+   "aliases": [
+    "MOVE Private Network"
+   ],
+   "proposed": "Tata Communications Private Network",
+   "clientName": "Tata Communications Private Network",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R51"
+  },
+  {
+   "old": "IoT Smart Streetlighting",
+   "aliases": [
+    "IoT Smart Streetlighting"
+   ],
+   "proposed": "Tata Communications Smart Streetlighting",
+   "clientName": "Tata Communications Smart Streetlighting",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R52"
+  },
+  {
+   "old": "Asset Tracking",
+   "aliases": [
+    "Asset Tracking"
+   ],
+   "proposed": "Tata Communications Asset Tracking",
+   "clientName": "Tata Communications Asset Tracking",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R53"
+  },
+  {
+   "old": "IoT Smart Utilities",
+   "aliases": [
+    "IoT Smart Utilities"
+   ],
+   "proposed": "Tata Communications Smart Utilities",
+   "clientName": "Tata Communications Smart Utilities",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R54"
+  },
+  {
+   "old": "Connected Worker",
+   "aliases": [
+    "Connected Worker"
+   ],
+   "proposed": "Tata Communications Connected Worker",
+   "clientName": "Tata Communications Connected Worker",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R55"
+  },
+  {
+   "old": "THS - LoRaWAN",
+   "aliases": [
+    "THS - LoRaWAN"
+   ],
+   "proposed": "Tata Communications LoRaWAN",
+   "clientName": "Tata Communications LoRaWAN",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R56"
+  },
+  {
+   "old": "THS - BLE/Wi‑Fi",
+   "aliases": [
+    "THS - BLE/Wi‑Fi",
+    "THS - BLE",
+    "Wi‑Fi"
+   ],
+   "proposed": "Tata Communications WiFi",
+   "clientName": "Tata Communications WiFi",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R57"
+  },
+  {
+   "old": "Smart Parking",
+   "aliases": [
+    "Smart Parking"
+   ],
+   "proposed": "Tata Communications Smart Parking",
+   "clientName": "Tata Communications Smart Parking",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R58"
+  },
+  {
+   "old": "SafePass® 1.0",
+   "aliases": [
+    "SafePass® 1.0"
+   ],
+   "proposed": "Tata Communications SafePass® 1.0",
+   "clientName": "Tata Communications SafePass® 1.0",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R59"
+  },
+  {
+   "old": "SafePass® 3.0",
+   "aliases": [
+    "SafePass® 3.0"
+   ],
+   "proposed": "Tata Communications SafePass® 3.0",
+   "clientName": "Tata Communications SafePass® 3.0",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R60"
+  },
+  {
+   "old": "SafePass® 4.0",
+   "aliases": [
+    "SafePass® 4.0"
+   ],
+   "proposed": "Tata Communications SafePass® 4.0",
+   "clientName": "Tata Communications SafePass® 4.0",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R61"
+  },
+  {
+   "old": "Smart Watch",
+   "aliases": [
+    "Smart Watch"
+   ],
+   "proposed": "Tata Communications Smart Watch",
+   "clientName": "Tata Communications Smart Watch",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R62"
+  },
+  {
+   "old": "Smart Wristband",
+   "aliases": [
+    "Smart Wristband"
+   ],
+   "proposed": "Tata Communications Smart Wristband",
+   "clientName": "Tata Communications Smart Wristband",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R63"
+  },
+  {
+   "old": "Smart Helmet",
+   "aliases": [
+    "Smart Helmet"
+   ],
+   "proposed": "Tata Communications Smart Helmet",
+   "clientName": "Tata Communications Smart Helmet",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R64"
+  },
+  {
+   "old": "Video Analytics",
+   "aliases": [
+    "Video Analytics"
+   ],
+   "proposed": "Tata Communications Video Analytics",
+   "clientName": "Tata Communications Video Analytics",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R65"
+  },
+  {
+   "old": "Factory 360",
+   "aliases": [
+    "Factory 360"
+   ],
+   "proposed": "Tata Communications Factory 360",
+   "clientName": "Tata Communications Factory 360",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R66"
+  },
+  {
+   "old": "IoT Platform",
+   "aliases": [
+    "IoT Platform"
+   ],
+   "proposed": "Tata Communications IoT Platform",
+   "clientName": "Tata Communications IoT Platform",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R67"
+  },
+  {
+   "old": "ANSI-ITU Conversion(WGR)",
+   "aliases": [
+    "ANSI-ITU Conversion(WGR)"
+   ],
+   "proposed": "Tata Communications Signalling ANSI-ITU Conversion",
+   "clientName": "Tata Communications Signalling ANSI-ITU Conversion",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R69"
+  },
+  {
+   "old": "VoLTE Roaming Interworking",
+   "aliases": [
+    "VoLTE Roaming Interworking"
+   ],
+   "proposed": "Tata Communications Roaming Interworking Solutions",
+   "clientName": "Tata Communications Roaming Interworking Solutions",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R70"
+  },
+  {
+   "old": "Managed Roaming Steering",
+   "aliases": [
+    "Managed Roaming Steering"
+   ],
+   "proposed": "Tata Communications Managed Roaming Steering",
+   "clientName": "Tata Communications Managed Roaming Steering",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R71"
+  },
+  {
+   "old": "Border Roaming Gateway",
+   "aliases": [
+    "Border Roaming Gateway"
+   ],
+   "proposed": "Tata Communications Border Roaming Gateway",
+   "clientName": "Tata Communications Border Roaming Gateway",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R72"
+  },
+  {
+   "old": "Welcome SMS",
+   "aliases": [
+    "Welcome SMS"
+   ],
+   "proposed": "Tata Communications Roaming Welcome SMS",
+   "clientName": "Tata Communications Roaming Welcome SMS",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R73"
+  },
+  {
+   "old": "IRS-SIM Authentication & HLR Lookup",
+   "aliases": [
+    "IRS-SIM Authentication & HLR Lookup"
+   ],
+   "proposed": "Tata Communications Signalling Conversion Services",
+   "clientName": "Tata Communications Signalling Conversion Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R74"
+  },
+  {
+   "old": "Signaling Security-SCCP",
+   "aliases": [
+    "Signaling Security-SCCP"
+   ],
+   "proposed": "Tata Communications Signalling Security-SCCP",
+   "clientName": "Tata Communications Signalling Security-SCCP",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R75"
+  },
+  {
+   "old": "Signaling Security-DSX",
+   "aliases": [
+    "Signaling Security-DSX"
+   ],
+   "proposed": "Tata Communications Signalling Security-DSX",
+   "clientName": "Tata Communications Signalling Security-DSX",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R76"
+  },
+  {
+   "old": "Signaling Security-GTP",
+   "aliases": [
+    "Signaling Security-GTP"
+   ],
+   "proposed": "Tata Communications Signalling Security-GTP",
+   "clientName": "Tata Communications Signalling Security-GTP",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R77"
+  },
+  {
+   "old": "Signaling Security-5GR",
+   "aliases": [
+    "Signaling Security-5GR"
+   ],
+   "proposed": "Tata Communications Signalling Security-5GR",
+   "clientName": "Tata Communications Signalling Security-5GR",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R78"
+  },
+  {
+   "old": "Roampulse- Business Intelligence",
+   "aliases": [
+    "Roampulse- Business Intelligence"
+   ],
+   "proposed": "Tata Communications Roaming Traffic Intelligence",
+   "clientName": "Tata Communications Roaming Traffic Intelligence",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R79"
+  },
+  {
+   "old": "Roampulse- KPI monitoring",
+   "aliases": [
+    "Roampulse- KPI monitoring"
+   ],
+   "proposed": "Tata Communications Roaming KPI Monitoring",
+   "clientName": "Tata Communications Roaming KPI Monitoring",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R80"
+  },
+  {
+   "old": "Roampulse- Tracing & Troubleshooting",
+   "aliases": [
+    "Roampulse- Tracing & Troubleshooting"
+   ],
+   "proposed": "Tata Communications Roaming Tracing & Troubleshooting",
+   "clientName": "Tata Communications Roaming Tracing & Troubleshooting",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R81"
+  },
+  {
+   "old": "Roampulse-Enhanced Insight",
+   "aliases": [
+    "Roampulse-Enhanced Insight"
+   ],
+   "proposed": "Tata Communications Enhanced Roaming Insight",
+   "clientName": "Tata Communications Enhanced Roaming Insight",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R82"
+  },
+  {
+   "old": "RoamEdge",
+   "aliases": [
+    "RoamEdge"
+   ],
+   "proposed": "Tata Communications Roaming Agreement Management",
+   "clientName": "Tata Communications Roaming Agreement Management",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R83"
+  },
+  {
+   "old": "RoamTest",
+   "aliases": [
+    "RoamTest"
+   ],
+   "proposed": "Tata Communications Roaming Managed Testing",
+   "clientName": "Tata Communications Roaming Managed Testing",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R84"
+  },
+  {
+   "old": "RoamLens",
+   "aliases": [
+    "RoamLens"
+   ],
+   "proposed": "Tata Communications Roaming Business Intelligence",
+   "clientName": "Tata Communications Roaming Business Intelligence",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R85"
+  },
+  {
+   "old": "DCH (Data Clearing)",
+   "aliases": [
+    "DCH (Data Clearing)"
+   ],
+   "proposed": "Tata Communications Roaming Data Clearing",
+   "clientName": "Tata Communications Roaming Data Clearing",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R86"
+  },
+  {
+   "old": "FCH (Financial Clearing)",
+   "aliases": [
+    "FCH (Financial Clearing)"
+   ],
+   "proposed": "Tata Communications Roaming Financial Clearing",
+   "clientName": "Tata Communications Roaming Financial Clearing",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R87"
+  },
+  {
+   "old": "Roaming Hub",
+   "aliases": [
+    "Roaming Hub"
+   ],
+   "proposed": "Tata Communications Roaming Management Hub",
+   "clientName": "Tata Communications Roaming Management Hub",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R88"
+  },
+  {
+   "old": "Hosting Services",
+   "aliases": [
+    "Hosting Services"
+   ],
+   "proposed": "Tata Communications Hosted Roaming Solutions",
+   "clientName": "Tata Communications Hosted Roaming Solutions",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R89"
+  },
+  {
+   "old": "(Partner Solution) Genesys Cloud CXTM powered by Tata Communications",
+   "aliases": [
+    "(Partner Solution) Genesys Cloud CXTM powered by Tata Communications"
+   ],
+   "proposed": "No Change",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R93"
+  },
+  {
+   "old": "(Partner Solution) Amazon Connect powered by Tata Communications",
+   "aliases": [
+    "(Partner Solution) Amazon Connect powered by Tata Communications"
+   ],
+   "proposed": "No Change",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R94"
+  },
+  {
+   "old": "(Partner Solution) Webex Contact Centre powered by Tata Communications",
+   "aliases": [
+    "(Partner Solution) Webex Contact Centre powered by Tata Communications"
+   ],
+   "proposed": "No Change",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R95"
+  },
+  {
+   "old": "(Partner Solution) NiCE CXOne powered by Tata Communications",
+   "aliases": [
+    "(Partner Solution) NiCE CXOne powered by Tata Communications"
+   ],
+   "proposed": "No Change",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R96"
+  },
+  {
+   "old": "Partner Solution (Google )",
+   "aliases": [
+    "Partner Solution (Google )"
+   ],
+   "proposed": "Google powered solutions by Tata Communications",
+   "clientName": "Google powered solutions by Tata Communications",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R97"
+  },
+  {
+   "old": "Partner Solution (Zoom)",
+   "aliases": [
+    "Partner Solution (Zoom)"
+   ],
+   "proposed": "Zoom Solutions powered by Tata Communications",
+   "clientName": "Zoom Solutions powered by Tata Communications",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R98"
+  },
+  {
+   "old": "GlobalRapide for Microsoft Teams / Kaleyra for Microsoft Teams",
+   "aliases": [
+    "GlobalRapide for Microsoft Teams / Kaleyra for Microsoft Teams",
+    "GlobalRapide for Microsoft Teams",
+    "Kaleyra for Microsoft Teams"
+   ],
+   "proposed": "Tata Communications for Microsoft Teams",
+   "clientName": "Tata Communications for Microsoft Teams",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R99"
+  },
+  {
+   "old": "GlobalRapide for Webex / Kaleyra for Webex",
+   "aliases": [
+    "GlobalRapide for Webex / Kaleyra for Webex",
+    "GlobalRapide for Webex",
+    "Kaleyra for Webex"
+   ],
+   "proposed": "Tata Communications for Webex",
+   "clientName": "Tata Communications for Webex",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R100"
+  },
+  {
+   "old": "IPX Data Roaming",
+   "aliases": [
+    "IPX Data Roaming"
+   ],
+   "proposed": "Tata Communications IPX Roaming Data",
+   "clientName": "Tata Communications IPX Roaming Data",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R104"
+  },
+  {
+   "old": "IPX Data Roaming Local Breakout",
+   "aliases": [
+    "IPX Data Roaming Local Breakout"
+   ],
+   "proposed": "Tata Communications IPX Local Breakout",
+   "clientName": "Tata Communications IPX Local Breakout",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R105"
+  },
+  {
+   "old": "SCCP",
+   "aliases": [
+    "SCCP"
+   ],
+   "proposed": "Tata Communications Signalling Services SCCP",
+   "clientName": "Tata Communications Signalling Services SCCP",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R106"
+  },
+  {
+   "old": "DSX",
+   "aliases": [
+    "DSX"
+   ],
+   "proposed": "Tata Communications Signalling Services Diameter",
+   "clientName": "Tata Communications Signalling Services Diameter",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R107"
+  },
+  {
+   "old": "5G Roaming Signalling",
+   "aliases": [
+    "5G Roaming Signalling"
+   ],
+   "proposed": "Tata Communications Signalling Services 5GR",
+   "clientName": "Tata Communications Signalling Services 5GR",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R108"
+  },
+  {
+   "old": "VTS - Prime",
+   "aliases": [
+    "VTS - Prime"
+   ],
+   "proposed": "Tata Communications Voice Termination Services Prime",
+   "clientName": "Tata Communications Voice Termination Services Prime",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R109"
+  },
+  {
+   "old": "VTS - Preferred",
+   "aliases": [
+    "VTS - Preferred"
+   ],
+   "proposed": "Tata Communications Voice Termination Services Preferred",
+   "clientName": "Tata Communications Voice Termination Services Preferred",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R110"
+  },
+  {
+   "old": "VTS - Budget",
+   "aliases": [
+    "VTS - Budget"
+   ],
+   "proposed": "Tata Communications Voice Termination Services Budget",
+   "clientName": "Tata Communications Voice Termination Services Budget",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R111"
+  },
+  {
+   "old": "International Toll Free​",
+   "aliases": [
+    "International Toll Free​"
+   ],
+   "proposed": "Tata Communications International Toll Free",
+   "clientName": "Tata Communications International Toll Free",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R112"
+  },
+  {
+   "old": "Local Number Services​",
+   "aliases": [
+    "Local Number Services​"
+   ],
+   "proposed": "Tata Communications Local Number Services",
+   "clientName": "Tata Communications Local Number Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R113"
+  },
+  {
+   "old": "Mobile Local Numbers​",
+   "aliases": [
+    "Mobile Local Numbers​"
+   ],
+   "proposed": "Tata Communications Mobile Local Numbers",
+   "clientName": "Tata Communications Mobile Local Numbers",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R114"
+  },
+  {
+   "old": "Universal International Freephone Number",
+   "aliases": [
+    "Universal International Freephone Number"
+   ],
+   "proposed": "Tata Communications Universal International Freephone Number",
+   "clientName": "Tata Communications Universal International Freephone Number",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R115"
+  },
+  {
+   "old": "Fraud Mitigation​",
+   "aliases": [
+    "Fraud Mitigation​"
+   ],
+   "proposed": "NOT REQUIRED (It is the same solution from UCaaS portfolio so no duplication needed)",
+   "clientName": null,
+   "status": "FLAG",
+   "why": "sheet says: NOT REQUIRED (It is the same solution from UCaaS portfolio s",
+   "statusRaw": "",
+   "ref": "Portfolio!Interactions!R116"
+  },
+  {
+   "old": "Kaleyra.ai / Kaleyra CXP / Commotion CXP",
+   "aliases": [
+    "Kaleyra.ai / Kaleyra CXP / Commotion CXP",
+    "Kaleyra.ai",
+    "Kaleyra CXP",
+    "Commotion CXP"
+   ],
+   "proposed": "Tata Communications Customer Experience Platform",
+   "clientName": "Tata Communications Customer Experience Platform",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R2"
+  },
+  {
+   "old": "Commotion Voice AI / Kaleyra Voice AI",
+   "aliases": [
+    "Commotion Voice AI / Kaleyra Voice AI",
+    "Commotion Voice AI",
+    "Kaleyra Voice AI"
+   ],
+   "proposed": "Tata Communications Voice AI / Tata Communications Voice AI Agent",
+   "clientName": "Tata Communications Voice AI",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R3"
+  },
+  {
+   "old": "Commotion AI Workers / Kaleyra AI Workers",
+   "aliases": [
+    "Commotion AI Workers / Kaleyra AI Workers",
+    "Commotion AI Workers",
+    "Kaleyra AI Workers"
+   ],
+   "proposed": "Tata Communications AI Workers / Tata Communications AI Workforce",
+   "clientName": "Tata Communications AI Workers",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R4"
+  },
+  {
+   "old": "NA",
+   "aliases": [],
+   "proposed": "Tata Communications AI Operating System",
+   "clientName": "Tata Communications AI Operating System",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R5"
+  },
+  {
+   "old": "NA",
+   "aliases": [],
+   "proposed": "Tata Communications AI Vibe App Layer / Tata Communications Vibe Coding Layer",
+   "clientName": "Tata Communications AI Vibe App Layer",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R6"
+  },
+  {
+   "old": "NA",
+   "aliases": [],
+   "proposed": "Tata Communications AI Agent Assist",
+   "clientName": "Tata Communications AI Agent Assist",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R7"
+  },
+  {
+   "old": "NA",
+   "aliases": [],
+   "proposed": "Tata Communications Conversational AI",
+   "clientName": "Tata Communications Conversational AI",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R8"
+  },
+  {
+   "old": "NA",
+   "aliases": [],
+   "proposed": "Tata Communications AI Services",
+   "clientName": "Tata Communications AI Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R9"
+  },
+  {
+   "old": "NA",
+   "aliases": [],
+   "proposed": "Tata Communications URL Shortening",
+   "clientName": "Tata Communications URL Shortening",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R10"
+  },
+  {
+   "old": "NA",
+   "aliases": [],
+   "proposed": "Tata Communications AI Capabilities",
+   "clientName": "Tata Communications AI Capabilities",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!Intelligence!R11"
+  },
+  {
+   "old": "Tata Communications DDoS Protection",
+   "aliases": [
+    "Tata Communications DDoS Protection"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cybersecurity!R2"
+  },
+  {
+   "old": "Tata Communications SASE",
+   "aliases": [
+    "Tata Communications SASE"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cybersecurity!R3"
+  },
+  {
+   "old": "Tata Communications Edge Distribution Platform (EDP)",
+   "aliases": [
+    "Tata Communications Edge Distribution Platform (EDP)"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "FLAG",
+   "why": "no replacement; sheet says: TBD",
+   "statusRaw": "TBD",
+   "ref": "Portfolio!Cybersecurity!R4"
+  },
+  {
+   "old": "Tata Communications Managed Detection & Response (MDR)",
+   "aliases": [
+    "Tata Communications Managed Detection & Response (MDR)"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "Approved and break-down",
+   "ref": "Portfolio!Cybersecurity!R5"
+  },
+  {
+   "old": "Tata Communications Cyber Threat Intel",
+   "aliases": [
+    "Tata Communications Cyber Threat Intel"
+   ],
+   "proposed": "Tata Communications Cyber Threat Intel Tata Communications Cyber Intelligence",
+   "clientName": null,
+   "status": "FLAG",
+   "why": "proposed name not in client file",
+   "statusRaw": "TBD",
+   "ref": "Portfolio!Cybersecurity!R6"
+  },
+  {
+   "old": "Tata Communications OT Security",
+   "aliases": [
+    "Tata Communications OT Security"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "Approved",
+   "ref": "Portfolio!Cybersecurity!R7"
+  },
+  {
+   "old": "Tata Communications Security Consulting Services",
+   "aliases": [
+    "Tata Communications Security Consulting Services"
+   ],
+   "proposed": "As per Gartner Tata Communications Security Consulting Services",
+   "clientName": null,
+   "status": "FLAG",
+   "why": "proposed name not in client file",
+   "statusRaw": "TBD",
+   "ref": "Portfolio!Cybersecurity!R8"
+  },
+  {
+   "old": "Tata Communications Cloud Security Services",
+   "aliases": [
+    "Tata Communications Cloud Security Services"
+   ],
+   "proposed": "As per Gartner Tata Communications Cloud Security Services",
+   "clientName": null,
+   "status": "FLAG",
+   "why": "proposed name not in client file",
+   "statusRaw": "TBD",
+   "ref": "Portfolio!Cybersecurity!R9"
+  },
+  {
+   "old": "Tata Communications Media & Entertainment / Media Enabled Services (MES)",
+   "aliases": [
+    "Tata Communications Media & Entertainment / Media Enabled Services (MES)",
+    "Tata Communications Media & Entertainment",
+    "Media Enabled Services (MES)"
+   ],
+   "proposed": "Tata Communications Media Services",
+   "clientName": "Tata Communications Media Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R2"
+  },
+  {
+   "old": "Media Transmission",
+   "aliases": [
+    "Media Transmission"
+   ],
+   "proposed": "Tata Communications Media Transmission",
+   "clientName": "Tata Communications Media Transmission",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R3"
+  },
+  {
+   "old": "Live Contribution",
+   "aliases": [
+    "Live Contribution"
+   ],
+   "proposed": "Tata Communications Media Live Contribution",
+   "clientName": "Tata Communications Media Live Contribution",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R4"
+  },
+  {
+   "old": "Global Distribution",
+   "aliases": [
+    "Global Distribution"
+   ],
+   "proposed": "Tata Communications Media Global Distribution",
+   "clientName": "Tata Communications Media Global Distribution",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R5"
+  },
+  {
+   "old": "Video Connect™",
+   "aliases": [
+    "Video Connect™"
+   ],
+   "proposed": "Tata Communications Media Video Connect",
+   "clientName": "Tata Communications Media Video Connect",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R6"
+  },
+  {
+   "old": "The Switch MIMIC™ Transmission",
+   "aliases": [
+    "The Switch MIMIC™ Transmission"
+   ],
+   "proposed": "Tata Communications Media MIMiC Transmission",
+   "clientName": "Tata Communications Media MIMiC Transmission",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R7"
+  },
+  {
+   "old": "New product - will roll under MIMiC Transmission",
+   "aliases": [
+    "New product - will roll under MIMiC Transmission"
+   ],
+   "proposed": "Tata Communications Media Stream Gateway",
+   "clientName": "Tata Communications Media Stream Gateway",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R8"
+  },
+  {
+   "old": "New product",
+   "aliases": [
+    "New product"
+   ],
+   "proposed": "Tata Communications Media Content Exchange (MCX)",
+   "clientName": "Tata Communications Media Content Exchange (MCX)",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R9"
+  },
+  {
+   "old": "Video CDN",
+   "aliases": [
+    "Video CDN"
+   ],
+   "proposed": "Tata Communications Media Video CDN",
+   "clientName": "Tata Communications Media Video CDN",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R10"
+  },
+  {
+   "old": "Satellite Services",
+   "aliases": [
+    "Satellite Services"
+   ],
+   "proposed": "Tata Communications Media Teleport Services",
+   "clientName": "Tata Communications Media Teleport Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R11"
+  },
+  {
+   "old": "Media Production",
+   "aliases": [
+    "Media Production"
+   ],
+   "proposed": "Tata Communications Media Production",
+   "clientName": "Tata Communications Media Production",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R12"
+  },
+  {
+   "old": "Production Facilities",
+   "aliases": [
+    "Production Facilities"
+   ],
+   "proposed": "Tata Communications Media Production Facilities",
+   "clientName": "Tata Communications Media Production Facilities",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R13"
+  },
+  {
+   "old": "The Switch @ Victory",
+   "aliases": [
+    "The Switch @ Victory"
+   ],
+   "proposed": "Tata Communications Media Victory Studio",
+   "clientName": "Tata Communications Media Victory Studio",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R14"
+  },
+  {
+   "old": "Host Broadcast Services",
+   "aliases": [
+    "Host Broadcast Services"
+   ],
+   "proposed": "Tata Communications Media Host Broadcast Services",
+   "clientName": "Tata Communications Media Host Broadcast Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R15"
+  },
+  {
+   "old": "Cloud Production",
+   "aliases": [
+    "Cloud Production"
+   ],
+   "proposed": "Tata Communications Media Cloud Production",
+   "clientName": "Tata Communications Media Cloud Production",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R16"
+  },
+  {
+   "old": "The Switch MIMiC™ Production",
+   "aliases": [
+    "The Switch MIMiC™ Production"
+   ],
+   "proposed": "Tata Communications MIMiC Production",
+   "clientName": "Tata Communications MIMiC Production",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R17"
+  },
+  {
+   "old": "Media Ecosystem",
+   "aliases": [
+    "Media Ecosystem"
+   ],
+   "proposed": "Tata Communications Media Ecosystem",
+   "clientName": "Tata Communications Media Ecosystem",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R18"
+  },
+  {
+   "old": "Media Cloud (IaaS)",
+   "aliases": [
+    "Media Cloud (IaaS)"
+   ],
+   "proposed": "Tata Communications Media Cloud",
+   "clientName": "Tata Communications Media Cloud",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R19"
+  },
+  {
+   "old": "Media Edge Compute / Edge Infrastructure",
+   "aliases": [
+    "Media Edge Compute / Edge Infrastructure",
+    "Media Edge Compute",
+    "Edge Infrastructure"
+   ],
+   "proposed": "Tata Communications Media MIMiC Edge",
+   "clientName": "Tata Communications Media MIMiC Edge",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R20"
+  },
+  {
+   "old": "Media Storage & Archive",
+   "aliases": [
+    "Media Storage & Archive"
+   ],
+   "proposed": "Tata Communications Media Storage",
+   "clientName": "Tata Communications Media Storage",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R21"
+  },
+  {
+   "old": "MediaHub",
+   "aliases": [
+    "MediaHub"
+   ],
+   "proposed": "Tata Communications Media Hub",
+   "clientName": "Tata Communications Media Hub",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R22"
+  },
+  {
+   "old": "Media Asset Management Application (SaaS)",
+   "aliases": [
+    "Media Asset Management Application (SaaS)"
+   ],
+   "proposed": "Tata Communications MAM Application",
+   "clientName": "Tata Communications MAM Application",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R23"
+  },
+  {
+   "old": "Channel Origination & Playout",
+   "aliases": [
+    "Channel Origination & Playout"
+   ],
+   "proposed": "Tata Communications Media Playout",
+   "clientName": "Tata Communications Media Playout",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R24"
+  },
+  {
+   "old": "The Switch MIMiC Playout",
+   "aliases": [
+    "The Switch MIMiC Playout"
+   ],
+   "proposed": "Tata Communications Media MIMiC Playout",
+   "clientName": "Tata Communications Media MIMiC Playout",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R25"
+  },
+  {
+   "old": "Media Storage & Archive",
+   "aliases": [
+    "Media Storage & Archive"
+   ],
+   "proposed": "Tata Communications Media Storage & Archive",
+   "clientName": "Tata Communications Media Storage & Archive",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R26"
+  },
+  {
+   "old": "Content Delivery Network (CDN)",
+   "aliases": [
+    "Content Delivery Network (CDN)"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R27"
+  },
+  {
+   "old": "CDN Video Delivery",
+   "aliases": [
+    "CDN Video Delivery"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R28"
+  },
+  {
+   "old": "CDN Secure Content Delivery​",
+   "aliases": [
+    "CDN Secure Content Delivery​"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R29"
+  },
+  {
+   "old": "CDN Electronic Software Downloads",
+   "aliases": [
+    "CDN Electronic Software Downloads"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R30"
+  },
+  {
+   "old": "CDN Acceleration Services​",
+   "aliases": [
+    "CDN Acceleration Services​"
+   ],
+   "proposed": "",
+   "clientName": null,
+   "status": "KEEP",
+   "why": "current name stays (no rename in sheet)",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R31"
+  },
+  {
+   "old": "Enterprise Events as a Service (EEaaS)",
+   "aliases": [
+    "Enterprise Events as a Service (EEaaS)"
+   ],
+   "proposed": "Tata Communications Media Enterprise Events as a Service",
+   "clientName": "Tata Communications Media Enterprise Events as a Service",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R32"
+  },
+  {
+   "old": "REMI",
+   "aliases": [
+    "REMI"
+   ],
+   "proposed": "Tata Communications Media REMI",
+   "clientName": "Tata Communications Media REMI",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R33"
+  },
+  {
+   "old": "Fan Engagement",
+   "aliases": [
+    "Fan Engagement"
+   ],
+   "proposed": "Tata Communications Media Fan Engagement",
+   "clientName": "Tata Communications Media Fan Engagement",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R34"
+  },
+  {
+   "old": "Satellite Alternatives",
+   "aliases": [
+    "Satellite Alternatives"
+   ],
+   "proposed": "Tata Communications Media Satellite Alternatives",
+   "clientName": "Tata Communications Media Satellite Alternatives",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R35"
+  },
+  {
+   "old": "OU Services (Live Event Services)",
+   "aliases": [
+    "OU Services (Live Event Services)"
+   ],
+   "proposed": "Tata Communications Media Live Event Services",
+   "clientName": "Tata Communications Media Live Event Services",
+   "status": "CHANGE",
+   "why": "in client file",
+   "statusRaw": "",
+   "ref": "Portfolio!MES!R36"
+  }
+ ],
+ "spellingFixes": [
+  {
+   "from": "Tata Communication Managed Hosting",
+   "to": "Tata Communications Managed Hosting",
+   "ref": "Nomenclature!All Products!R17"
+  },
+  {
+   "from": "Tata Communications Kubernetes as a Services",
+   "to": "Tata Communications Kubernetes as a Service",
+   "ref": "Nomenclature!All Products!R20"
+  },
+  {
+   "from": "Tata Communications Whatsapp",
+   "to": "Tata Communications WhatsApp",
+   "ref": "Nomenclature!All Products!R34"
+  }
+ ],
+ "notInPortal": [
+  {
+   "old": "Kaleyra.ai / Kaleyra CXP / Commotion CXP",
+   "name": "Tata Communications Customer Experience Platform",
+   "ref": "Portfolio!Intelligence!R2"
+  }
+ ],
+ "legacyBrands": [
+  "IZO",
+  "IZO™",
+  "IZO™+",
+  "izo",
+  "Vayu",
+  "Kaleyra",
+  "Kalerya",
+  "Commotion",
+  "InstaCC",
+  "GlobalRapide",
+  "JAMVEE",
+  "Jamvee",
+  "MOVE™"
+ ],
+ "categoryTerms": [
+  "SD-WAN",
+  "SDWAN",
+  "SASE",
+  "WAN",
+  "NaaS",
+  "CPaaS",
+  "CCaaS",
+  "UCaaS",
+  "SMS",
+  "RCS",
+  "IoT",
+  "LoRaWAN",
+  "Kubernetes",
+  "SaaS",
+  "IaaS",
+  "PaaS",
+  "API",
+  "APIs",
+  "Voice AI",
+  "AI Workers",
+  "AI Cloud",
+  "Cloud",
+  "MPLS",
+  "DIA",
+  "VPN",
+  "ZTNA",
+  "NGFW",
+  "SSE",
+  "CDN",
+  "DDoS",
+  "MDR",
+  "GPUaaS",
+  "DRaaS",
+  "DBaaS",
+  "Contact centre platform"
+ ]
+}

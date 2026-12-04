@@ -1,0 +1,137 @@
+# Text extraction — Appointment Booking_Case Study 2.pdf
+
+Pages: 2. Line ids are `P<page>.L<line>`; y = distance from top in pt; size in pt.
+
+## Page 1  (282.2×396.5 mm, portrait)
+
+- P1.L1 [y129 x46 10.7pt] TATA COMMUNICATIONS VOICE AI + AI WORKERS FOR
+- P1.L2 [y177 x36 34.7pt] Appointment booking
+- P1.L3 [y305 x60 20pt] Appointment booking is a CX challenge but an operations liability
+- P1.L4 [y347 x36 10pt] Booking journeys might often start in voice, IVR, web, or messaging, but most still break across rigid menus, fragmented systems, and manual hand-offs.
+- P1.L5 [y375 x36 12pt] What your customers' current booking journeys look like:
+- P1.L6 [y423 x237 10pt] Intent capture
+- P1.L7 [y428 x212 11.5pt] 1
+- P1.L8 [y437 x636 16.5pt] The result
+- P1.L9 [y444 x243 10pt] "I need to book an appointment."
+- P1.L10 [y461 x651 10pt] Higher customer
+- P1.L11 [y476 x651 10pt] effort from repeated
+- P1.L12 [y491 x651 10pt] details
+- P1.L13 [y463 x237 10pt] Customers start on voice, web, IVR, or messaging, unsure how they
+- P1.L14 [y478 x237 10pt] can reach an outcome as quickly as possible.
+- P1.L15 [y515 x237 10pt] Verification and policy checks
+- P1.L16 [y520 x212 11.5pt] 2
+- P1.L17 [y523 x651 10pt] Booking drop-offs
+- P1.L18 [y538 x651 10pt] and failed
+- P1.L19 [y553 x651 10pt] confirmations
+- P1.L20 [y537 x243 10pt] "Why do I need to repeat my details?"
+- P1.L21 [y555 x237 10pt] Customers repeat details while agents verify eligibility, preferences,
+- P1.L22 [y570 x237 10pt] and policies
+- P1.L23 [y585 x651 10pt] Increased operational
+- P1.L24 [y600 x651 10pt] workload from manual
+- P1.L25 [y615 x651 10pt] handoffs
+- P1.L26 [y618 x237 10pt] Availability and optioning
+- P1.L27 [y623 x212 11.5pt] 3
+- P1.L28 [y640 x243 10pt] "Can you find me the right slot?"
+- P1.L29 [y658 x237 10pt] Agents check availability across locations and schedules before offering options
+- P1.L30 [y712 x237 10pt] Booking and confirmation
+- P1.L31 [y717 x212 11.5pt] 4
+- P1.L32 [y734 x244 10pt] "Is my booking actually confirmed?"
+- P1.L33 [y752 x237 10pt] Updates depend on manual handoffs, increasing delays, errors, and follow-ups
+- P1.L34 [y807 x237 10pt] Reminders and rescheduling
+- P1.L35 [y812 x212 11.5pt] 5
+- P1.L36 [y829 x243 10pt] "I need to change my appointment."
+- P1.L37 [y847 x237 10pt] Customers restart the process, repeat context, and wait for the right team
+- P1.L38 [y916 x50 14pt] Voice AI handles the conversation
+- P1.L39 [y941 x50 10pt] Voice AI acts as the natural interaction layer,
+- P1.L40 [y955 x50 10pt] listening, understanding, asking follow-up
+- P1.L41 [y969 x50 10pt] questions, and keeping the interaction human-like
+- P1.L42 [y983 x50 10pt] and contextual across channels.
+- P1.L43 [y939 x387 9.3pt] With
+- P1.L44 [y950 x351 9.3pt] Tata Communications
+- P1.L45 [y961 x373 9.3pt] AI Platform
+- P1.L46 [y916 x459 14pt] AI Workers handle the work
+- P1.L47 [y941 x459 10pt] AI Workers sit behind the conversation layer to plan,
+- P1.L48 [y955 x459 10pt] coordinate, and execute work across enterprise systems with
+- P1.L49 [y969 x459 10pt] governance, auditability, and human-in-the-loop controls
+- P1.L50 [y983 x459 10pt] securely.
+- P1.L51 [y1047 x112 10.7pt] Together, they turn appointment bookings from a fragmented service interaction into a connected, end-to-end workflow
+- P1.L52 [y1059 x331 10.7pt] across channels and systems.
+
+## Page 2  (282.2×396.5 mm, portrait)
+
+- P2.L1 [y144 x50 20pt] Business value for operations, CX and business leaders
+- P2.L2 [y198 x107 10pt] Faster, frictionless booking with less effort
+- P2.L3 [y198 x465 10pt] Fewer missed appointments and better completion rates
+- P2.L4 [y253 x107 10pt] Frontline teams freed from routine, manual handoffs
+- P2.L5 [y253 x465 10pt] Seamless continuity across voice, IVR, web, and messaging
+- P2.L6 [y312 x90 10pt] Hospitality
+- P2.L7 [y349 x90 10pt] Healthcare
+- P2.L8 [y386 x90 10pt] Automotive
+- P2.L9 [y423 x90 10pt] Professional services
+- P2.L10 [y460 x90 10pt] Utilities
+- P2.L11 [y381 x279 14pt] Industry
+- P2.L12 [y400 x275 14pt] use cases
+- P2.L13 [y320 x446 10pt] Booking confirmations
+- P2.L14 [y342 x446 10pt] Appointment rescheduling
+- P2.L15 [y364 x446 10pt] Reminders & follow-ups
+- P2.L16 [y386 x446 10pt] After-hours support
+- P2.L17 [y408 x446 10pt] Telehealth care
+- P2.L18 [y430 x446 10pt] Tests & diagnostics
+- P2.L19 [y452 x446 10pt] 24/7 concierge
+- P2.L20 [y320 x624 10pt] Tour & activity planner
+- P2.L21 [y342 x624 10pt] Test drives
+- P2.L22 [y364 x624 10pt] Evaluation booking
+- P2.L23 [y386 x624 10pt] Technician dispatch
+- P2.L24 [y408 x624 10pt] Site visits
+- P2.L25 [y430 x624 10pt] Installations & repairs
+- P2.L26 [y452 x624 10pt] Demos & maintenance
+- P2.L27 [y537 x62 14pt] Appointment booking flow with Tata Communications AI Platform
+- P2.L28 [y577 x79 10pt] 1
+- P2.L29 [y577 x311 10pt] 2
+- P2.L30 [y579 x96 10pt] Intelligent conversation
+- P2.L31 [y579 x328 10pt] Data collection & unification
+- P2.L32 [y596 x72 8pt] Voice AI engages customers naturally, understands
+- P2.L33 [y607 x72 8pt] intent, answers context-aware questions, and handles
+- P2.L34 [y618 x72 8pt] interruptions using enterprise knowledge.
+- P2.L35 [y596 x302 8pt] Voice AI collects and verifies customer details such as
+- P2.L36 [y607 x302 8pt] name, phone number, and email.
+- P2.L37 [y664 x79 10pt] 4
+- P2.L38 [y664 x311 10pt] 5
+- P2.L39 [y666 x96 10pt] Booking
+- P2.L40 [y666 x328 10pt] Confirmation
+- P2.L41 [y682 x72 8pt] AI Workers instantly create bookings in enterprise
+- P2.L42 [y693 x72 8pt] systems and the assigned individual's calendar (e.g.,
+- P2.L43 [y704 x72 8pt] doctor or technician).
+- P2.L44 [y682 x302 8pt] AI Workers trigger confirmations and reminders
+- P2.L45 [y693 x302 8pt] through the customer's preferred channel (SMS,
+- P2.L46 [y704 x302 8pt] WhatsApp, or email).
+- P2.L47 [y577 x543 10pt] 3 Availability check
+- P2.L48 [y596 x537 8pt] AI Workers connect with scheduling systems via APIs
+- P2.L49 [y607 x537 8pt] and webhooks to check real-time availability.
+- P2.L50 [y780 x37 18pt] Why T
+- P2.L51 [y780 x84 18pt] ata Communications AI Platform?
+- P2.L52 [y801 x37 10pt] Tata Communications AI Platform helps enterprises remove friction, extend service availability, and free human teams to focus on complex cases.
+- P2.L53 [y839 x37 10pt] AI OPERATING SYSTEM
+- P2.L54 [y839 x310 10pt] CONTEXT GRAPH
+- P2.L55 [y839 x566 10pt] ONE TRUSTED PARTNER
+- P2.L56 [y858 x37 10pt] The execution layer that unifies systems,
+- P2.L57 [y873 x37 10pt] data, and workflows for bookings,
+- P2.L58 [y888 x37 10pt] scheduling, reminders, and follow-ups.
+- P2.L59 [y858 x311 10pt] The intelligence layer that continuously
+- P2.L60 [y873 x311 10pt] builds enterprise context by connecting
+- P2.L61 [y888 x311 10pt] data, interactions, intent, and
+- P2.L62 [y903 x311 10pt] relationships.
+- P2.L63 [y858 x568 10pt] A single partner for deploying and scaling
+- P2.L64 [y873 x568 10pt] AI-powered booking, from platform and
+- P2.L65 [y888 x568 10pt] integrations to managed services and
+- P2.L66 [y903 x568 10pt] operational support.
+- P2.L67 [y960 x55 18pt] Impacting enterprise KPIs
+- P2.L68 [y991 x55 20pt] 24/7
+- P2.L69 [y1006 x55 10pt] service without additional agents
+- P2.L70 [y991 x438 20pt] 15%*
+- P2.L71 [y1006 x441 10pt] higher booking completion rates
+- P2.L72 [y1034 x55 20pt] 30%*
+- P2.L73 [y1049 x58 10pt] reduction in missed appointments
+- P2.L74 [y1034 x438 20pt] 2X*
+- P2.L75 [y1049 x441 10pt] more efficient than a call center
+- P2.L76 [y1062 x57 8.4pt] *Up to

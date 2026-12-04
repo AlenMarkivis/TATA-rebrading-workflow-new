@@ -1,0 +1,21 @@
+{
+  "_note": "Optional colour-map keys (2026-12-03), shown with a minimal base map. Copy only the keys a PDF needs. regions: the DDoS infographic's bold Azure highlight 'DDoS protection' and the label 'Higher Capacity' stay Cobalt while the Azure body captions go Grey (text only; bbox in page points, y down). mesh: the EDP cover's mesh-gradient background (shading type 4) on page 1 -> Royal-to-Cobalt ramp. implicit_black: SEBI ebook pages whose text and panels are drawn in the PDF default black.",
+  "tolerance": 6,
+  "text": {
+    "#00AAFF": "#717171",
+    "#000000": "#717171"
+  },
+  "fill": {
+    "#001740": "#003080",
+    "#000000": "#003080"
+  },
+  "text_dark": {
+    "#00AAFF": "#FFFFFF"
+  },
+  "regions": [
+    {"page": 1, "bold": true, "bbox": [400, 2100, 595, 2200], "text": {"#00AAFF": "#144CA7"}},
+    {"page": 1, "bbox": [470, 2340, 560, 2362], "text": {"#00AAFF": "#144CA7"}}
+  ],
+  "mesh": {"1": ["#003080", "#144CA7"]},
+  "implicit_black": [2, 4, 7, 8, 9, 10, 11]
+}

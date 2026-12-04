@@ -1,0 +1,2351 @@
+{
+ "file": "D:\\TATA - Rebrand\\reference\\pdfs\\ref-motorsport.pdf",
+ "pageCount": 4,
+ "info": {
+  "PDFFormatVersion": "1.7",
+  "Language": "en",
+  "EncryptFilterName": null,
+  "IsLinearized": false,
+  "IsAcroFormPresent": false,
+  "IsXFAPresent": false,
+  "IsCollectionPresent": false,
+  "IsSignaturesPresent": false,
+  "ModDate": "D:20261030125810Z",
+  "Producer": "Figma",
+  "CreationDate": "D:20261030125810Z",
+  "Creator": "Figma",
+  "Title": "On-Demand Cloud Connectivity for Motorsport Events_Case Study"
+ },
+ "pages": [
+  {
+   "page": 1,
+   "widthPt": 2480.37,
+   "heightPt": 3508,
+   "widthMm": 875,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "Accelerating global race",
+     "x": 106,
+     "y": 1709,
+     "w": 1196.2,
+     "size": 110,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity for the world’s",
+     "x": 106,
+     "y": 1837,
+     "w": 1366.2,
+     "size": 110,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "largest motorsport organisation",
+     "x": 106,
+     "y": 1965,
+     "w": 1551.8,
+     "size": 110,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "About the customer",
+     "x": 107.6,
+     "y": 2353,
+     "w": 531.7,
+     "size": 60,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "As organisations use cloud infrastructure to enable on-demand and scalable operations, robust cloud connectivity becomes",
+     "x": 108,
+     "y": 2464,
+     "w": 2210.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "crucial to the success of business-critical events and applications. However, public cloud connections offered by",
+     "x": 108,
+     "y": 2522,
+     "w": 2017.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "hyperscalers can face limitations in quality, performance, and scalability, making them less suitable for workloads that",
+     "x": 108,
+     "y": 2580,
+     "w": 2138.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "demand high-performance, reliability and predictable connectivity.",
+     "x": 108,
+     "y": 2638,
+     "w": 1211.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "One of the world’s largest motorsport organisations hosts multiple international racing events each month across",
+     "x": 169,
+     "y": 2899,
+     "w": 2030.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "globally distributed locations. These events demand real-time data exchange between race venues, broadcast",
+     "x": 169,
+     "y": 2957,
+     "w": 1983,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "infrastructure, and cloud platforms. With race locations constantly changing, the organisation required a connectivity",
+     "x": 169,
+     "y": 3015,
+     "w": 2122,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "solution that could deliver speed, flexibility, and consistency, without the delays and complexity of traditional",
+     "x": 169,
+     "y": 3073,
+     "w": 2015.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "network provisioning.",
+     "x": 169,
+     "y": 3131,
+     "w": 387.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "01",
+     "x": 2301,
+     "y": 3413.7,
+     "w": 37.7,
+     "size": 36,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "img_p0_1",
+     "x": -8.1,
+     "yBottom": -13,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p0_5",
+     "x": -7.8,
+     "yBottom": 1494.9,
+     "w": 2588.6,
+     "h": 2216.7,
+     "srcW": 1956,
+     "srcH": 1675
+    }
+   ],
+   "colours": [
+    [
+     "#FFFFFF",
+     28
+    ],
+    [
+     "#00AAFF",
+     17
+    ],
+    [
+     "#000000",
+     2
+    ],
+    [
+     "#666666",
+     2
+    ],
+    [
+     "#DFF4FF",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f1",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2481,
+    "h": 3508
+   }
+  },
+  {
+   "page": 2,
+   "widthPt": 2480.37,
+   "heightPt": 3508,
+   "widthMm": 875,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "T h e C h a l l e n g e s",
+     "x": 144.6,
+     "y": 419.7,
+     "w": 493.9,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Operating in a highly dynamic, event-driven environment,",
+     "x": 107.8,
+     "y": 558.7,
+     "w": 1043.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "the organisation faced the complexity of establishing network",
+     "x": 107.8,
+     "y": 616.7,
+     "w": 1114.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity across new geographies for every race, often within",
+     "x": 107.8,
+     "y": 674.7,
+     "w": 1165.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "compressed timelines. Traditional leased lines and point-to-point",
+     "x": 107.8,
+     "y": 732.7,
+     "w": 1170.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "(P2P) connectivity models proved inefficient, introducing long",
+     "x": 107.8,
+     "y": 790.7,
+     "w": 1117.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "provisioning cycles, high operational overhead, and limited flexibility.",
+     "x": 107.8,
+     "y": 848.7,
+     "w": 1258.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "At the same time, the organisation required secure, private, and",
+     "x": 107.8,
+     "y": 924.7,
+     "w": 1167,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "high-performance connectivity to support mission-critical",
+     "x": 107.8,
+     "y": 982.7,
+     "w": 1033.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "applications such as race telemetry and global broadcast operations.",
+     "x": 107.8,
+     "y": 1040.7,
+     "w": 1238,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Maintaining permanent connectivity for temporary race locations also",
+     "x": 107.8,
+     "y": 1098.7,
+     "w": 1254,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "led to underutilised capacity and unnecessary costs.",
+     "x": 107.8,
+     "y": 1156.7,
+     "w": 939.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "To address these challenges, the organisation needed a more agile, consumption-based",
+     "x": 107.8,
+     "y": 1564,
+     "w": 2185.3,
+     "size": 55,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity approach that could:",
+     "x": 107.8,
+     "y": 1644,
+     "w": 864.6,
+     "size": 55,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Simplify operations through a centralised,",
+     "x": 857.4,
+     "y": 1834,
+     "w": 762.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "globally consistent connectivity model",
+     "x": 878.8,
+     "y": 1892,
+     "w": 719.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Rapidly spin up and",
+     "x": 114.5,
+     "y": 2400.8,
+     "w": 364.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "spin down",
+     "x": 290.4,
+     "y": 2458.8,
+     "w": 188.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity in line",
+     "x": 121.9,
+     "y": 2516.8,
+     "w": 357.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "with race schedules",
+     "x": 124.5,
+     "y": 2574.8,
+     "w": 354.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Eliminate reliance",
+     "x": 1991.8,
+     "y": 2429,
+     "w": 326.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "on long-term P2P",
+     "x": 1991.8,
+     "y": 2487,
+     "w": 320.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "circuits for short-",
+     "x": 1991.8,
+     "y": 2545,
+     "w": 313.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "duration events",
+     "x": 1991.8,
+     "y": 2603,
+     "w": 280.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Deliver secure, private,",
+     "x": 178.6,
+     "y": 2915,
+     "w": 437.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "and high-performance",
+     "x": 201.6,
+     "y": 2973,
+     "w": 415,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "cloud access across globally",
+     "x": 108.8,
+     "y": 3031,
+     "w": 507.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "distributed venues",
+     "x": 284.6,
+     "y": 3089,
+     "w": 332,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Provide scalable",
+     "x": 1901.8,
+     "y": 2915,
+     "w": 294.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "bandwidth on demand,",
+     "x": 1901.8,
+     "y": 2973,
+     "w": 431.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "aligned to event-specific",
+     "x": 1901.8,
+     "y": 3031,
+     "w": 444.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "requirements",
+     "x": 1901.8,
+     "y": 3089,
+     "w": 239.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "02",
+     "x": 2300.8,
+     "y": 3413.7,
+     "w": 37.7,
+     "size": 36,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "g_d0_img_p1_1",
+     "x": -8.3,
+     "yBottom": -13,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p1_6",
+     "x": 786.6,
+     "yBottom": 2130.7,
+     "w": 1759.6,
+     "h": 1173.4,
+     "srcW": 4000,
+     "srcH": 2667
+    },
+    {
+     "id": "img_p1_11",
+     "x": 0,
+     "yBottom": 3157.7,
+     "w": 2480.4,
+     "h": 350.3,
+     "srcW": 4960,
+     "srcH": 700
+    },
+    {
+     "id": "img_p1_19",
+     "x": 869.6,
+     "yBottom": 1142.8,
+     "w": 752.6,
+     "h": 487.4,
+     "srcW": 4096,
+     "srcH": 2730
+    },
+    {
+     "id": "img_p1_20",
+     "x": 1299,
+     "yBottom": 814.8,
+     "w": 704.9,
+     "h": 394,
+     "srcW": 3840,
+     "srcH": 2160
+    },
+    {
+     "id": "img_p1_21",
+     "x": 1300,
+     "yBottom": 277.7,
+     "w": 685.8,
+     "h": 385.8,
+     "srcW": 4096,
+     "srcH": 2304
+    },
+    {
+     "id": "img_p1_22",
+     "x": 675.4,
+     "yBottom": 277.7,
+     "w": 431.4,
+     "h": 385.8,
+     "srcW": 4096,
+     "srcH": 3663
+    },
+    {
+     "id": "img_p1_23",
+     "x": 410.4,
+     "yBottom": 814.8,
+     "w": 673.5,
+     "h": 378.8,
+     "srcW": 4096,
+     "srcH": 2304
+    }
+   ],
+   "colours": [
+    [
+     "#FFFFFF",
+     29
+    ],
+    [
+     "#3D85C6",
+     25
+    ],
+    [
+     "#00AAFF",
+     20
+    ],
+    [
+     "#666666",
+     6
+    ],
+    [
+     "#E8F5FD",
+     5
+    ],
+    [
+     "#000000",
+     2
+    ],
+    [
+     "#002159",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f2",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f3",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2481,
+    "h": 3508
+   }
+  },
+  {
+   "page": 3,
+   "widthPt": 2480.37,
+   "heightPt": 3508,
+   "widthMm": 875,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "T h e S o l u t i o n",
+     "x": 144.5,
+     "y": 415.7,
+     "w": 416.3,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications deployed Tata Communications Multi Cloud Connect to provide secure, private, and on-demand",
+     "x": 107.5,
+     "y": 497,
+     "w": 2134.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity to a hyperscaler cloud for race locations worldwide. Key capabilities that addressed the requirements listed",
+     "x": 107.5,
+     "y": 555,
+     "w": 2190.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "above included:",
+     "x": 107.5,
+     "y": 613,
+     "w": 286,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Race venues",
+     "x": 312.6,
+     "y": 854.2,
+     "w": 256.1,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Race locations worldwide",
+     "x": 213.9,
+     "y": 906.7,
+     "w": 457,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Hyperscaler cloud",
+     "x": 1854.4,
+     "y": 854.7,
+     "w": 370.5,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Cloud infrastructure",
+     "x": 1860.8,
+     "y": 906.7,
+     "w": 362.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications'",
+     "x": 1016.1,
+     "y": 1019,
+     "w": 448.7,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "global network",
+     "x": 1087.3,
+     "y": 1078,
+     "w": 306.2,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications Multi Cloud Connect",
+     "x": 975.5,
+     "y": 1137,
+     "w": 529.3,
+     "size": 28,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Headquarters",
+     "x": 680,
+     "y": 1334,
+     "w": 243.3,
+     "size": 37.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Data centres",
+     "x": 1131.1,
+     "y": 1334,
+     "w": 227.4,
+     "size": 37.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Distribution sites",
+     "x": 1565.5,
+     "y": 1334,
+     "w": 298.1,
+     "size": 37.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "On-demand cloud",
+     "x": 335.5,
+     "y": 1602,
+     "w": 378.3,
+     "size": 46,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity",
+     "x": 335.5,
+     "y": 1660,
+     "w": 268,
+     "size": 46,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Rapid provisioning of",
+     "x": 335.5,
+     "y": 1738,
+     "w": 375.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "bandwidth at any race venue,",
+     "x": 335.5,
+     "y": 1796,
+     "w": 536.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "aligned to event timelines",
+     "x": 335.5,
+     "y": 1854,
+     "w": 470,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Global reach",
+     "x": 1083.5,
+     "y": 1674,
+     "w": 270.6,
+     "size": 46,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Seamless enablement",
+     "x": 1083.5,
+     "y": 1762,
+     "w": 386.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "across geographically",
+     "x": 1083.5,
+     "y": 1820,
+     "w": 382,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "dispersed race locations",
+     "x": 1083.5,
+     "y": 1878,
+     "w": 433,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Elastic scalability",
+     "x": 1766.5,
+     "y": 1676,
+     "w": 369.9,
+     "size": 46,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Ability to scale connectivity",
+     "x": 1766.5,
+     "y": 1762,
+     "w": 500.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "up or down based on real-",
+     "x": 1766.5,
+     "y": 1820,
+     "w": 468.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "time race requirements",
+     "x": 1766.5,
+     "y": 1878,
+     "w": 423.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Private, secure access",
+     "x": 107.5,
+     "y": 2873,
+     "w": 479.1,
+     "size": 46,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Direct connectivity to cloud",
+     "x": 107.5,
+     "y": 2943,
+     "w": 500.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "infrastructure, ensuring",
+     "x": 107.5,
+     "y": 3001,
+     "w": 426.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "predictable performance and",
+     "x": 107.5,
+     "y": 3059,
+     "w": 524.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "enhanced security",
+     "x": 107.5,
+     "y": 3117,
+     "w": 326.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Global network integration",
+     "x": 766.5,
+     "y": 2942,
+     "w": 578.3,
+     "size": 46,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Leveraging Tata Communications' global",
+     "x": 766.5,
+     "y": 3022,
+     "w": 714.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "network to deliver secure, high-",
+     "x": 766.5,
+     "y": 3080,
+     "w": 577.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "performance connectivity between event",
+     "x": 766.5,
+     "y": 3138,
+     "w": 741.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "venues, headquarters, data centres, and",
+     "x": 766.5,
+     "y": 3196,
+     "w": 730.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "distribution sites.",
+     "x": 766.5,
+     "y": 3254,
+     "w": 315.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Simplified operations",
+     "x": 1668.5,
+     "y": 2942,
+     "w": 455.8,
+     "size": 46,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "A unified connectivity model",
+     "x": 1668.5,
+     "y": 3022,
+     "w": 514.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "replacing multiple point-to-point",
+     "x": 1668.5,
+     "y": 3080,
+     "w": 592.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "and provider-dependent setups",
+     "x": 1668.5,
+     "y": 3138,
+     "w": 560,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "03",
+     "x": 2300.6,
+     "y": 3413.7,
+     "w": 37.7,
+     "size": 36,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "g_d0_img_p1_1",
+     "x": -8.6,
+     "yBottom": -13,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p2_3",
+     "x": 47.5,
+     "yBottom": 2204.5,
+     "w": 945.3,
+     "h": 630.5,
+     "srcW": 4096,
+     "srcH": 2731
+    },
+    {
+     "id": "img_p2_4",
+     "x": 1694.5,
+     "yBottom": 2138.6,
+     "w": 694.1,
+     "h": 758.6,
+     "srcW": 3643,
+     "srcH": 4033
+    },
+    {
+     "id": "img_p2_17",
+     "x": 0,
+     "yBottom": 3157.7,
+     "w": 2480.4,
+     "h": 350.3,
+     "srcW": 4960,
+     "srcH": 700
+    },
+    {
+     "id": "img_p2_18",
+     "x": -188.5,
+     "yBottom": 559.5,
+     "w": 2706,
+     "h": 1237,
+     "srcW": 1855,
+     "srcH": 848
+    }
+   ],
+   "colours": [
+    [
+     "#FFFFFF",
+     38
+    ],
+    [
+     "#00AAFF",
+     27
+    ],
+    [
+     "#3D85C6",
+     25
+    ],
+    [
+     "#666666",
+     7
+    ],
+    [
+     "#3CC2C0",
+     3
+    ],
+    [
+     "#CBEFFF",
+     3
+    ],
+    [
+     "#001740",
+     3
+    ],
+    [
+     "#000000",
+     1
+    ],
+    [
+     "#F2FBFF",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f4",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f5",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2481,
+    "h": 3508
+   }
+  },
+  {
+   "page": 4,
+   "widthPt": 2480.37,
+   "heightPt": 3508,
+   "widthMm": 875,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "T h e R e s u l t s",
+     "x": 144.9,
+     "y": 415.7,
+     "w": 372,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "With Tata Communications Multi Cloud Connect, the organisation achieved:",
+     "x": 108.3,
+     "y": 549,
+     "w": 1353.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "01",
+     "x": 451.7,
+     "y": 718.5,
+     "w": 61.3,
+     "size": 29,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "02",
+     "x": 1277.9,
+     "y": 718.5,
+     "w": 61.6,
+     "size": 29,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "03",
+     "x": 2113.9,
+     "y": 718.5,
+     "w": 34,
+     "size": 29,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Optimised cost model",
+     "x": 200.3,
+     "y": 968,
+     "w": 444.7,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Elimination of annual",
+     "x": 200.3,
+     "y": 1039,
+     "w": 382.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "commitments on P2P links",
+     "x": 200.3,
+     "y": 1097,
+     "w": 469.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "and reduced spend on",
+     "x": 200.3,
+     "y": 1155,
+     "w": 394.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "temporary connectivity",
+     "x": 200.3,
+     "y": 1213,
+     "w": 419,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Faster deployment cycles",
+     "x": 200.3,
+     "y": 1588,
+     "w": 524.1,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Cloud connectivity established",
+     "x": 200.3,
+     "y": 1659,
+     "w": 548.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "in days instead of weeks.",
+     "x": 200.3,
+     "y": 1717,
+     "w": 451.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "04",
+     "x": 451.7,
+     "y": 1339.2,
+     "w": 34,
+     "size": 29,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Connected operations",
+     "x": 984.3,
+     "y": 968,
+     "w": 450.2,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Integrated connectivity across",
+     "x": 984.3,
+     "y": 1039,
+     "w": 542,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "venues, headquarters, data",
+     "x": 984.3,
+     "y": 1097,
+     "w": 494.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "centres, and distribution sites",
+     "x": 984.3,
+     "y": 1155,
+     "w": 537.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "for seamless event operations.",
+     "x": 984.3,
+     "y": 1213,
+     "w": 550.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "End-to-end connectivity",
+     "x": 984.3,
+     "y": 1588,
+     "w": 497.6,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Seamless integration across event",
+     "x": 984.3,
+     "y": 1659,
+     "w": 606.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "locations, media networks, and cloud",
+     "x": 984.3,
+     "y": 1717,
+     "w": 673.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "environments—without requiring",
+     "x": 984.3,
+     "y": 1775,
+     "w": 600.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "traditional data centre or cloud LOAs",
+     "x": 984.3,
+     "y": 1833,
+     "w": 694.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "05",
+     "x": 1284.5,
+     "y": 1339.2,
+     "w": 34,
+     "size": 29,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Improved",
+     "x": 1849.3,
+     "y": 968,
+     "w": 193.4,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "operational agility",
+     "x": 1849.3,
+     "y": 1027,
+     "w": 373.5,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Ability to rapidly adapt",
+     "x": 1849.3,
+     "y": 1099,
+     "w": 416.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "to changing race",
+     "x": 1849.3,
+     "y": 1157,
+     "w": 297.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "schedules and locations",
+     "x": 1849.3,
+     "y": 1215,
+     "w": 423.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Reduced complexity",
+     "x": 1849.3,
+     "y": 1588,
+     "w": 417.8,
+     "size": 44,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Streamlined network",
+     "x": 1849.3,
+     "y": 1659,
+     "w": 374.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "architecture with fewer",
+     "x": 1849.3,
+     "y": 1717,
+     "w": 428.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "dependencies on",
+     "x": 1849.3,
+     "y": 1775,
+     "w": 300.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "multiple vendors",
+     "x": 1849.3,
+     "y": 1833,
+     "w": 300.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "06",
+     "x": 2113.9,
+     "y": 1339.2,
+     "w": 34,
+     "size": 29,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "© 2026 Tata Communications Ltd. All rights reserved. TATA COMMUNICATIONS and",
+     "x": 106.9,
+     "y": 3302,
+     "w": 1573.3,
+     "size": 43.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "TATA are trademarks or registered trademarks of Tata Sons Private Limited.",
+     "x": 106.5,
+     "y": 3363,
+     "w": 1459.9,
+     "size": 43.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "For more information, visit us at www.tatacommunications.com",
+     "x": 107.4,
+     "y": 3042,
+     "w": 1266.4,
+     "size": 43.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Contact us",
+     "x": 160.8,
+     "y": 3163.9,
+     "w": 176.4,
+     "size": 37.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "For one of the most demanding, globally distributed sporting",
+     "x": 203.9,
+     "y": 2271,
+     "w": 1094,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "environments, Tata Communications enabled a shift from rigid,",
+     "x": 203.9,
+     "y": 2329,
+     "w": 1135.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "circuit-based connectivity to a flexible, cloud-centric model.",
+     "x": 203.9,
+     "y": 2387,
+     "w": 1120,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications Multi Cloud Connect empowers the",
+     "x": 203.6,
+     "y": 2445,
+     "w": 1021.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "organisation to deliver seamless, high-performance operations—",
+     "x": 203.9,
+     "y": 2503,
+     "w": 1151.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "ensuring every race, in every location, is supported by secure,",
+     "x": 203.9,
+     "y": 2561,
+     "w": 1129.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "scalable, and on-demand connectivity.",
+     "x": 203.9,
+     "y": 2619,
+     "w": 722.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "What we learnt",
+     "x": 393.5,
+     "y": 2115,
+     "w": 414.6,
+     "size": 60,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "I S LI",
+     "x": 488,
+     "y": 3162.3,
+     "w": 110.3,
+     "size": 33.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "T",
+     "x": 649.5,
+     "y": 3162.3,
+     "w": 20.6,
+     "size": 33.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "wi",
+     "x": 667.4,
+     "y": 3162.3,
+     "w": 36.4,
+     "size": 33.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [
+    {
+     "url": "https://www.tatacommunications.com/",
+     "rect": [
+      752,
+      456.9,
+      1374,
+      507
+     ]
+    },
+    {
+     "url": "https://www.tatacommunications.com/",
+     "rect": [
+      160.8,
+      335.8,
+      337.3,
+      379
+     ]
+    },
+    {
+     "url": "https://www.instagram.com/tata_comm/",
+     "rect": [
+      488,
+      338.1,
+      537.1,
+      377.2
+     ]
+    },
+    {
+     "url": "https://www.linkedin.com/company/tata-communication/posts/?feedView=all",
+     "rect": [
+      568.7,
+      338.1,
+      619.2,
+      377.2
+     ]
+    },
+    {
+     "url": "https://x.com/tata_comm",
+     "rect": [
+      649.5,
+      338.1,
+      703.9,
+      377.2
+     ]
+    },
+    {
+     "url": "https://www.tatacommunications.com/",
+     "rect": [
+      19902.9,
+      188.9,
+      20524.9,
+      239
+     ]
+    },
+    {
+     "url": "https://www.tatacommunications.com/",
+     "rect": [
+      19311.7,
+      67.8,
+      19488.2,
+      111
+     ]
+    },
+    {
+     "url": "https://www.instagram.com/tata_comm/",
+     "rect": [
+      19638.9,
+      70.1,
+      19688,
+      109.2
+     ]
+    },
+    {
+     "url": "https://www.linkedin.com/company/tata-communication/posts/?feedView=all",
+     "rect": [
+      19719.6,
+      70.1,
+      19770.1,
+      109.2
+     ]
+    },
+    {
+     "url": "https://x.com/tata_comm",
+     "rect": [
+      19800.4,
+      70.1,
+      19854.8,
+      109.2
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": "g_d0_img_p1_1",
+     "x": -8.8,
+     "yBottom": 267,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p3_4",
+     "x": 261.7,
+     "yBottom": 2593.7,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_5",
+     "x": 261.7,
+     "yBottom": 2593.7,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_6",
+     "x": 1093.1,
+     "yBottom": 2593.7,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_7",
+     "x": 1093.1,
+     "yBottom": 2593.7,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_8",
+     "x": 1923.1,
+     "yBottom": 2593.7,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_9",
+     "x": 1923.1,
+     "yBottom": 2593.7,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_10",
+     "x": 1093.1,
+     "yBottom": 1973.1,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_11",
+     "x": 1093.1,
+     "yBottom": 1973.1,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_12",
+     "x": 261.7,
+     "yBottom": 1973.1,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_13",
+     "x": 261.7,
+     "yBottom": 1973.1,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_14",
+     "x": 1923.1,
+     "yBottom": 1973.1,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_15",
+     "x": 1923.1,
+     "yBottom": 1973.1,
+     "w": 252.7,
+     "h": 252.7,
+     "srcW": 505,
+     "srcH": 505
+    },
+    {
+     "id": "img_p3_16",
+     "x": 0,
+     "yBottom": 3157.7,
+     "w": 2480.4,
+     "h": 350.3,
+     "srcW": 4960,
+     "srcH": 700
+    },
+    {
+     "id": "img_p3_17",
+     "x": 319.3,
+     "yBottom": 2047.7,
+     "w": 135.6,
+     "h": 114.3,
+     "srcW": 1366,
+     "srcH": 1151
+    },
+    {
+     "id": "img_p3_18",
+     "x": 285.3,
+     "yBottom": 2572.2,
+     "w": 473.3,
+     "h": 210.2,
+     "srcW": 1882,
+     "srcH": 836
+    },
+    {
+     "id": "img_p3_18",
+     "x": 1013.9,
+     "yBottom": 2050.5,
+     "w": 538.2,
+     "h": 239.1,
+     "srcW": 1882,
+     "srcH": 836
+    },
+    {
+     "id": "img_p3_18",
+     "x": 1024.6,
+     "yBottom": 2599.9,
+     "w": 378.8,
+     "h": 168.2,
+     "srcW": 1882,
+     "srcH": 836
+    },
+    {
+     "id": "img_p3_18",
+     "x": 1636.2,
+     "yBottom": 2041,
+     "w": 642,
+     "h": 285.2,
+     "srcW": 1882,
+     "srcH": 836
+    },
+    {
+     "id": "img_p3_18",
+     "x": 1672.6,
+     "yBottom": 2581.3,
+     "w": 467.8,
+     "h": 207.8,
+     "srcW": 1882,
+     "srcH": 836
+    },
+    {
+     "id": "img_p3_53",
+     "x": 202.7,
+     "yBottom": 647.7,
+     "w": 2625.3,
+     "h": 909.8,
+     "srcW": 4096,
+     "srcH": 2296
+    },
+    {
+     "id": "g_d0_img_p3_56",
+     "x": 10509.1,
+     "yBottom": 1226.9,
+     "w": 2588.6,
+     "h": 2216.7,
+     "srcW": 1956,
+     "srcH": 1675
+    },
+    {
+     "id": "img_p3_57",
+     "x": 10124.1,
+     "yBottom": 811.6,
+     "w": 2872.9,
+     "h": 2422.2,
+     "srcW": 2480,
+     "srcH": 2091
+    },
+    {
+     "id": "g_d0_img_p1_1",
+     "x": 13386.6,
+     "yBottom": -281,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p3_66",
+     "x": 13219.9,
+     "yBottom": 973.7,
+     "w": 2796,
+     "h": 914.3,
+     "srcW": 2795,
+     "srcH": 914
+    },
+    {
+     "id": "img_p3_75",
+     "x": 14389.8,
+     "yBottom": 2033,
+     "w": 497.2,
+     "h": 413,
+     "srcW": 1376,
+     "srcH": 1143
+    },
+    {
+     "id": "g_d0_img_p1_1",
+     "x": 16264.6,
+     "yBottom": -281,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p3_83",
+     "x": 17556.9,
+     "yBottom": 1698.1,
+     "w": 1178,
+     "h": 1151.2,
+     "srcW": 1536,
+     "srcH": 1501
+    },
+    {
+     "id": "img_p3_94",
+     "x": 16956.5,
+     "yBottom": 66.6,
+     "w": 1057.8,
+     "h": 825.4,
+     "srcW": 1420,
+     "srcH": 1108
+    },
+    {
+     "id": "g_d0_img_p1_1",
+     "x": 19142.1,
+     "yBottom": -391,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p3_133",
+     "x": 18189.9,
+     "yBottom": 897.5,
+     "w": 4161,
+     "h": 1936.6,
+     "srcW": 4095,
+     "srcH": 1906
+    }
+   ],
+   "colours": [
+    [
+     "#00AAFF",
+     184
+    ],
+    [
+     "#FFFFFF",
+     144
+    ],
+    [
+     "#3D85C6",
+     100
+    ],
+    [
+     "#666666",
+     31
+    ],
+    [
+     "#FBFEFF",
+     11
+    ],
+    [
+     "#F2FBFF",
+     11
+    ],
+    [
+     "#000000",
+     8
+    ],
+    [
+     "#002159",
+     8
+    ],
+    [
+     "#7FD4FF",
+     2
+    ],
+    [
+     "#F1FAFF",
+     1
+    ],
+    [
+     "#3CC2C0",
+     1
+    ],
+    [
+     "#001740",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f6",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f7",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f9",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f12",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2481,
+    "h": 3508
+   }
+  }
+ ]
+}

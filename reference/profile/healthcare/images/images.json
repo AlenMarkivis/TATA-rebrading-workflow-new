@@ -1,0 +1,158 @@
+[
+ {
+  "page": 1,
+  "id": "img_p0_1",
+  "file": "p01-img_p0_1.png",
+  "px": "1956×1675",
+  "placed": {
+   "xPt": -7.8,
+   "topPt": -203.6,
+   "wPt": 2588.6,
+   "hPt": 2216.7
+  }
+ },
+ {
+  "page": 1,
+  "id": "img_p0_2",
+  "file": "p01-img_p0_2.png",
+  "px": "2480×2091",
+  "placed": {
+   "xPt": -392.9,
+   "topPt": 6.2,
+   "wPt": 2872.9,
+   "hPt": 2422.2
+  }
+ },
+ {
+  "page": 2,
+  "id": "img_p1_1",
+  "file": "p02-img_p1_1.png",
+  "px": "2480×3508",
+  "placed": {
+   "xPt": -8.3,
+   "topPt": -10,
+   "wPt": 2496.3,
+   "hPt": 3531
+  }
+ },
+ {
+  "page": 2,
+  "id": "img_p1_5",
+  "file": "p02-img_p1_5.png",
+  "px": "2795×914",
+  "placed": {
+   "xPt": -175,
+   "topPt": 1352,
+   "wPt": 2796,
+   "hPt": 914.3
+  }
+ },
+ {
+  "page": 2,
+  "id": "img_p1_14",
+  "file": "p02-img_p1_14.png",
+  "px": "1376×1143",
+  "placed": {
+   "xPt": 994.9,
+   "topPt": 794,
+   "wPt": 497.2,
+   "hPt": 413
+  }
+ },
+ {
+  "page": 2,
+  "id": "img_p1_18",
+  "file": "p02-img_p1_18.png",
+  "px": "4960×700",
+  "placed": {
+   "xPt": 0,
+   "topPt": 0,
+   "wPt": 2480,
+   "hPt": 350.3
+  }
+ },
+ {
+  "page": 3,
+  "id": "g_d0_img_p2_1",
+  "file": "p03-g_d0_img_p2_1.png",
+  "px": "2480×3508",
+  "placed": {
+   "xPt": -8.3,
+   "topPt": -10,
+   "wPt": 2496.3,
+   "hPt": 3531
+  }
+ },
+ {
+  "page": 3,
+  "id": "img_p2_6",
+  "file": "p03-img_p2_6.png",
+  "px": "1536×1501",
+  "placed": {
+   "xPt": 1284,
+   "topPt": 390.7,
+   "wPt": 1178,
+   "hPt": 1151.2
+  }
+ },
+ {
+  "page": 3,
+  "id": "img_p2_17",
+  "file": "p03-img_p2_17.png",
+  "px": "4960×700",
+  "placed": {
+   "xPt": 0,
+   "topPt": 0,
+   "wPt": 2480,
+   "hPt": 350.3
+  }
+ },
+ {
+  "page": 3,
+  "id": "img_p2_18",
+  "file": "p03-img_p2_18.png",
+  "px": "1420×1108",
+  "placed": {
+   "xPt": 683.6,
+   "topPt": 2348,
+   "wPt": 1057.8,
+   "hPt": 825.4
+  }
+ },
+ {
+  "page": 4,
+  "id": "g_d0_img_p2_1",
+  "file": "p04-g_d0_img_p2_1.png",
+  "px": "2480×3508",
+  "placed": {
+   "xPt": -8.8,
+   "topPt": 100,
+   "wPt": 2496.3,
+   "hPt": 3531
+  }
+ },
+ {
+  "page": 4,
+  "id": "img_p3_39",
+  "file": "p04-img_p3_39.png",
+  "px": "4095×1906",
+  "placed": {
+   "xPt": -961,
+   "topPt": 405.9,
+   "wPt": 4161,
+   "hPt": 1936.6
+  }
+ },
+ {
+  "page": 4,
+  "id": "img_p3_40",
+  "file": "p04-img_p3_40.png",
+  "px": "4960×700",
+  "placed": {
+   "xPt": 0,
+   "topPt": 0,
+   "wPt": 2480,
+   "hPt": 350.3
+  }
+ }
+]

@@ -1,0 +1,454 @@
+"""In-place recolour of a PDF: rewrites colour operators in page and form content streams, and shading
+function colours, from a role map. Nothing else in the PDF is touched (layout, fonts, images stay byte-identical).
+
+Usage: python -P tools/inplace/recolor.py <in.pdf> <out.pdf> <map.json>
+map.json: {"text": {"#434142": "#717171", ...},   # colour used to SHOW text (Tj/TJ/'/")
+           "fill": {"#009D9A": "#144CA7", ...},   # colour used for paths (fill and stroke) and shadings
+           "tolerance": 6}                         # max per-channel difference to count as a match
+Optional keys (absent = old behaviour):
+  "regions": [{"page": 1, "bbox": [x0,y0,x1,y1], "bold": true, "text": {...}, "text_dark": {...}}, ...]
+        text shown in a region uses that region's map first (first region that matches; every given condition must
+        hold: page number, text origin inside bbox (page points, y down), bold font yes/no); colours the region
+        doesn't map fall back to the global maps. Text only: paths/shadings use the global "fill" map.
+  "mesh": "map" | ["#003080", "#144CA7"] | {"1": [...], "*": "map"}
+        recolour mesh shadings (types 4-7, DeviceRGB, colours in the stream): "map" = every vertex through "fill";
+        [dark, light] = luminance of the shading's vertices spread onto that ramp; a dict picks by page ("*" = rest).
+  "forms": {"320": {"#4DD9FF": "#00AAFF"}}
+        fill map used first inside that form XObject (by xref, from the source PDF): one shape that shares its colour
+        with others but plays another role (e.g. a diagram circle vs the bullets of the same azure).
+  "implicit_black": true | [page, ...]
+        content drawn before any colour operator (PDF default black) counts as #000000 for the maps on those pages
+        (the page streams are merged first; forms inherit the page's colour where they set none).
+Colours not in a map stay as they are (logos: just leave their colours out of the map).
+shortcut: DeviceRGB/DeviceGray/DeviceCMYK operators and 3-component sc/scn only; ICC/Separation/Pattern colours
+and sampled (Type 0) shading functions are reported, not changed. Upgrade when a PDF needs them.
+"""
+import colorsys, functools, json, re, sys
+import pymupdf
+
+TOK = re.compile(rb"""
+    (?P<ws>\s+) | (?P<com>%[^\r\n]*) |
+    (?P<str>\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)) |
+    (?P<hex><[0-9A-Fa-f\s]*>) | (?P<dict><<|>>) | (?P<arr>[\[\]]) |
+    (?P<name>/[^\s/\[\]()<>{}%]*) | (?P<num>[+-]?(?:\d+\.?\d*|\.\d+)) |
+    (?P<op>[A-Za-z'"*0-9]+|[^\s])
+""", re.X | re.S)
+
+
+def hexrgb(h): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def to_hex(rgb): return '#%02X%02X%02X' % tuple(max(0, min(255, round(c))) for c in rgb)
+
+
+class Mapper:
+    def __init__(self, cfg):
+        self.tol = cfg.get('tolerance', 6)
+        self.cfg, self.forms = cfg, cfg.get('forms', {})
+        self.maps = {k: [(hexrgb(a), b.upper()) for a, b in cfg.get(k, {}).items()] for k in ('text', 'text_dark', 'fill')}
+        self.hits, self.unmapped = {}, {}
+        self.implicit = cfg.get('implicit_black', False)
+        self.regions = [dict(r, maps={k: [(hexrgb(a), b.upper()) for a, b in r.get(k, {}).items()]
+                                      for k in ('text', 'text_dark')}) for r in cfg.get('regions', [])]
+
+    def look(self, kind, rgb255, maps=None, quiet=False):
+        for src, dst in (maps or self.maps).get(kind, []):
+            if all(abs(a - b) <= self.tol for a, b in zip(src, rgb255)):
+                self.hits[(kind, to_hex(src), dst)] = self.hits.get((kind, to_hex(src), dst), 0) + 1
+                return dst
+        if not quiet: self.unmapped[to_hex(rgb255)] = self.unmapped.get(to_hex(rgb255), 0) + 1
+        return None
+
+    def region(self, page, pt, bold):
+        """Maps of the first region the text at `pt` (page coords) on `page` falls in, or None."""
+        for r in self.regions:
+            if 'page' in r and r['page'] != page: continue
+            if 'bbox' in r and not pymupdf.Rect(r['bbox']).contains(pymupdf.Point(pt)): continue
+            if 'bold' in r and r['bold'] != bold: continue
+            return r['maps']
+
+
+def rgb_of(op, nums):
+    if op in (b'rg', b'RG', b'sc', b'scn', b'SC', b'SCN') and len(nums) == 3: return [v * 255 for v in nums]
+    if op in (b'g', b'G') and len(nums) == 1: return [nums[0] * 255] * 3
+    if op in (b'k', b'K') and len(nums) == 4: return list(cmyk_rgb(*(round(v * 255) for v in nums)))
+    return None
+
+
+@functools.lru_cache(maxsize=None)
+def cmyk_rgb(c, m, y, k):
+    """MuPDF's own CMYK -> RGB (the one text extraction reports, so colour-map keys match): 0 0 0 1 k -> #231F20,
+    not the naive #000000."""
+    p = pymupdf.Pixmap(pymupdf.csCMYK, pymupdf.IRect(0, 0, 1, 1), False); p.set_pixel(0, 0, [c, m, y, k])
+    return pymupdf.Pixmap(pymupdf.csRGB, p).pixel(0, 0)
+
+
+def op_for(hexc, stroke):
+    r, g, b = (v / 255 for v in hexrgb(hexc))
+    return b'%.4f %.4f %.4f %s' % (r, g, b, b'RG' if stroke else b'rg')
+
+
+def mul(a, b):  # PDF matrices [a b c d e f], row-vector convention: result = a then b
+    return [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2],
+            a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]
+
+
+ID = [1, 0, 0, 1, 0, 0]
+
+
+def wcag(rgb):
+    c = [v / 255 for v in rgb]
+    c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def contrast(a, b):
+    la, lb = wcag(a), wcag(b); return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def fills(data):
+    """[(fill hex, Rect)] of every filled path in a content stream, in drawing order (stream space)."""
+    out, ops, ctm, stack, pts, col = [], [], list(ID), [], [], None
+    for m in TOK.finditer(data):
+        kind, tok = m.lastgroup, m.group()
+        if kind in ('ws', 'com'): continue
+        if kind != 'op': ops.append((kind, tok)); continue
+        nums = [float(t) for k, t in ops if k == 'num']; ops = []
+        if tok == b'q': stack.append(list(ctm))
+        elif tok == b'Q': ctm = stack.pop() if stack else list(ID)
+        elif tok == b'cm' and len(nums) == 6: ctm = mul(nums, ctm)
+        elif tok in (b'm', b'l') and len(nums) == 2: pts.append(nums)
+        elif tok == b'c' and len(nums) == 6: pts += [nums[0:2], nums[2:4], nums[4:6]]
+        elif tok in (b'v', b'y') and len(nums) == 4: pts += [nums[0:2], nums[2:4]]
+        elif tok == b're' and len(nums) == 4:
+            x, y, w, h = nums; pts += [[x, y], [x + w, y + h]]
+        elif tok in (b'f', b'F', b'f*', b'B', b'B*', b'b', b'b*'):
+            if pts and col:
+                xy = [(p[0] * ctm[0] + p[1] * ctm[2] + ctm[4], p[0] * ctm[1] + p[1] * ctm[3] + ctm[5]) for p in pts]
+                out.append((col, pymupdf.Rect(min(x for x, _ in xy), min(y for _, y in xy), max(x for x, _ in xy), max(y for _, y in xy))))
+            pts = []
+        elif tok in (b'n', b'S', b's'): pts = []
+        elif tok in (b'rg', b'g', b'k', b'sc', b'scn'):
+            rgb = rgb_of(tok, nums)
+            if rgb is not None: col = to_hex(rgb)
+    return out
+
+
+def label_overrides(data, M):
+    """Outlined labels (a small box with glyph paths on it, dc p4 map: teal box, navy letters) whose two colours
+    map to a pair that no longer contrasts (Cobalt box, Royal letters): in this stream the box goes white and the
+    letters Royal (user 2026-12-04). {} when there are none."""
+    fs = fills(data)
+    pairs = {}
+    for i, (a, ra) in enumerate(fs):
+        inside = [b for b, rb in fs[i + 1:] if b != a and ra.contains(rb) and rb.get_area() < 0.5 * ra.get_area()]
+        if 2 <= len(inside) <= 60:
+            b = max(set(inside), key=inside.count); pairs[(a, b)] = pairs.get((a, b), 0) + 1
+    out = {}
+    for (a, b), n in pairs.items():
+        if n < 3: continue
+        ma, mb = (hexrgb(M.look('fill', hexrgb(h), quiet=True) or h) for h in (a, b))
+        if contrast(hexrgb(a), hexrgb(b)) >= 3 and contrast(ma, mb) < 3:
+            out[a], out[b] = '#FFFFFF', '#003080'
+    return out
+
+
+class Ctx:
+    """Per-page context: background sampler (text removed) and form XObjects to follow at Do."""
+    def __init__(self, page, bg, forms):
+        self.T = list(page.transformation_matrix)  # PDF user space -> page coords (y down)
+        self.bg, self.forms = bg, forms           # bg: Pixmap at 72 dpi; forms: {b'/Name': xref}
+        self.pno = page.number + 1
+        # registration colour spaces (/Separation /All: tint 1 = black on every plate; whitepaper page numbers)
+        doc, cs = page.parent, page.parent.xref_get_key(page.xref, 'Resources/ColorSpace')
+        names = re.findall(r'/(\w+)\s+(\d+) 0 R', cs[1]) if cs[0] == 'dict' else []
+        self.reg = {b'/' + n.encode() for n, x in names if re.match(r'\s*\[\s*/Separation\s*/All\b', doc.xref_object(int(x)))}
+        # shortcut: page-level spaces only; a form's own /All space keeps its colour (QA's palette check reports it)
+
+    def point(self, m):
+        x, y = m[4], m[5]
+        return x * self.T[0] + y * self.T[2] + self.T[4], x * self.T[1] + y * self.T[3] + self.T[5]
+
+    def bold(self, fonts, name):
+        x = (fonts or {}).get(name)
+        return bool(x) and bool(re.search(r'bold|black|heavy', self.doc.xref_get_key(x, 'BaseFont')[1], re.I))
+
+    def dark_at(self, m):
+        px, py = self.point(m)
+        px, py = int(min(max(px, 0), self.bg.width - 1)), int(min(max(py, 0), self.bg.height - 1))
+        r, g, b = self.bg.pixel(px, py)[:3]
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.45
+
+
+def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, implicit=False):
+    """fonts: {b'/Name': xref} of this stream's resources (regions' "bold"); fill0: source fill colour in effect
+    when the stream starts; implicit: page stream that starts in the PDF default black (implicit_black)."""
+    M0 = M                           # nested forms get the mapping without this stream's label overrides
+    ov = label_overrides(data, M)    # outlined labels that the map would make dark-on-dark: this stream only
+    if ov:
+        M = Mapper({**M.cfg, 'fill': {**M.cfg.get('fill', {}), **ov}})
+        print(f'  outlined labels kept readable: ' + ', '.join(f'{k} -> {v}' for k, v in ov.items()))
+    out, operands = [], []           # operands: list of (kind, bytes) since the last operator
+    cspace = [None, None]            # current fill / stroke colour space name (cs / CS)
+    if implicit:
+        fill0 = [0, 0, 0]
+        dst = M.look('fill', fill0)
+        if dst: out.append(op_for(dst, False) + b' ' + op_for(dst, True) + b' ')
+    fill_src = fill0                 # current source fill colour (0-255 rgb) as set by the content
+    font = None
+    stack, in_inline = [], False
+    ctm, tm, tlm, TL, fs = list(ctm0), list(ID), list(ID), 0.0, 10.0
+    for m in TOK.finditer(data):
+        kind, tok = m.lastgroup, m.group()
+        if in_inline:                # inline image body: copy raw until EI
+            if kind == 'op' and tok == b'EI': in_inline = False
+            out.append(tok); continue
+        if kind in ('ws', 'com'):
+            out.append(tok); continue
+        if kind != 'op':
+            operands.append((kind, tok)); continue
+        nums = [float(t) for k, t in operands if k == 'num']
+        raw_operands = b' '.join(t for _, t in operands)
+        emitted = None
+        if tok == b'q': stack.append((fill_src, list(ctm)))
+        elif tok == b'Q': fill_src, ctm = stack.pop() if stack else (fill0, list(ctm0))
+        elif tok == b'ID': in_inline = True
+        elif tok == b'cm' and len(nums) == 6: ctm = mul(nums, ctm)
+        elif tok in (b'cs', b'CS') and operands: cspace[tok == b'CS'] = operands[0][1]
+        elif tok == b'BT': tm, tlm = list(ID), list(ID)
+        elif tok == b'Tm' and len(nums) == 6: tm, tlm = list(nums), list(nums)
+        elif tok in (b'Td', b'TD') and len(nums) == 2:
+            if tok == b'TD': TL = -nums[1]
+            tlm = mul([1, 0, 0, 1, nums[0], nums[1]], tlm); tm = list(tlm)
+        elif tok in (b'T*', b"'", b'"'): tlm = mul([1, 0, 0, 1, 0, -TL], tlm); tm = list(tlm)
+        elif tok == b'TL' and nums: TL = nums[0]
+        elif tok == b'Tf' and nums:
+            fs = nums[-1]
+            if operands[0][0] == 'name': font = operands[0][1]
+        elif tok == b'Do' and ctx and operands and operands[0][1] in ctx.forms:
+            fx = ctx.forms[operands[0][1]]
+            if done is not None and fx not in done:   # recolour the form with the CTM it is drawn with
+                done.add(fx)
+                fm = ctx.doc.xref_get_key(fx, 'Matrix')
+                fmat = [float(v) for v in fm[1].strip('[]').split()] if fm[0] == 'array' else list(ID)
+                fdata = ctx.doc.xref_stream(fx)
+                ffonts = (res_names(ctx.doc, fx, 'Font') or fonts) if M.regions else None
+                FM = Mapper({**M0.cfg, 'fill': {**M0.forms[str(fx)], **{k: v for k, v in M0.cfg.get('fill', {}).items() if k not in M0.forms[str(fx)]}}}) if str(fx) in M0.forms else M0   # form entries first (tolerance)
+                fnew = rewrite(fdata, FM, ctx, mul(fmat, ctm), done, ffonts, fill_src if M.implicit else None)
+                if fnew != fdata: ctx.doc.update_stream(fx, fnew)
+        rgb = rgb_of(tok, nums) if all(k == 'num' for k, _ in operands) else None
+        if tok in (b'sc', b'scn', b'SC', b'SCN') and len(nums) == 1 and ctx and cspace[tok in (b'SC', b'SCN')] in getattr(ctx, 'reg', ()):
+            rgb = [(1 - nums[0]) * 255] * 3   # registration tint -> grey; written back as DeviceRGB below
+            tok_rgb = True
+        else: tok_rgb = False
+        if rgb is not None:
+            stroke = tok in (b'RG', b'G', b'K', b'SC', b'SCN')
+            if not stroke: fill_src = rgb
+            dst = M.look('fill', rgb)
+            if dst and tok in (b'sc', b'scn', b'SC', b'SCN') and not tok_rgb:
+                r, g, b = (v / 255 for v in hexrgb(dst)); emitted = b'%.4f %.4f %.4f %s' % (r, g, b, tok)
+            elif dst: emitted = op_for(dst, stroke)
+        if tok in (b'Tj', b'TJ', b"'", b'"') and fill_src is not None:
+            # sample the background a little above the baseline, in text space
+            on_dark = ctx is not None and ctx.dark_at(mul([1, 0, 0, 1, 0, 0.3 * fs], mul(tm, ctm)))
+            rm = ctx and M.regions and M.region(ctx.pno, ctx.point(mul(tm, ctm)), ctx.bold(fonts, font))
+            tdst = rm and (on_dark and M.look('text_dark', fill_src, rm, True) or M.look('text', fill_src, rm, True))
+            if not tdst: tdst = M.look('text_dark' if on_dark and M.maps.get('text_dark') else 'text', fill_src)
+            if on_dark and tdst is None and M.maps.get('text_dark'): tdst = M.look('text', fill_src)
+            if tdst:                 # show text in its text colour, then restore the path colour
+                fdst = None
+                for src, d in M.maps['fill']:
+                    if all(abs(a - b) <= M.tol for a, b in zip(src, fill_src)): fdst = d; break
+                restore = op_for(fdst, False) if fdst else b'%.4f %.4f %.4f rg' % tuple(v / 255 for v in fill_src)
+                glue(out)
+                out.append(op_for(tdst, False) + b' ' + raw_operands + b' ' + tok + b' ' + restore)
+                operands = []; continue
+        if emitted: glue(out)
+        out.append((emitted if emitted else (raw_operands + b' ' + tok if raw_operands else tok)))
+        operands = []
+    if operands: out.append(b' '.join(t for _, t in operands))
+    return _join(out)
+
+
+def glue(out):
+    """Space before an inserted colour op when the previous token ends in a regular character (merged streams
+    write 'TD[(..)]TJ'; without it the output reads 'TD1.0 0 0 rg')."""
+    if out and out[-1][-1:] and out[-1][-1:] not in b' \t\r\n\f\x00()<>[]{}/%': out.append(b' ')
+
+
+def _join(parts):
+    # tokens were stripped of separators only between operands and operator; whitespace tokens were kept as-is
+    return b''.join(parts)
+
+
+def recolor_functions(doc, M):
+    changed = 0
+    for x in range(1, doc.xref_length()):
+        try: t = doc.xref_get_key(x, 'FunctionType')
+        except Exception: continue
+        if t[1] == '2':
+            for key in ('C0', 'C1'):
+                typ, val = doc.xref_get_key(x, key)
+                if typ != 'array': continue
+                nums = [float(v) for v in val.strip('[]').split()]
+                if len(nums) != 3: continue
+                dst = M.look('fill', [v * 255 for v in nums])
+                if dst:
+                    r, g, b = (v / 255 for v in hexrgb(dst))
+                    doc.xref_set_key(x, key, '[%.4f %.4f %.4f]' % (r, g, b)); changed += 1
+        elif t[1] == '0':
+            # sampled gradient (dc p2 "Always-on" panel, dark teal): old-teal samples take the Cobalt hue, same
+            # saturation and brightness (a lookup table has no two end colours to map)
+            bits, rng = doc.xref_get_key(x, 'BitsPerSample')[1], doc.xref_get_key(x, 'Range')[1].strip('[]').split()
+            st = doc.xref_stream(x)
+            if bits != '8' or len(rng) != 6 or not st or len(st) % 3:
+                print(f'  NOTE sampled shading function xref {x} not recoloured (not 8-bit RGB)'); continue
+            out, n = bytearray(st), 0
+            for k in range(0, len(st), 3):
+                h, s_, v = colorsys.rgb_to_hsv(*(c / 255 for c in st[k:k + 3]))
+                if 150 <= h * 360 <= 217 and s_ > 0.08 and v > 0.05:   # design.teal_mask(hi=COBALT_HUE): no jump in the fade
+                    out[k:k + 3] = bytes(round(c * 255) for c in colorsys.hsv_to_rgb(217 / 360, s_, v)); n += 1
+            if n: doc.update_stream(x, bytes(out)); changed += 1
+    return changed
+
+
+def mesh_colours(t, data, bf, bc, bpc, nc):
+    """Bit offsets of every colour in a type 4-7 mesh stream (each vertex/patch starts on a byte boundary)."""
+    pos, out, end = 0, [], len(data) * 8
+    while True:
+        f = get_bits(data, pos, bf) if t != 5 and pos + bf <= end else 0
+        pts, cols = {4: (1, 1), 5: (1, 1), 6: (12, 4) if f == 0 else (8, 2), 7: (16, 4) if f == 0 else (12, 2)}[t]
+        size = (bf if t != 5 else 0) + pts * 2 * bc + cols * nc * bpc
+        if pos + size > end: return out
+        c0 = pos + (bf if t != 5 else 0) + pts * 2 * bc
+        out += [c0 + k * nc * bpc for k in range(cols)]
+        pos = (pos + size + 7) // 8 * 8
+
+
+def get_bits(data, pos, n):
+    v = 0
+    for k in range(n): v = v << 1 | (data[(pos + k) >> 3] >> (7 - (pos + k) % 8)) & 1
+    return v
+
+
+def set_bits(data, pos, n, v):
+    for k in range(n):
+        i, b = (pos + k) >> 3, 7 - (pos + k) % 8
+        data[i] = data[i] & ~(1 << b) | ((v >> (n - 1 - k)) & 1) << b
+
+
+def recolor_meshes(doc, M, rule):
+    """Mesh shadings (types 4-7) whose colours sit in the stream: "map" through the fill map, or [dark, light] =
+    luminance spread onto the ramp. `rule` is the colour-map "mesh" value (a dict picks by page, "*" = the rest)."""
+    page_of = {}
+    for page in doc:
+        for x in res_names(doc, page.xref, 'Shading').values(): page_of.setdefault(x, str(page.number + 1))
+    changed = 0
+    for x in range(1, doc.xref_length()):
+        t = doc.xref_get_key(x, 'ShadingType')[1]
+        if t not in ('4', '5', '6', '7') or not doc.xref_is_stream(x): continue
+        r = rule.get(page_of.get(x), rule.get('*')) if isinstance(rule, dict) else rule
+        if not r: continue
+        if doc.xref_get_key(x, 'Function')[0] != 'null' or doc.xref_get_key(x, 'ColorSpace')[1] != '/DeviceRGB':
+            print(f'  NOTE mesh shading xref {x} (function or non-RGB colour space) not recoloured'); continue
+        key = lambda k: int(doc.xref_get_key(x, k)[1] or 0) if doc.xref_get_key(x, k)[0] == 'int' else 0
+        bf, bc, bpc = key('BitsPerFlag'), key('BitsPerCoordinate'), key('BitsPerComponent')
+        dec = [float(v) for v in doc.xref_get_key(x, 'Decode')[1].strip('[]').split()][4:10]
+        data = bytearray(doc.xref_stream(x)); top = (1 << bpc) - 1
+        offs = mesh_colours(int(t), data, bf, bc, bpc, 3)
+        rgb = [[255 * (dec[2 * c] + get_bits(data, o + c * bpc, bpc) / top * (dec[2 * c + 1] - dec[2 * c]))
+                for c in range(3)] for o in offs]
+        if r == 'map': new = [M.look('fill', c) for c in rgb]
+        else:
+            lum = [0.2126 * a + 0.7152 * b + 0.0722 * c for a, b, c in rgb]
+            lo, hi = min(lum), max(lum); c0, c1 = hexrgb(r[0]), hexrgb(r[1])
+            new = [to_hex([a + (b - a) * (l - lo) / max(1e-6, hi - lo) for a, b in zip(c0, c1)]) for l in lum]
+        for o, h in zip(offs, new):
+            if not h: continue
+            for c, v in enumerate(hexrgb(h)):
+                lo_, hi_ = dec[2 * c], dec[2 * c + 1]
+                set_bits(data, o + c * bpc, bpc, round(min(max((v / 255 - lo_) / (hi_ - lo_), 0), 1) * top))
+        doc.update_stream(x, bytes(data)); changed += 1
+    return changed
+
+
+def background(doc):
+    """72-dpi render of every page with all text removed (what sits behind the text)."""
+    tmp = pymupdf.open(); tmp.insert_pdf(doc); pix = []
+    for p in tmp:
+        p.add_redact_annot(p.rect)
+        p.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                           text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+        pix.append(p.get_pixmap(dpi=72))
+    return pix
+
+
+def res_names(doc, owner_xref, kind):
+    """{b'/Name': xref} of the `kind` resources (XObject, Font, Shading) of a page or form."""
+    typ, val = doc.xref_get_key(owner_xref, 'Resources/' + kind)
+    if typ == 'xref': val = doc.xref_object(int(val.split()[0]))
+    elif typ != 'dict': return {}
+    return {('/' + n).encode(): int(x) for n, x in re.findall(r'/([^\s/<>\[\]]+)\s+(\d+)\s+0\s+R', val)}
+
+
+def form_names(doc, owner_xref):
+    """{b'/Name': xref} of form XObjects in the resources of a page or form."""
+    return {n: x for n, x in res_names(doc, owner_xref, 'XObject').items() if doc.xref_get_key(x, 'Subtype')[1] == '/Form'}
+
+
+def recolour(doc, M, bgs, cfg):
+    """Rewrite every colour in doc (pages, unplaced forms, shading functions, meshes). Returns counts for the log."""
+    done = set()
+    for page in doc:
+        ctx = Ctx(page, bgs[page.number], form_names(doc, page.xref)); ctx.doc = doc
+        # nested forms: let every form also resolve its own XObjects
+        for x in list(ctx.forms.values()): ctx.forms.update(form_names(doc, x))
+        imp = M.implicit is True or page.number + 1 in (M.implicit or ())
+        # one stream: the default black is known where each part starts, and a q/cm/BT in one stream still holds in
+        # the next (split streams cut mid-path: a cm lost there put the dark-background sample 30pt off, secure-ai p1)
+        if imp or len(page.get_contents()) > 1: page.clean_contents()
+        fonts = res_names(doc, page.xref, 'Font') if M.regions else None
+        for x in page.get_contents():
+            data = doc.xref_stream(x)
+            new = rewrite(data, M, ctx, ID, done, fonts, implicit=imp)
+            if new != data: doc.update_stream(x, new)
+    left = 0
+    for x in range(1, doc.xref_length()):     # forms never drawn from a page content: recolour without position
+        if x not in done and doc.xref_is_stream(x) and doc.xref_get_key(x, 'Subtype')[1] == '/Form':
+            data = doc.xref_stream(x); new = rewrite(data, M)
+            if new != data: doc.update_stream(x, new); left += 1
+    nf = recolor_functions(doc, M)
+    ng = 0                                    # CMYK blending space (Illustrator CMYK files) shifts every RGB colour
+    for x in range(1, doc.xref_length()):     #   written above (Royal renders #25397B): blend in RGB instead
+        if doc.xref_get_key(x, 'S')[1] == '/Transparency' and doc.xref_get_key(x, 'CS')[1] == '/DeviceCMYK':
+            doc.xref_set_key(x, 'CS', '/DeviceRGB'); ng += 1
+    if ng: print(f'  {ng} transparency group(s) DeviceCMYK -> DeviceRGB')
+    if cfg.get('mesh'): nf += recolor_meshes(doc, M, cfg['mesh'])
+    return done, left, nf
+
+
+def main(src, dst, mapfile):
+    cfg = json.load(open(mapfile, encoding='utf-8'))
+    M = Mapper(cfg)
+    # Text on dark goes white (text_dark), judged on the background AFTER recolouring: a light teal cell that becomes
+    # Cobalt must take white text (dc p3: grey text left on Cobalt cells). So the shapes are recoloured first on a
+    # scratch copy, and its backgrounds decide.
+    scratch = pymupdf.open(src)
+    shapes_only = {k: v for k, v in cfg.items() if k not in ('text', 'text_dark', 'regions')}
+    recolour(scratch, Mapper(shapes_only), background(scratch), shapes_only)
+    bgs = background(scratch)
+    doc = pymupdf.open(src)
+    done, left, nf = recolour(doc, M, bgs, cfg)
+    doc.save(dst, garbage=3, deflate=True)
+    print(f'recoloured {doc.page_count} pages, {len(done)} forms in place (+{left} unplaced), {nf} shading colours -> {dst}')
+    for (k, s_, d), n in sorted(M.hits.items()): print(f'  {k:9} {s_} -> {d}  x{n}')
+    top = sorted(M.unmapped.items(), key=lambda kv: -kv[1])[:12]
+    print('  left unchanged (not in map):', ', '.join(f'{h} x{n}' for h, n in top))
+
+
+if __name__ == '__main__':
+    b = bytearray(2); set_bits(b, 3, 8, 0xA5); assert get_bits(b, 3, 8) == 0xA5 and b == bytearray([0x14, 0xA0])
+    m4 = bytes([0] + [0] * 8 + [10, 20, 30]) * 2                  # type 4: flag 8 + 2x32 coords + rgb, 12 B each
+    assert mesh_colours(4, m4, 8, 32, 8, 3) == [72, 168]
+    assert mesh_colours(6, bytes(1 + 12 * 8 + 12), 8, 32, 8, 3) == [8 + 12 * 64 + 24 * k for k in range(4)]
+    main(*sys.argv[1:4])

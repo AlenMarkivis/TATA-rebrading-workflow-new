@@ -1,0 +1,1668 @@
+{
+ "file": "D:\\TATA - Rebrand\\reference\\pdfs\\ref-healthcare.pdf",
+ "pageCount": 4,
+ "info": {
+  "PDFFormatVersion": "1.7",
+  "Language": "en",
+  "EncryptFilterName": null,
+  "IsLinearized": false,
+  "IsAcroFormPresent": false,
+  "IsXFAPresent": false,
+  "IsCollectionPresent": false,
+  "IsSignaturesPresent": false,
+  "ModDate": "D:20261030124040Z",
+  "Producer": "Figma",
+  "CreationDate": "D:20261030124040Z",
+  "Creator": "Figma",
+  "Title": "Secure Low Latency US Healthcare Application Access_Case Study"
+ },
+ "pages": [
+  {
+   "page": 1,
+   "widthPt": 2480,
+   "heightPt": 3508,
+   "widthMm": 874.9,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "Enabling secure, low-latency access to",
+     "x": 106,
+     "y": 1722,
+     "w": 1646.8,
+     "size": 95,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "US-based healthcare applications for a",
+     "x": 106,
+     "y": 1832,
+     "w": 1646.5,
+     "size": 95,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "global healthcare solutions provider",
+     "x": 106,
+     "y": 1942,
+     "w": 1531.9,
+     "size": 95,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "About the customer",
+     "x": 107.6,
+     "y": 2311,
+     "w": 531.7,
+     "size": 60,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "As organisations increasingly centralise global operations through Global Capability Centres (GCCs) and offshore delivery",
+     "x": 108,
+     "y": 2423.8,
+     "w": 2167.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "teams, many are required to support customers in highly regulated markets while maintaining strict data sovereignty and",
+     "x": 108,
+     "y": 2481.8,
+     "w": 2185.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "compliance requirements. Industries such as healthcare, financial services, and public sector services often mandate that",
+     "x": 108,
+     "y": 2539.8,
+     "w": 2192.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "sensitive data remain within specific geographic boundaries, requiring workloads and applications to be hosted in-country",
+     "x": 108,
+     "y": 2597.8,
+     "w": 2193.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "or within approved regions.",
+     "x": 108,
+     "y": 2655.8,
+     "w": 494.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "For these organisations, employees and contractors located overseas must securely access applications and data without",
+     "x": 108,
+     "y": 2748.8,
+     "w": 2171.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "violating regulatory requirements such as HIPAA and GDPR. Relying on public internet connectivity to access cloud-hosted",
+     "x": 108,
+     "y": 2806.8,
+     "w": 2184.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "environments can introduce unpredictable latency, inconsistent user experiences, and operational inefficiencies that",
+     "x": 108,
+     "y": 2864.8,
+     "w": 2106.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "directly impact productivity. The issues don't end with performance impact alone — they also translate into penalties",
+     "x": 108,
+     "y": 2922.8,
+     "w": 2109.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "imposed on GCCs by their primary end-clients over connectivity and productivity gaps.",
+     "x": 108,
+     "y": 2980.8,
+     "w": 1557.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications recently served one such requirement for a global healthcare solutions provider serving US-based",
+     "x": 149,
+     "y": 3138,
+     "w": 2144.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "clients, with a significant delivery presence in India. Due to regulatory requirements such as HIPAA compliance, all",
+     "x": 149,
+     "y": 3196,
+     "w": 2062.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "application workloads and sensitive data had to remain hosted within the United States.",
+     "x": 149,
+     "y": 3254,
+     "w": 1588.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "01",
+     "x": 2300.9,
+     "y": 3413.7,
+     "w": 37.7,
+     "size": 36,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "img_p0_1",
+     "x": -7.8,
+     "yBottom": 1494.9,
+     "w": 2588.6,
+     "h": 2216.7,
+     "srcW": 1956,
+     "srcH": 1675
+    },
+    {
+     "id": "img_p0_2",
+     "x": -392.9,
+     "yBottom": 1079.6,
+     "w": 2872.9,
+     "h": 2422.2,
+     "srcW": 2480,
+     "srcH": 2091
+    }
+   ],
+   "colours": [
+    [
+     "#FFFFFF",
+     28
+    ],
+    [
+     "#00AAFF",
+     16
+    ],
+    [
+     "#666666",
+     3
+    ],
+    [
+     "#000000",
+     1
+    ],
+    [
+     "#F1FAFF",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f1",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2480,
+    "h": 3508
+   }
+  },
+  {
+   "page": 2,
+   "widthPt": 2480,
+   "heightPt": 3508,
+   "widthMm": 874.9,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "T h e C h a l l e n g e s",
+     "x": 145,
+     "y": 420,
+     "w": 493.9,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "The customer had deployed application environments on Microsoft Azure in the US West (Seattle) region, with India-based",
+     "x": 108,
+     "y": 523,
+     "w": 2197.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "teams accessing these environments remotely over public internet connectivity. This resulted in:",
+     "x": 108,
+     "y": 581,
+     "w": 1741.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Unstable performance and high latency",
+     "x": 108,
+     "y": 780.5,
+     "w": 737.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "impacting user productivity",
+     "x": 108,
+     "y": 839.4,
+     "w": 518.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "including noticeable delays in routine",
+     "x": 1615,
+     "y": 814,
+     "w": 675.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "tasks within virtual desktops",
+     "x": 1615,
+     "y": 860,
+     "w": 511.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Severe application lag",
+     "x": 1617.5,
+     "y": 760.9,
+     "w": 412.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Inconsistent access experience",
+     "x": 111,
+     "y": 1083.7,
+     "w": 580.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "affecting day-to-day operations",
+     "x": 111,
+     "y": 1145,
+     "w": 590.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "preventing data from being moved",
+     "x": 1615,
+     "y": 1128,
+     "w": 621.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "outside the US",
+     "x": 1615,
+     "y": 1174,
+     "w": 259.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Compliance constraints",
+     "x": 1615.2,
+     "y": 1071.6,
+     "w": 434.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "To address these challenges, the organisation needed a connectivity",
+     "x": 114,
+     "y": 1507,
+     "w": 1223.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "approach that could:",
+     "x": 114,
+     "y": 1553,
+     "w": 375.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Deliver secure and",
+     "x": 108,
+     "y": 1929,
+     "w": 343.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "compliant access to",
+     "x": 108,
+     "y": 1975,
+     "w": 366.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "US-hosted workloads",
+     "x": 108,
+     "y": 2021,
+     "w": 371.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Provide consistent,",
+     "x": 574,
+     "y": 1929,
+     "w": 350.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "predictable application",
+     "x": 574,
+     "y": 1975,
+     "w": 433.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "performance for",
+     "x": 574,
+     "y": 2021,
+     "w": 304.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "offshore teams",
+     "x": 574,
+     "y": 2067,
+     "w": 268,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Avoid penalties from",
+     "x": 1096,
+     "y": 1929,
+     "w": 380.2,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "end clients tied to poor",
+     "x": 1096,
+     "y": 1975,
+     "w": 431.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity and",
+     "x": 1096,
+     "y": 2021,
+     "w": 297.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "reduced productivity",
+     "x": 1096,
+     "y": 2067,
+     "w": 374.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "T h e S o l u t i o n",
+     "x": 145,
+     "y": 2448.6,
+     "w": 416.3,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications deployed Tata Communications Multi Cloud Connect to provide dedicated, enterprise-grade",
+     "x": 108,
+     "y": 2567,
+     "w": 2038.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "connectivity between the customer's India operations and their Azure environment in the US. Key capabilities that addressed",
+     "x": 108,
+     "y": 2625,
+     "w": 2246.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "the requirements listed above included:",
+     "x": 108,
+     "y": 2683,
+     "w": 720.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Bangalore office",
+     "x": 245.7,
+     "y": 3001,
+     "w": 304.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "India operations",
+     "x": 253.6,
+     "y": 3058,
+     "w": 288.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Private",
+     "x": 761.3,
+     "y": 2956,
+     "w": 125.4,
+     "size": 37.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "MPLS",
+     "x": 779.1,
+     "y": 3003,
+     "w": 94.5,
+     "size": 37.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications'",
+     "x": 1041.5,
+     "y": 2981,
+     "w": 407.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "global backbone",
+     "x": 1094.2,
+     "y": 3027,
+     "w": 302.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications Multi Cloud Connect",
+     "x": 967.3,
+     "y": 3092,
+     "w": 551.3,
+     "size": 28,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Active",
+     "x": 1608.3,
+     "y": 2956,
+     "w": 110.4,
+     "size": 37.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "dual-link",
+     "x": 1586.6,
+     "y": 3003,
+     "w": 156.6,
+     "size": 37.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Azure US West (Seattle)",
+     "x": 1847.8,
+     "y": 3006,
+     "w": 445.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "US-hosted workloads",
+     "x": 1884.3,
+     "y": 3063,
+     "w": 371.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "500 Mbps production deployment",
+     "x": 682.1,
+     "y": 3286.6,
+     "w": 677.5,
+     "size": 48.8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "99.99% SLA",
+     "x": 1619.2,
+     "y": 3286.6,
+     "w": 259,
+     "size": 48.8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "02",
+     "x": 2300.9,
+     "y": 3413.7,
+     "w": 37.7,
+     "size": 36,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "img_p1_1",
+     "x": -8.3,
+     "yBottom": -13,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p1_5",
+     "x": -175,
+     "yBottom": 1241.7,
+     "w": 2796,
+     "h": 914.3,
+     "srcW": 2795,
+     "srcH": 914
+    },
+    {
+     "id": "img_p1_14",
+     "x": 994.9,
+     "yBottom": 2301,
+     "w": 497.2,
+     "h": 413,
+     "srcW": 1376,
+     "srcH": 1143
+    },
+    {
+     "id": "img_p1_18",
+     "x": 0,
+     "yBottom": 3157.7,
+     "w": 2480,
+     "h": 350.3,
+     "srcW": 4960,
+     "srcH": 700
+    }
+   ],
+   "colours": [
+    [
+     "#00AAFF",
+     64
+    ],
+    [
+     "#FFFFFF",
+     61
+    ],
+    [
+     "#3D85C6",
+     25
+    ],
+    [
+     "#666666",
+     8
+    ],
+    [
+     "#002159",
+     5
+    ],
+    [
+     "#7FD4FF",
+     2
+    ],
+    [
+     "#000000",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f2",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f3",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2480,
+    "h": 3508
+   }
+  },
+  {
+   "page": 3,
+   "widthPt": 2480,
+   "heightPt": 3508,
+   "widthMm": 874.9,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "Private MPLS connectivity",
+     "x": 398,
+     "y": 449,
+     "w": 486.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Deployed at the customer's Bangalore office to",
+     "x": 398,
+     "y": 507,
+     "w": 841.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "eliminate reliance on the public internet",
+     "x": 398,
+     "y": 565,
+     "w": 733.8,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Global network integration",
+     "x": 398,
+     "y": 687,
+     "w": 502.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Extension of this private network to Azure US West",
+     "x": 398,
+     "y": 745,
+     "w": 912.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "(Seattle) via Tata Communications' global backbone",
+     "x": 398,
+     "y": 803,
+     "w": 924.6,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Production-grade scalability",
+     "x": 398,
+     "y": 924,
+     "w": 523,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Upgrade from an initial proof-of-concept (POC)",
+     "x": 398,
+     "y": 982,
+     "w": 848.5,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "to a 500 Mbps production deployment",
+     "x": 398,
+     "y": 1040,
+     "w": 709,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "High availability design",
+     "x": 398,
+     "y": 1163,
+     "w": 431.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Implementation of an active-active dual-link",
+     "x": 398,
+     "y": 1221,
+     "w": 802.4,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "architecture for resilience and continuity",
+     "x": 398,
+     "y": 1279,
+     "w": 741.9,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Committed reliability",
+     "x": 398,
+     "y": 1396,
+     "w": 399,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Delivery of a 99.99% SLA for consistent,",
+     "x": 398,
+     "y": 1454,
+     "w": 728.3,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "predictable performance",
+     "x": 398,
+     "y": 1512,
+     "w": 447.1,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "The customer validated performance improvements through a limited pilot before",
+     "x": 348,
+     "y": 1732,
+     "w": 1775.3,
+     "size": 48,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "committing to full-scale deployment.",
+     "x": 348,
+     "y": 1802,
+     "w": 804,
+     "size": 48,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "T h e R e s u l t s",
+     "x": 145,
+     "y": 2074.7,
+     "w": 372,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "With Tata Communications Multi Cloud Connect, the organisation achieved:",
+     "x": 106,
+     "y": 2180,
+     "w": 1354.7,
+     "size": 40,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Improved latency and stability",
+     "x": 137,
+     "y": 2401,
+     "w": 540,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Eliminating performance variability",
+     "x": 137,
+     "y": 2461,
+     "w": 603.8,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "associated with internet-based access",
+     "x": 137,
+     "y": 2515,
+     "w": 647.3,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Seamless application access",
+     "x": 1689,
+     "y": 2398,
+     "w": 493.9,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Reliable connectivity to Azure-hosted",
+     "x": 1689,
+     "y": 2462,
+     "w": 638,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "applications for India-based teams",
+     "x": 1689,
+     "y": 2517,
+     "w": 587.6,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Enhanced productivity",
+     "x": 98,
+     "y": 2711,
+     "w": 402.4,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "No noticeable application lag",
+     "x": 98,
+     "y": 2772,
+     "w": 499.1,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "in day-to-day operations",
+     "x": 98,
+     "y": 2827,
+     "w": 417.1,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Enterprise-grade reliability",
+     "x": 1795,
+     "y": 2712,
+     "w": 481.3,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "SLA-backed connectivity supporting",
+     "x": 1795,
+     "y": 2772,
+     "w": 606.7,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "mission-critical workloads",
+     "x": 1795,
+     "y": 2827,
+     "w": 441.7,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Sustained regulatory compliance",
+     "x": 137,
+     "y": 3041,
+     "w": 580.9,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "All data securely retained within the",
+     "x": 137,
+     "y": 3099,
+     "w": 626.7,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "US, meeting HIPAA requirements",
+     "x": 137,
+     "y": 3154,
+     "w": 552.5,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Deterministic, SLA-backed connectivity",
+     "x": 1689,
+     "y": 3026,
+     "w": 703,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "A shift away from unpredictable",
+     "x": 1689,
+     "y": 3089,
+     "w": 547.2,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "internet performance to a scalable",
+     "x": 1689,
+     "y": 3144,
+     "w": 596.1,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "architecture built for growth",
+     "x": 1689,
+     "y": 3199,
+     "w": 492.2,
+     "size": 38,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "03",
+     "x": 2300.9,
+     "y": 3413.7,
+     "w": 37.7,
+     "size": 36,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "g_d0_img_p2_1",
+     "x": -8.3,
+     "yBottom": -13,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p2_6",
+     "x": 1284,
+     "yBottom": 1966.1,
+     "w": 1178,
+     "h": 1151.2,
+     "srcW": 1536,
+     "srcH": 1501
+    },
+    {
+     "id": "img_p2_17",
+     "x": 0,
+     "yBottom": 3157.7,
+     "w": 2480,
+     "h": 350.3,
+     "srcW": 4960,
+     "srcH": 700
+    },
+    {
+     "id": "img_p2_18",
+     "x": 683.6,
+     "yBottom": 334.6,
+     "w": 1057.8,
+     "h": 825.4,
+     "srcW": 1420,
+     "srcH": 1108
+    }
+   ],
+   "colours": [
+    [
+     "#00AAFF",
+     47
+    ],
+    [
+     "#3D85C6",
+     25
+    ],
+    [
+     "#666666",
+     12
+    ],
+    [
+     "#FFFFFF",
+     5
+    ],
+    [
+     "#000000",
+     1
+    ],
+    [
+     "#3CC2C0",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f4",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f5",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f6",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2480,
+    "h": 3508
+   }
+  },
+  {
+   "page": 4,
+   "widthPt": 2480,
+   "heightPt": 3508,
+   "widthMm": 874.9,
+   "heightMm": 1237.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "Post-deployment, the solution has operated smoothly, with no reported issues over",
+     "x": 251,
+     "y": 405,
+     "w": 1837.4,
+     "size": 47.1,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "several months of usage",
+     "x": 251,
+     "y": 471,
+     "w": 529.5,
+     "size": 47.1,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "What we learnt",
+     "x": 298,
+     "y": 2156,
+     "w": 414.6,
+     "size": 60,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "For a global healthcare provider balancing HIPAA compliance with offshore delivery, Tata Communications",
+     "x": 169,
+     "y": 2374,
+     "w": 2138.3,
+     "size": 45,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "enabled a shift from unpredictable, internet-based access to a secure, deterministic connectivity model.",
+     "x": 169,
+     "y": 2439,
+     "w": 2167.6,
+     "size": 45,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Tata Communications Multi Cloud Connect gives regulated enterprises - across healthcare, GCCs, BPO/KPO,",
+     "x": 168.6,
+     "y": 2504,
+     "w": 2173,
+     "size": 45,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "and other cross-border delivery models — a repeatable path to compliant, low-latency access to US-hosted",
+     "x": 169,
+     "y": 2569,
+     "w": 2162.7,
+     "size": 45,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "cloud applications, without compromising on performance or productivity.",
+     "x": 169,
+     "y": 2634,
+     "w": 1501.9,
+     "size": 45,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "For more information, visit us at www.tatacommunications.com",
+     "x": 107.4,
+     "y": 3042,
+     "w": 1266.4,
+     "size": 43.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "Contact us",
+     "x": 160.8,
+     "y": 3163.9,
+     "w": 184.8,
+     "size": 37.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "wi",
+     "x": 646.8,
+     "y": 3162.3,
+     "w": 36.4,
+     "size": 33.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "© 2026 Tata Communications Ltd. All rights reserved. TATA COMMUNICATIONS and",
+     "x": 106.9,
+     "y": 3302,
+     "w": 1572.7,
+     "size": 43.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    },
+    {
+     "text": "TATA are trademarks or registered trademarks of Tata Sons Private Limited.",
+     "x": 106.5,
+     "y": 3363,
+     "w": 1459.2,
+     "size": 43.2,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0
+    }
+   ],
+   "links": [
+    {
+     "url": "https://www.tatacommunications.com/",
+     "rect": [
+      752,
+      456.9,
+      1374,
+      507
+     ]
+    },
+    {
+     "url": "https://www.tatacommunications.com/",
+     "rect": [
+      160.8,
+      335.8,
+      337.3,
+      379
+     ]
+    },
+    {
+     "url": "https://www.instagram.com/tata_comm/",
+     "rect": [
+      488,
+      338.1,
+      537.1,
+      377.2
+     ]
+    },
+    {
+     "url": "https://www.linkedin.com/company/tata-communication/posts/?feedView=all",
+     "rect": [
+      568.7,
+      338.1,
+      619.2,
+      377.2
+     ]
+    },
+    {
+     "url": "https://x.com/tata_comm",
+     "rect": [
+      649.5,
+      338.1,
+      703.9,
+      377.2
+     ]
+    }
+   ],
+   "images": [
+    {
+     "id": "g_d0_img_p2_1",
+     "x": -8.8,
+     "yBottom": -123,
+     "w": 2496.3,
+     "h": 3531,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p3_39",
+     "x": -961,
+     "yBottom": 1165.5,
+     "w": 4161,
+     "h": 1936.6,
+     "srcW": 4095,
+     "srcH": 1906
+    },
+    {
+     "id": "img_p3_40",
+     "x": 0,
+     "yBottom": 3157.7,
+     "w": 2480,
+     "h": 350.3,
+     "srcW": 4960,
+     "srcH": 700
+    }
+   ],
+   "colours": [
+    [
+     "#FFFFFF",
+     26
+    ],
+    [
+     "#3D85C6",
+     25
+    ],
+    [
+     "#00AAFF",
+     15
+    ],
+    [
+     "#000000",
+     2
+    ],
+    [
+     "#002159",
+     2
+    ],
+    [
+     "#001740",
+     1
+    ],
+    [
+     "#666666",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f7",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 2480,
+    "h": 3508
+   }
+  }
+ ]
+}

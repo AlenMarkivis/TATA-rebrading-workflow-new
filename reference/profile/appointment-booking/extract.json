@@ -1,0 +1,2273 @@
+{
+ "file": "D:\\TATA - Rebrand\\reference\\pdfs\\Appointment Booking_Case Study 2.pdf",
+ "pageCount": 2,
+ "info": {
+  "PDFFormatVersion": "1.7",
+  "Language": "en",
+  "EncryptFilterName": null,
+  "IsLinearized": false,
+  "IsAcroFormPresent": false,
+  "IsXFAPresent": false,
+  "IsCollectionPresent": false,
+  "IsSignaturesPresent": false,
+  "ModDate": "D:20261116122809Z",
+  "Producer": "Figma",
+  "CreationDate": "D:20261116122809Z",
+  "Creator": "Figma",
+  "Title": "Appointment Booking_Case Study"
+ },
+ "pages": [
+  {
+   "page": 1,
+   "widthPt": 800,
+   "heightPt": 1124,
+   "widthMm": 282.2,
+   "heightMm": 396.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "TATA COMMUNICATIONS VOICE AI + AI WORKERS FOR",
+     "x": 46,
+     "y": 129.3,
+     "w": 245.2,
+     "size": 10.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Appointment booking",
+     "x": 36,
+     "y": 177.3,
+     "w": 327.8,
+     "size": 34.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Appointment booking is a CX challenge but an operations liability",
+     "x": 60.4,
+     "y": 305,
+     "w": 586.9,
+     "size": 20,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Booking journeys might often start in voice, IVR, web, or messaging, but most still break across rigid menus, fragmented systems, and manual hand-offs.",
+     "x": 36,
+     "y": 347,
+     "w": 693.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "What your customers' current booking journeys look like:",
+     "x": 36,
+     "y": 375,
+     "w": 323.5,
+     "size": 12,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Intent capture",
+     "x": 237,
+     "y": 423,
+     "w": 67.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "1",
+     "x": 212,
+     "y": 428,
+     "w": 42.4,
+     "size": 11.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "The result",
+     "x": 636,
+     "y": 437,
+     "w": 79.1,
+     "size": 16.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "\"I need to book an appointment.\"",
+     "x": 243,
+     "y": 444,
+     "w": 148.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Higher customer",
+     "x": 651,
+     "y": 461,
+     "w": 73.7,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "effort from repeated",
+     "x": 651,
+     "y": 476,
+     "w": 94,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "details",
+     "x": 651,
+     "y": 491,
+     "w": 30.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Customers start on voice, web, IVR, or messaging, unsure how they",
+     "x": 237,
+     "y": 462.5,
+     "w": 302.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "can reach an outcome as quickly as possible.",
+     "x": 237,
+     "y": 477.5,
+     "w": 201.3,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Verification and policy checks",
+     "x": 237,
+     "y": 515,
+     "w": 140,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "2",
+     "x": 212,
+     "y": 520,
+     "w": 43.7,
+     "size": 11.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Booking drop-offs",
+     "x": 651,
+     "y": 523,
+     "w": 78.7,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "and failed",
+     "x": 651,
+     "y": 538,
+     "w": 45.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "confirmations",
+     "x": 651,
+     "y": 553,
+     "w": 61.5,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "\"Why do I need to repeat my details?\"",
+     "x": 243,
+     "y": 537,
+     "w": 168.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Customers repeat details while agents verify eligibility, preferences,",
+     "x": 237,
+     "y": 555,
+     "w": 308.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "and policies",
+     "x": 237,
+     "y": 570,
+     "w": 53.3,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Increased operational",
+     "x": 651,
+     "y": 585,
+     "w": 97.3,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "workload from manual",
+     "x": 651,
+     "y": 600,
+     "w": 100.8,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "handoffs",
+     "x": 651,
+     "y": 615,
+     "w": 38.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Availability and optioning",
+     "x": 237,
+     "y": 618,
+     "w": 119,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "3",
+     "x": 212,
+     "y": 623,
+     "w": 6,
+     "size": 11.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "\"Can you find me the right slot?\"",
+     "x": 243,
+     "y": 640,
+     "w": 144.5,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Agents check availability across locations and schedules before offering options",
+     "x": 237,
+     "y": 658,
+     "w": 357.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Booking and confirmation",
+     "x": 237,
+     "y": 712,
+     "w": 119.8,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "4",
+     "x": 212,
+     "y": 717,
+     "w": 6,
+     "size": 11.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "\"Is my booking actually confirmed?\"",
+     "x": 244,
+     "y": 734,
+     "w": 158.3,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Updates depend on manual handoffs, increasing delays, errors, and follow-ups",
+     "x": 237,
+     "y": 752,
+     "w": 352.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Reminders and rescheduling",
+     "x": 237,
+     "y": 807,
+     "w": 132.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "5",
+     "x": 212,
+     "y": 812,
+     "w": 6,
+     "size": 11.5,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "\"I need to change my appointment.\"",
+     "x": 243,
+     "y": 829,
+     "w": 161.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Customers restart the process, repeat context, and wait for the right team",
+     "x": 237,
+     "y": 847,
+     "w": 337.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Voice AI handles the conversation",
+     "x": 50,
+     "y": 916,
+     "w": 220.4,
+     "size": 14,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Voice AI acts as the natural interaction layer,",
+     "x": 50,
+     "y": 941,
+     "w": 201.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "listening, understanding, asking follow-up",
+     "x": 50,
+     "y": 955,
+     "w": 188.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "questions, and keeping the interaction human-like",
+     "x": 50,
+     "y": 969,
+     "w": 226.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "and contextual across channels.",
+     "x": 50,
+     "y": 983,
+     "w": 143.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "With",
+     "x": 387.4,
+     "y": 939,
+     "w": 20.1,
+     "size": 9.3,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Tata Communications",
+     "x": 351.3,
+     "y": 950,
+     "w": 92.4,
+     "size": 9.3,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI Platform",
+     "x": 373,
+     "y": 961,
+     "w": 48.6,
+     "size": 9.3,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI Workers handle the work",
+     "x": 459,
+     "y": 916,
+     "w": 182.2,
+     "size": 14,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI Workers sit behind the conversation layer to plan,",
+     "x": 459,
+     "y": 941,
+     "w": 236.3,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "coordinate, and execute work across enterprise systems with",
+     "x": 459,
+     "y": 955,
+     "w": 274.8,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "governance, auditability, and human-in-the-loop controls",
+     "x": 459,
+     "y": 969,
+     "w": 256.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "securely.",
+     "x": 459,
+     "y": 983,
+     "w": 39.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Together, they turn appointment bookings from a fragmented service interaction into a connected, end-to-end workflow",
+     "x": 111.5,
+     "y": 1047,
+     "w": 577.6,
+     "size": 10.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "across channels and systems.",
+     "x": 331,
+     "y": 1059,
+     "w": 139,
+     "size": 10.7,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "img_p0_1",
+     "x": -1,
+     "yBottom": 0.4,
+     "w": 802.8,
+     "h": 1135.6,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p0_4",
+     "x": 21,
+     "yBottom": 566,
+     "w": 172,
+     "h": 172,
+     "srcW": 1254,
+     "srcH": 1254
+    },
+    {
+     "id": "img_p0_5",
+     "x": 0,
+     "yBottom": 848,
+     "w": 800,
+     "h": 276,
+     "srcW": 1600,
+     "srcH": 551
+    },
+    {
+     "id": "img_p0_6",
+     "x": 0,
+     "yBottom": 876,
+     "w": 800,
+     "h": 248,
+     "srcW": 1600,
+     "srcH": 495
+    },
+    {
+     "id": "img_p0_8",
+     "x": 0,
+     "yBottom": 0,
+     "w": 800,
+     "h": 42,
+     "srcW": 1600,
+     "srcH": 84
+    },
+    {
+     "id": "img_p0_9",
+     "x": 0,
+     "yBottom": 0,
+     "w": 800,
+     "h": 28,
+     "srcW": 1600,
+     "srcH": 56
+    },
+    {
+     "id": "img_p0_13",
+     "x": 335,
+     "yBottom": 107.5,
+     "w": 133.2,
+     "h": 118.5,
+     "srcW": 3000,
+     "srcH": 2668
+    },
+    {
+     "id": "img_p0_18",
+     "x": 474.9,
+     "yBottom": 893,
+     "w": 291.2,
+     "h": 153,
+     "srcW": 1730,
+     "srcH": 909
+    }
+   ],
+   "colours": [
+    [
+     "#FFFFFF",
+     35
+    ],
+    [
+     "#00AAFF",
+     19
+    ],
+    [
+     "#666666",
+     14
+    ],
+    [
+     "#FEFEFE",
+     13
+    ],
+    [
+     "#002159",
+     8
+    ],
+    [
+     "#E2E8F0",
+     7
+    ],
+    [
+     "#000000",
+     5
+    ],
+    [
+     "#D6F1FF",
+     5
+    ],
+    [
+     "#F4F9FF",
+     4
+    ],
+    [
+     "#F1FAFF",
+     2
+    ],
+    [
+     "#E8F5FD",
+     2
+    ],
+    [
+     "#D9D9D9",
+     1
+    ],
+    [
+     "#C4EBFF",
+     1
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f1",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f2",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 1200,
+    "h": 1686
+   }
+  },
+  {
+   "page": 2,
+   "widthPt": 800,
+   "heightPt": 1124,
+   "widthMm": 282.2,
+   "heightMm": 396.5,
+   "rotation": 0,
+   "orientation": "portrait",
+   "lines": [
+    {
+     "text": "Business value for operations, CX and business leaders",
+     "x": 50.4,
+     "y": 143.9,
+     "w": 486.8,
+     "size": 20,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Faster, frictionless booking with less effort",
+     "x": 107,
+     "y": 198,
+     "w": 208.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Fewer missed appointments and better completion rates",
+     "x": 465,
+     "y": 198,
+     "w": 254.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Frontline teams freed from routine, manual handoffs",
+     "x": 107,
+     "y": 253,
+     "w": 250.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Seamless continuity across voice, IVR, web, and messaging",
+     "x": 465,
+     "y": 253,
+     "w": 263.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Hospitality",
+     "x": 90,
+     "y": 312,
+     "w": 48.3,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Healthcare",
+     "x": 90,
+     "y": 349,
+     "w": 49.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Automotive",
+     "x": 90,
+     "y": 386,
+     "w": 51.5,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Professional services",
+     "x": 90,
+     "y": 423,
+     "w": 92.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Utilities",
+     "x": 90,
+     "y": 460,
+     "w": 35.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Industry",
+     "x": 278.7,
+     "y": 381,
+     "w": 53.6,
+     "size": 14,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "use cases",
+     "x": 274.8,
+     "y": 400,
+     "w": 61.3,
+     "size": 14,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Booking confirmations",
+     "x": 446,
+     "y": 320,
+     "w": 105.5,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Appointment rescheduling",
+     "x": 446,
+     "y": 342,
+     "w": 124.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Reminders & follow-ups",
+     "x": 446,
+     "y": 364,
+     "w": 111.8,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "After-hours support",
+     "x": 446,
+     "y": 386,
+     "w": 94,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Telehealth care",
+     "x": 446,
+     "y": 408,
+     "w": 72.5,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Tests & diagnostics",
+     "x": 446,
+     "y": 430,
+     "w": 91.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "24/7 concierge",
+     "x": 446,
+     "y": 452,
+     "w": 71.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Tour & activity planner",
+     "x": 624.3,
+     "y": 320,
+     "w": 105.7,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Test drives",
+     "x": 624.3,
+     "y": 342,
+     "w": 51.8,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Evaluation booking",
+     "x": 624.3,
+     "y": 364,
+     "w": 89.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Technician dispatch",
+     "x": 624.3,
+     "y": 386,
+     "w": 94,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Site visits",
+     "x": 624.3,
+     "y": 408,
+     "w": 45.3,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Installations & repairs",
+     "x": 624.3,
+     "y": 430,
+     "w": 100.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Demos & maintenance",
+     "x": 624.3,
+     "y": 452,
+     "w": 105.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Appointment booking flow with Tata Communications AI Platform",
+     "x": 62,
+     "y": 537,
+     "w": 426.4,
+     "size": 14,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "1",
+     "x": 78.9,
+     "y": 577.4,
+     "w": 27.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "2",
+     "x": 310.5,
+     "y": 577.4,
+     "w": 5.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Intelligent conversation",
+     "x": 96.3,
+     "y": 578.9,
+     "w": 118.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Data collection & unification",
+     "x": 328.4,
+     "y": 578.9,
+     "w": 129.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Voice AI engages customers naturally, understands",
+     "x": 72.3,
+     "y": 596,
+     "w": 180,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "intent, answers context-aware questions, and handles",
+     "x": 72.3,
+     "y": 607,
+     "w": 194.5,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "interruptions using enterprise knowledge.",
+     "x": 72.3,
+     "y": 618,
+     "w": 150.2,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Voice AI collects and verifies customer details such as",
+     "x": 302,
+     "y": 596,
+     "w": 192.7,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "name, phone number, and email.",
+     "x": 302,
+     "y": 607,
+     "w": 119,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "4",
+     "x": 79.1,
+     "y": 664.4,
+     "w": 27.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "5",
+     "x": 310.5,
+     "y": 664.4,
+     "w": 5.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Booking",
+     "x": 96.3,
+     "y": 665.9,
+     "w": 54.5,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Confirmation",
+     "x": 328.4,
+     "y": 665.9,
+     "w": 58.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI Workers instantly create bookings in enterprise",
+     "x": 72.3,
+     "y": 682,
+     "w": 178.8,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "systems and the assigned individual's calendar (e.g.,",
+     "x": 72.3,
+     "y": 693,
+     "w": 188.2,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "doctor or technician).",
+     "x": 72.3,
+     "y": 704,
+     "w": 78.8,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI Workers trigger confirmations and reminders",
+     "x": 302,
+     "y": 682,
+     "w": 169.8,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "through the customer's preferred channel (SMS,",
+     "x": 302,
+     "y": 693,
+     "w": 171,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "WhatsApp, or email).",
+     "x": 302,
+     "y": 704,
+     "w": 76.4,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "3 Availability check",
+     "x": 543.2,
+     "y": 577.4,
+     "w": 95.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI Workers connect with scheduling systems via APIs",
+     "x": 537,
+     "y": 596,
+     "w": 187,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "and webhooks to check real-time availability.",
+     "x": 537,
+     "y": 607,
+     "w": 163.4,
+     "size": 8,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Why T",
+     "x": 37,
+     "y": 780,
+     "w": 49.6,
+     "size": 18,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "ata Communications AI Platform?",
+     "x": 84.4,
+     "y": 780,
+     "w": 266.4,
+     "size": 18,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Tata Communications AI Platform helps enterprises remove friction, extend service availability, and free human teams to focus on complex cases.",
+     "x": 37,
+     "y": 801,
+     "w": 656,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI OPERATING SYSTEM",
+     "x": 37,
+     "y": 839,
+     "w": 115.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "CONTEXT GRAPH",
+     "x": 310,
+     "y": 839,
+     "w": 93.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "ONE TRUSTED PARTNER",
+     "x": 566,
+     "y": 839,
+     "w": 103.7,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "The execution layer that unifies systems,",
+     "x": 37,
+     "y": 858,
+     "w": 185.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "data, and workflows for bookings,",
+     "x": 37,
+     "y": 873,
+     "w": 152.7,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "scheduling, reminders, and follow-ups.",
+     "x": 37,
+     "y": 888,
+     "w": 175.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "The intelligence layer that continuously",
+     "x": 311,
+     "y": 858,
+     "w": 179,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "builds enterprise context by connecting",
+     "x": 311,
+     "y": 873,
+     "w": 178.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "data, interactions, intent, and",
+     "x": 311,
+     "y": 888,
+     "w": 137.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "relationships.",
+     "x": 311,
+     "y": 903,
+     "w": 60.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "A single partner for deploying and scaling",
+     "x": 568,
+     "y": 858,
+     "w": 185.6,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "AI-powered booking, from platform and",
+     "x": 567.7,
+     "y": 873,
+     "w": 178.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "integrations to managed services and",
+     "x": 568,
+     "y": 888,
+     "w": 167.2,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "operational support.",
+     "x": 568,
+     "y": 903,
+     "w": 92,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "Impacting enterprise KPIs",
+     "x": 55,
+     "y": 960,
+     "w": 206,
+     "size": 18,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "24/7",
+     "x": 55,
+     "y": 991,
+     "w": 42,
+     "size": 20,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "service without additional agents",
+     "x": 55,
+     "y": 1006,
+     "w": 149.4,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "15%*",
+     "x": 438,
+     "y": 991,
+     "w": 40.3,
+     "size": 20,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "higher booking completion rates",
+     "x": 441,
+     "y": 1006,
+     "w": 144.7,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "30%*",
+     "x": 55,
+     "y": 1034,
+     "w": 40.3,
+     "size": 20,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "reduction in missed appointments",
+     "x": 58,
+     "y": 1049,
+     "w": 151.9,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "2X*",
+     "x": 438,
+     "y": 1034,
+     "w": 29,
+     "size": 20,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "more efficient than a call center",
+     "x": 440.8,
+     "y": 1049,
+     "w": 147.1,
+     "size": 10,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    },
+    {
+     "text": "*Up to",
+     "x": 57,
+     "y": 1062,
+     "w": 23.6,
+     "size": 8.4,
+     "fonts": [
+      "sans-serif"
+     ],
+     "rot": 0,
+     "weight": "r",
+     "fontNames": [
+      "FigmaGlyphs"
+     ]
+    }
+   ],
+   "links": [],
+   "images": [
+    {
+     "id": "g_d0_img_p1_1",
+     "x": 0,
+     "yBottom": -105.4,
+     "w": 799.8,
+     "h": 1131.4,
+     "srcW": 2480,
+     "srcH": 3508
+    },
+    {
+     "id": "img_p1_4",
+     "x": 0,
+     "yBottom": 1020,
+     "w": 800,
+     "h": 104,
+     "srcW": 1600,
+     "srcH": 208
+    },
+    {
+     "id": "img_p1_5",
+     "x": 0,
+     "yBottom": 0,
+     "w": 800,
+     "h": 42,
+     "srcW": 1600,
+     "srcH": 84
+    },
+    {
+     "id": "img_p1_6",
+     "x": 0,
+     "yBottom": 0,
+     "w": 800,
+     "h": 28,
+     "srcW": 1600,
+     "srcH": 56
+    },
+    {
+     "id": "img_p1_8",
+     "x": 55,
+     "yBottom": 696,
+     "w": 17,
+     "h": 17,
+     "srcW": 96,
+     "srcH": 96
+    },
+    {
+     "id": "img_p1_11",
+     "x": 420,
+     "yBottom": 863,
+     "w": 22,
+     "h": 22,
+     "srcW": 96,
+     "srcH": 96
+    },
+    {
+     "id": "img_p1_12",
+     "x": 54,
+     "yBottom": 866,
+     "w": 17,
+     "h": 17,
+     "srcW": 96,
+     "srcH": 96
+    },
+    {
+     "id": "img_p1_13",
+     "x": 422,
+     "yBottom": 920.8,
+     "w": 18.2,
+     "h": 18.2,
+     "srcW": 96,
+     "srcH": 96
+    },
+    {
+     "id": "img_p1_14",
+     "x": 54,
+     "yBottom": 922,
+     "w": 16,
+     "h": 16,
+     "srcW": 96,
+     "srcH": 96
+    },
+    {
+     "id": "img_p1_15",
+     "x": 55,
+     "yBottom": 658,
+     "w": 17,
+     "h": 17,
+     "srcW": 96,
+     "srcH": 96
+    }
+   ],
+   "colours": [
+    [
+     "#FFFFFF",
+     121
+    ],
+    [
+     "#00AAFF",
+     74
+    ],
+    [
+     "#666666",
+     32
+    ],
+    [
+     "#3D85C6",
+     25
+    ],
+    [
+     "#E2E8F0",
+     16
+    ],
+    [
+     "#F4F9FF",
+     9
+    ],
+    [
+     "#002159",
+     9
+    ],
+    [
+     "#000000",
+     6
+    ],
+    [
+     "#0F172A",
+     5
+    ],
+    [
+     "#CBEFFF",
+     5
+    ],
+    [
+     "#D2F0FF",
+     2
+    ]
+   ],
+   "fonts": [
+    {
+     "id": "g_d0_f3",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f4",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    },
+    {
+     "id": "g_d0_f5",
+     "name": "FigmaGlyphs",
+     "embedded": true,
+     "family": "sans-serif"
+    }
+   ],
+   "render": {
+    "w": 1200,
+    "h": 1686
+   }
+  }
+ ]
+}

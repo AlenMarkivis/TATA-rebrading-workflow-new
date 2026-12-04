@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// Runs the PORTAL's own QC rulebook (automated checks/qcRules.ts) on our output, compared with the
+// source, and gives the verdict the portal will give: PASS / PASS WITH CORRECTIONS / HOLD FOR REVIEW /
+// FAIL / NOT CHECKED (THIRD-PARTY). Also checks the PDF title/author for legacy names.
+// Usage: node tools/portal-check.mjs <source extract.json> <output extract.json> <out.md> [approved-change-map.md]
+// With the change map, a finding whose text is an Approved row's "Proposed" or a FLAG row's
+// "Original" is marked as expected (we kept or chose it on purpose); the verdict is still the portal's.
+import fs from 'node:fs';
+import { readJSON, mdEsc, readChangeMap } from './lib/common.mjs';
+import { loadPortal, portalPages } from './lib/portal.mjs';
+
+const [srcFile, outFile, mdFile, mapFile] = process.argv.slice(2);
+if (!mdFile) { console.error('Usage: portal-check.mjs <source extract.json> <output extract.json> <out.md> [approved-change-map.md]'); process.exit(1); }
+
+const { rules, names } = await loadPortal();
+const src = readJSON(srcFile);
+const out = readJSON(outFile);
+const pages = portalPages(out);
+const original = portalPages(src);
+
+const res = rules.rulebookFindings({ pages, original });
+
+// Document properties: the portal checks title and author for old names.
+const propHits = [];
+for (const [label, value] of [['Title', out.info?.Title], ['Author', out.info?.Author]]) {
+  if (!value) continue;
+  const hit = rules.scanPage({ page: 0, text: String(value) }).filter((h) => h.kind === 'legacy' || h.kind === 'remove' || h.rule === 'R-8.8');
+  for (const h of hit) propHits.push({ rule: h.rule, severity: h.severity, source: 'rules', category: 'NAMING', message: `PDF ${label} property: ${h.issue}`, excerpt: String(value), match: h.match, ...(h.fix ? { fix: h.fix } : {}) });
+}
+const findings = [...propHits, ...res.findings];
+const verdict = rules.qcVerdict(findings, res.ownership);
+const counts = rules.severityCounts(findings);
+
+// What we decided on purpose (helps the QC pass explain REVIEW items to the client).
+const expected = new Set();
+if (mapFile && fs.existsSync(mapFile)) {
+  for (const r of readChangeMap(mapFile)) {
+    if (/approved/i.test(r.status) && r.proposed) expected.add(r.proposed.toLowerCase());
+    if (/flag/i.test(r.status) && r.original) expected.add(r.original.toLowerCase());
+  }
+}
+const isExpected = (f) => f.match && [...expected].some((e) => e.includes(f.match.toLowerCase()));
+
+const s = res.summary;
+let md = `# Portal rulebook check (rulebook ${rules.RULEBOOK_VERSION}, name map ${names.NAME_MAP_VERSION})\n\n`;
+md += `**Portal verdict: ${verdict}**  ·  BLOCKER ${counts.BLOCKER} · MAJOR ${counts.MAJOR} · REVIEW ${counts.REVIEW} · MINOR ${counts.MINOR}\n\n`;
+md += `Ownership: ${res.ownership} (${res.evidence.join('; ')})\n\n`;
+if (s.legacyInOriginal !== null) md += `Legacy names: ${s.legacyInOriginal} in source, ${s.legacyReplaced} replaced, ${s.legacyNotReplaced} not replaced · new issues introduced: ${s.introduced} · pre-existing: ${s.preExisting}\n\n`;
+md += `BLOCKER or MAJOR = the portal fails the file: fix before delivery, or (if a rule here conflicts with our brief) raise it with the user. REVIEW = a person at the portal decides: make sure CHANGE-LOG / PENDING-CLIENT-ANSWERS explains it. MINOR = correction.\n\n`;
+if (findings.length) {
+  md += `| Sev | Rule | Page | Origin | Found | Issue | Fix | Ours? |\n|---|---|---|---|---|---|---|---|\n`;
+  for (const f of findings) md += `| ${f.severity ?? ''} | ${f.rule ?? ''} | ${f.page ?? ''} | ${f.origin ?? ''} | ${mdEsc(f.match ?? '')} | ${mdEsc(f.message)}${f.excerpt ? ` _…${mdEsc(f.excerpt).slice(0, 140)}…_` : ''} | ${mdEsc(f.fix ?? '')} | ${isExpected(f) ? 'in change map' : ''} |\n`;
+} else md += '_No findings._\n';
+if (res.excluded.length) md += `\n## Passages the portal skips (analyst reports)\n\n${res.excluded.map((e) => `- ${mdEsc(e)}`).join('\n')}\n`;
+if (res.notes.length) md += `\n## Notes\n\n${res.notes.map((n) => `- ${n}`).join('\n')}\n`;
+md += `\nNot covered by rules (the portal's AI check looks at these): logos, colours other than blue/white, text inside images, sentences whose meaning changed, grammar.\n`;
+fs.writeFileSync(mdFile, md);
+console.log(`portal-check: ${verdict} (B${counts.BLOCKER} M${counts.MAJOR} R${counts.REVIEW} m${counts.MINOR}) → ${mdFile}`);
+// Machine-readable verdict for gates.py (FINAL-PLAN §6): BLOCKER or MAJOR = the portal fails the file.
+fs.writeFileSync(mdFile.replace(/\.md$/, '.json'), JSON.stringify({ verdict, counts, blocking: findings.filter((f) => ['BLOCKER', 'MAJOR'].includes(f.severity)).map((f) => ({ rule: f.rule, severity: f.severity, page: f.page, match: f.match ?? '', message: f.message, expected: isExpected(f) })) }, null, 1));
+process.exitCode = counts.BLOCKER + counts.MAJOR ? 2 : 0;

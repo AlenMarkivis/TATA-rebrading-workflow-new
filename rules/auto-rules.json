@@ -1,0 +1,89 @@
+{
+ "_note": "Standing decisions as rules for tools/inplace/automap.py. Ordered: the first rule that matches a piece of a line wins. Python regex, case-insensitive; text_edit.py keeps the source capitals. Add a rule here when the user makes a standing naming/language decision (and the decision in CLAUDE.md).",
+ "rules": [
+  {
+   "find": "Tata Communications\\s*[-–]\\s*Internal",
+   "replace": "",
+   "type": "CLASSIFICATION",
+   "source": "CLAUDE.md decision 2026-11-29",
+   "why": "remove the Internal classification label"
+  },
+  {
+   "find": "^IZO(?:™|TM)?\\+?(?:™|TM)?\\s*SD[-‑ ]?WAN$",
+   "replace": "SD-WAN",
+   "type": "PRODUCT-NAME",
+   "source": "CLAUDE.md decision 2026-11-29",
+   "why": "bare heading IZO SDWAN"
+  },
+  {
+   "find": "IZO(?:™|TM)?\\+?(?:™|TM)?\\s*SD[-‑ ]?WAN",
+   "replace": "Tata Communications’ SD-WAN",
+   "type": "PRODUCT-NAME",
+   "source": "CLAUDE.md decision 2026-11-29",
+   "why": "IZO SDWAN, category term not branded"
+  },
+  {
+   "find": "Tata Communications Vayu SD[-‑ ]?WAN",
+   "replace": "Tata Communications’ SD-WAN",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-03 (FINAL-PLAN §7)",
+   "why": "drop Vayu"
+  },
+  {
+   "find": "Vayu SD[-‑ ]?WAN",
+   "replace": "SD-WAN",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-03 (FINAL-PLAN §7)",
+   "why": "drop Vayu"
+  },
+  {
+   "find": "(Tata Communications (?:hybrid )?)IZO(?:™|TM)?\\+?(?:™|TM)?\\s*Internet WAN",
+   "replace": "\\1Global Internet WAN",
+   "type": "PRODUCT-NAME",
+   "source": "CLAUDE.md decision 2026-11-30",
+   "why": "Internet WAN rename, company name not doubled"
+  },
+  {
+   "find": "IZO(?:™|TM)?\\+?(?:™|TM)?\\s*Internet WAN by Tata Communications",
+   "replace": "Tata Communications Global Internet WAN",
+   "type": "PRODUCT-NAME",
+   "source": "CLAUDE.md decision 2026-11-30",
+   "why": "Internet WAN rename, 'by Tata Communications' dropped"
+  },
+  {
+   "find": "IZO(?:™|TM)?\\+?(?:™|TM)?\\s*Internet WAN",
+   "replace": "Tata Communications Global Internet WAN",
+   "type": "PRODUCT-NAME",
+   "source": "CLAUDE.md decision 2026-11-30",
+   "why": "Internet WAN rename"
+  },
+  {
+   "find": "\\b(a)n IZO(?:™|TM)?\\+?(?:™|TM)?\\s*Cloud Object Storage",
+   "replace": "\\1 Cloud Object Storage",
+   "type": "PRODUCT-NAME",
+   "source": "CLAUDE.md decision 2026-11-27",
+   "why": "drop IZO, article follows"
+  },
+  {
+   "find": "IZO(?:™|TM)?\\+?(?:™|TM)?\\s*(Private Connect|Private Cloud|Cloud Object Storage)",
+   "replace": "\\1",
+   "type": "PRODUCT-NAME",
+   "source": "CLAUDE.md decision 2026-11-27",
+   "why": "drop IZO only"
+  },
+  {
+   "find": "Tata Communications SD[-‑ ]?WAN",
+   "replace": "Tata Communications’ SD-WAN",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-03 (F1 Q-4)",
+   "why": "company name before the category term becomes possessive"
+  },
+  {
+   "find": "\\bSD ?WAN\\b",
+   "replace": "SD-WAN",
+   "type": "LANGUAGE",
+   "source": "CLAUDE.md decision 2026-11-29",
+   "why": "category term spelling"
+  }
+ ]
+}

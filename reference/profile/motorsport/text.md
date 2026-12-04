@@ -1,0 +1,156 @@
+# Text extraction — ref-motorsport.pdf
+
+Pages: 4. Line ids are `P<page>.L<line>`; y = distance from top in pt; size in pt.
+
+## Page 1  (875×1237.5 mm, portrait)
+
+- P1.L1 [y1709 x106 110pt] Accelerating global race
+- P1.L2 [y1837 x106 110pt] connectivity for the world’s
+- P1.L3 [y1965 x106 110pt] largest motorsport organisation
+- P1.L4 [y2353 x108 60pt] About the customer
+- P1.L5 [y2464 x108 40pt] As organisations use cloud infrastructure to enable on-demand and scalable operations, robust cloud connectivity becomes
+- P1.L6 [y2522 x108 40pt] crucial to the success of business-critical events and applications. However, public cloud connections offered by
+- P1.L7 [y2580 x108 40pt] hyperscalers can face limitations in quality, performance, and scalability, making them less suitable for workloads that
+- P1.L8 [y2638 x108 40pt] demand high-performance, reliability and predictable connectivity.
+- P1.L9 [y2899 x169 40pt] One of the world’s largest motorsport organisations hosts multiple international racing events each month across
+- P1.L10 [y2957 x169 40pt] globally distributed locations. These events demand real-time data exchange between race venues, broadcast
+- P1.L11 [y3015 x169 40pt] infrastructure, and cloud platforms. With race locations constantly changing, the organisation required a connectivity
+- P1.L12 [y3073 x169 40pt] solution that could deliver speed, flexibility, and consistency, without the delays and complexity of traditional
+- P1.L13 [y3131 x169 40pt] network provisioning.
+- P1.L14 [y3414 x2301 36pt] 01
+
+## Page 2  (875×1237.5 mm, portrait)
+
+- P2.L1 [y420 x145 38pt] T h e C h a l l e n g e s
+- P2.L2 [y559 x108 40pt] Operating in a highly dynamic, event-driven environment,
+- P2.L3 [y617 x108 40pt] the organisation faced the complexity of establishing network
+- P2.L4 [y675 x108 40pt] connectivity across new geographies for every race, often within
+- P2.L5 [y733 x108 40pt] compressed timelines. Traditional leased lines and point-to-point
+- P2.L6 [y791 x108 40pt] (P2P) connectivity models proved inefficient, introducing long
+- P2.L7 [y849 x108 40pt] provisioning cycles, high operational overhead, and limited flexibility.
+- P2.L8 [y925 x108 40pt] At the same time, the organisation required secure, private, and
+- P2.L9 [y983 x108 40pt] high-performance connectivity to support mission-critical
+- P2.L10 [y1041 x108 40pt] applications such as race telemetry and global broadcast operations.
+- P2.L11 [y1099 x108 40pt] Maintaining permanent connectivity for temporary race locations also
+- P2.L12 [y1157 x108 40pt] led to underutilised capacity and unnecessary costs.
+- P2.L13 [y1564 x108 55pt] To address these challenges, the organisation needed a more agile, consumption-based
+- P2.L14 [y1644 x108 55pt] connectivity approach that could:
+- P2.L15 [y1834 x857 40pt] Simplify operations through a centralised,
+- P2.L16 [y1892 x879 40pt] globally consistent connectivity model
+- P2.L17 [y2401 x115 40pt] Rapidly spin up and
+- P2.L18 [y2459 x290 40pt] spin down
+- P2.L19 [y2517 x122 40pt] connectivity in line
+- P2.L20 [y2575 x125 40pt] with race schedules
+- P2.L21 [y2429 x1992 40pt] Eliminate reliance
+- P2.L22 [y2487 x1992 40pt] on long-term P2P
+- P2.L23 [y2545 x1992 40pt] circuits for short-
+- P2.L24 [y2603 x1992 40pt] duration events
+- P2.L25 [y2915 x179 40pt] Deliver secure, private,
+- P2.L26 [y2973 x202 40pt] and high-performance
+- P2.L27 [y3031 x109 40pt] cloud access across globally
+- P2.L28 [y3089 x285 40pt] distributed venues
+- P2.L29 [y2915 x1902 40pt] Provide scalable
+- P2.L30 [y2973 x1902 40pt] bandwidth on demand,
+- P2.L31 [y3031 x1902 40pt] aligned to event-specific
+- P2.L32 [y3089 x1902 40pt] requirements
+- P2.L33 [y3414 x2301 36pt] 02
+
+## Page 3  (875×1237.5 mm, portrait)
+
+- P3.L1 [y416 x145 38pt] T h e S o l u t i o n
+- P3.L2 [y497 x108 40pt] Tata Communications deployed Tata Communications Multi Cloud Connect to provide secure, private, and on-demand
+- P3.L3 [y555 x108 40pt] connectivity to a hyperscaler cloud for race locations worldwide. Key capabilities that addressed the requirements listed
+- P3.L4 [y613 x108 40pt] above included:
+- P3.L5 [y854 x313 44pt] Race venues
+- P3.L6 [y907 x214 40pt] Race locations worldwide
+- P3.L7 [y855 x1854 44pt] Hyperscaler cloud
+- P3.L8 [y907 x1861 40pt] Cloud infrastructure
+- P3.L9 [y1019 x1016 44pt] Tata Communications'
+- P3.L10 [y1078 x1087 44pt] global network
+- P3.L11 [y1137 x976 28pt] Tata Communications Multi Cloud Connect
+- P3.L12 [y1334 x680 37.5pt] Headquarters
+- P3.L13 [y1334 x1131 37.5pt] Data centres
+- P3.L14 [y1334 x1566 37.5pt] Distribution sites
+- P3.L15 [y1602 x336 46pt] On-demand cloud
+- P3.L16 [y1660 x336 46pt] connectivity
+- P3.L17 [y1738 x336 40pt] Rapid provisioning of
+- P3.L18 [y1796 x336 40pt] bandwidth at any race venue,
+- P3.L19 [y1854 x336 40pt] aligned to event timelines
+- P3.L20 [y1674 x1084 46pt] Global reach
+- P3.L21 [y1762 x1084 40pt] Seamless enablement
+- P3.L22 [y1820 x1084 40pt] across geographically
+- P3.L23 [y1878 x1084 40pt] dispersed race locations
+- P3.L24 [y1676 x1767 46pt] Elastic scalability
+- P3.L25 [y1762 x1767 40pt] Ability to scale connectivity
+- P3.L26 [y1820 x1767 40pt] up or down based on real-
+- P3.L27 [y1878 x1767 40pt] time race requirements
+- P3.L28 [y2873 x108 46pt] Private, secure access
+- P3.L29 [y2943 x108 40pt] Direct connectivity to cloud
+- P3.L30 [y3001 x108 40pt] infrastructure, ensuring
+- P3.L31 [y3059 x108 40pt] predictable performance and
+- P3.L32 [y3117 x108 40pt] enhanced security
+- P3.L33 [y2942 x767 46pt] Global network integration
+- P3.L34 [y3022 x767 40pt] Leveraging Tata Communications' global
+- P3.L35 [y3080 x767 40pt] network to deliver secure, high-
+- P3.L36 [y3138 x767 40pt] performance connectivity between event
+- P3.L37 [y3196 x767 40pt] venues, headquarters, data centres, and
+- P3.L38 [y3254 x767 40pt] distribution sites.
+- P3.L39 [y2942 x1669 46pt] Simplified operations
+- P3.L40 [y3022 x1669 40pt] A unified connectivity model
+- P3.L41 [y3080 x1669 40pt] replacing multiple point-to-point
+- P3.L42 [y3138 x1669 40pt] and provider-dependent setups
+- P3.L43 [y3414 x2301 36pt] 03
+
+## Page 4  (875×1237.5 mm, portrait)
+
+- P4.L1 [y416 x145 38pt] T h e R e s u l t s
+- P4.L2 [y549 x108 40pt] With Tata Communications Multi Cloud Connect, the organisation achieved:
+- P4.L3 [y719 x452 29pt] 01
+- P4.L4 [y719 x1278 29pt] 02
+- P4.L5 [y719 x2114 29pt] 03
+- P4.L6 [y968 x200 44pt] Optimised cost model
+- P4.L7 [y1039 x200 40pt] Elimination of annual
+- P4.L8 [y1097 x200 40pt] commitments on P2P links
+- P4.L9 [y1155 x200 40pt] and reduced spend on
+- P4.L10 [y1213 x200 40pt] temporary connectivity
+- P4.L11 [y1588 x200 44pt] Faster deployment cycles
+- P4.L12 [y1659 x200 40pt] Cloud connectivity established
+- P4.L13 [y1717 x200 40pt] in days instead of weeks.
+- P4.L14 [y1339 x452 29pt] 04
+- P4.L15 [y968 x984 44pt] Connected operations
+- P4.L16 [y1039 x984 40pt] Integrated connectivity across
+- P4.L17 [y1097 x984 40pt] venues, headquarters, data
+- P4.L18 [y1155 x984 40pt] centres, and distribution sites
+- P4.L19 [y1213 x984 40pt] for seamless event operations.
+- P4.L20 [y1588 x984 44pt] End-to-end connectivity
+- P4.L21 [y1659 x984 40pt] Seamless integration across event
+- P4.L22 [y1717 x984 40pt] locations, media networks, and cloud
+- P4.L23 [y1775 x984 40pt] environments—without requiring
+- P4.L24 [y1833 x984 40pt] traditional data centre or cloud LOAs
+- P4.L25 [y1339 x1285 29pt] 05
+- P4.L26 [y968 x1849 44pt] Improved
+- P4.L27 [y1027 x1849 44pt] operational agility
+- P4.L28 [y1099 x1849 40pt] Ability to rapidly adapt
+- P4.L29 [y1157 x1849 40pt] to changing race
+- P4.L30 [y1215 x1849 40pt] schedules and locations
+- P4.L31 [y1588 x1849 44pt] Reduced complexity
+- P4.L32 [y1659 x1849 40pt] Streamlined network
+- P4.L33 [y1717 x1849 40pt] architecture with fewer
+- P4.L34 [y1775 x1849 40pt] dependencies on
+- P4.L35 [y1833 x1849 40pt] multiple vendors
+- P4.L36 [y1339 x2114 29pt] 06
+- P4.L37 [y3302 x107 43.2pt] © 2026 Tata Communications Ltd. All rights reserved. TATA COMMUNICATIONS and
+- P4.L38 [y3363 x107 43.2pt] TATA are trademarks or registered trademarks of Tata Sons Private Limited.
+- P4.L39 [y3042 x107 43.2pt] For more information, visit us at www.tatacommunications.com
+- P4.L40 [y3164 x161 37.2pt] Contact us
+- P4.L41 [y2271 x204 40pt] For one of the most demanding, globally distributed sporting
+- P4.L42 [y2329 x204 40pt] environments, Tata Communications enabled a shift from rigid,
+- P4.L43 [y2387 x204 40pt] circuit-based connectivity to a flexible, cloud-centric model.
+- P4.L44 [y2445 x204 40pt] Tata Communications Multi Cloud Connect empowers the
+- P4.L45 [y2503 x204 40pt] organisation to deliver seamless, high-performance operations—
+- P4.L46 [y2561 x204 40pt] ensuring every race, in every location, is supported by secure,
+- P4.L47 [y2619 x204 40pt] scalable, and on-demand connectivity.
+- P4.L48 [y2115 x394 60pt] What we learnt
+- P4.L49 [y3162 x488 33.7pt] I S LI
+- P4.L50 [y3162 x650 33.7pt] T
+- P4.L51 [y3162 x667 33.7pt] wi

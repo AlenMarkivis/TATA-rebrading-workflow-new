@@ -1,0 +1,48 @@
+"""Embed fonts the PDF uses but doesn't embed (CLAUDE.md 2026-12-02: always embed fonts). Attaches the Windows
+Trebuchet MS file to every non-embedded simple TrueType Trebuchet font. Widths/encoding stay the source's.
+No subsetting: PyMuPDF's subset_fonts() garbles these simple WinAnsi fonts (spaces, h, y, o lost; SEBI ebook).
+
+  python -P -E tools/inplace/embed_fonts.py <in.pdf> <out.pdf>
+
+Fonts it can't embed (other families, Type0/CID, Type1) are printed as WARN; check-pdf in qa.py reports them as ERROR.
+shortcut: simple TrueType Trebuchet only, whole font file (~0.5 MB per style); add families to FILES when a PDF needs them.
+"""
+import sys
+import pymupdf
+
+FILES = {'TrebuchetMS': 'trebuc.ttf', 'TrebuchetMS-Bold': 'trebucbd.ttf',
+         'TrebuchetMS-Italic': 'trebucit.ttf', 'TrebuchetMS-BoldItalic': 'trebucbi.ttf',
+         'Trebuchet-BoldItalic': 'trebucbi.ttf'}
+
+
+def font_file(base):
+    """'TrebuchetMS,Bold' / 'TrebuchetMS-Bold' -> Windows font path, or None."""
+    f = FILES.get(base.lstrip('/').replace(',', '-'))
+    return f and 'C:/Windows/Fonts/' + f
+
+
+def main(src, dst):
+    d = pymupdf.open(src); done, cache = [], {}
+    for x in range(1, d.xref_length()):
+        if d.xref_get_key(x, 'Type')[1] != '/Font' or d.xref_get_key(x, 'Subtype')[1] != '/TrueType': continue
+        t, fd = d.xref_get_key(x, 'FontDescriptor')
+        if t != 'xref': continue
+        fdx = int(fd.split()[0])
+        if any(d.xref_get_key(fdx, k)[0] != 'null' for k in ('FontFile', 'FontFile2', 'FontFile3')): continue
+        base = d.xref_get_key(x, 'BaseFont')[1]
+        path = font_file(base)
+        if not path: continue
+        if path not in cache:                 # one stream per font file, shared by every font dict using it
+            data = open(path, 'rb').read()
+            sx = d.get_new_xref(); d.update_object(sx, '<<>>'); d.update_stream(sx, data)
+            d.xref_set_key(sx, 'Length1', str(len(data))); cache[path] = sx
+        d.xref_set_key(fdx, 'FontFile2', f'{cache[path]} 0 R'); done.append(base.lstrip('/'))
+    left = sorted({f[3] for p in range(len(d)) for f in d.get_page_fonts(p) if f[1] == 'n/a'})
+    d.save(dst, garbage=3, deflate=True)
+    print(f'embedded {len(done)} fonts ({", ".join(sorted(set(done))) or "none needed"}) -> {dst}')
+    if left: print('  WARN still not embedded:', ', '.join(left))
+
+
+if __name__ == '__main__':
+    assert font_file('/TrebuchetMS,Bold').endswith('trebucbd.ttf') and font_file('Arial') is None
+    main(*sys.argv[1:3])
