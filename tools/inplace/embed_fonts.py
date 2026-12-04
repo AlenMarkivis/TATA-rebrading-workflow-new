@@ -7,7 +7,7 @@ No subsetting: PyMuPDF's subset_fonts() garbles these simple WinAnsi fonts (spac
 Fonts it can't embed (other families, Type0/CID, Type1) are printed as WARN; check-pdf in qa.py reports them as ERROR.
 shortcut: simple TrueType Trebuchet only, whole font file (~0.5 MB per style); add families to FILES when a PDF needs them.
 """
-import sys
+import re, sys
 import pymupdf
 
 FILES = {'TrebuchetMS': 'trebuc.ttf', 'TrebuchetMS-Bold': 'trebucbd.ttf',
@@ -38,6 +38,13 @@ def main(src, dst):
             d.xref_set_key(sx, 'Length1', str(len(data))); cache[path] = sx
         d.xref_set_key(fdx, 'FontFile2', f'{cache[path]} 0 R'); done.append(base.lstrip('/'))
     left = sorted({f[3] for p in range(len(d)) for f in d.get_page_fonts(p) if f[1] == 'n/a'})
+    title = d.metadata.get('title') or ''
+    if re.search(r'\b(?:IZO|Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE)\b', title, re.I):
+        # K6: no old name in the title. The cover's largest text (already rebranded) is the title; nothing invented
+        spans = [s for b in d[0].get_text('dict')['blocks'] for l in b.get('lines', []) for s in l['spans'] if s['text'].strip()]
+        top = max((s['size'] for s in spans), default=0)
+        new = ' '.join(s['text'].strip() for s in spans if s['size'] >= top - 0.5)
+        d.set_metadata({**d.metadata, 'title': new}); print(f'  title (K6): "{title}" -> "{new}"')
     d.save(dst, garbage=3, deflate=True)
     print(f'embedded {len(done)} fonts ({", ".join(sorted(set(done))) or "none needed"}) -> {dst}')
     if left: print('  WARN still not embedded:', ', '.join(left))

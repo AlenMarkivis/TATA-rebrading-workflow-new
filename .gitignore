@@ -27,3 +27,6 @@ __pycache__/
 output/
 network/
 originals/
+
+# Delivered files (client PDFs; never committed)
+delivery/

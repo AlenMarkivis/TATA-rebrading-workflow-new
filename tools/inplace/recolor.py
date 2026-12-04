@@ -19,6 +19,9 @@ Optional keys (absent = old behaviour):
   "implicit_black": true | [page, ...]
         content drawn before any colour operator (PDF default black) counts as #000000 for the maps on those pages
         (the page streams are merged first; forms inherit the page's colour where they set none).
+  "keep_boxes": [[page, [x0,y0,x1,y1]], ...]
+        a filled path whose first point lies in a box (page points, y down) keeps its source fill colour: a logo that
+        shares its colour with artwork that is recoloured (Vayu logo in the old orange; user: logos keep their colours).
 Colours not in a map stay as they are (logos: just leave their colours out of the map).
 shortcut: DeviceRGB/DeviceGray/DeviceCMYK operators and 3-component sc/scn only; ICC/Separation/Pattern colours
 and sampled (Type 0) shading functions are reported, not changed. Upgrade when a PDF needs them.
@@ -48,6 +51,7 @@ class Mapper:
         self.maps = {k: [(hexrgb(a), b.upper()) for a, b in cfg.get(k, {}).items()] for k in ('text', 'text_dark', 'fill')}
         self.hits, self.unmapped = {}, {}
         self.implicit = cfg.get('implicit_black', False)
+        self.keep_boxes = [(p, pymupdf.Rect(b)) for p, b in cfg.get('keep_boxes', [])]
         self.regions = [dict(r, maps={k: [(hexrgb(a), b.upper()) for a, b in r.get(k, {}).items()]
                                       for k in ('text', 'text_dark')}) for r in cfg.get('regions', [])]
 
@@ -180,6 +184,9 @@ class Ctx:
         return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.45
 
 
+PAINT = {b'f', b'F', b'f*', b'B', b'B*', b'b', b'b*', b'n'}
+
+
 def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, implicit=False):
     """fonts: {b'/Name': xref} of this stream's resources (regions' "bold"); fill0: source fill colour in effect
     when the stream starts; implicit: page stream that starts in the PDF default black (implicit_black)."""
@@ -197,6 +204,7 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
     fill_src = fill0                 # current source fill colour (0-255 rgb) as set by the content
     font = None
     stack, in_inline = [], False
+    path_pt = None                   # first point of the path being built (keep_boxes)
     ctm, tm, tlm, TL, fs = list(ctm0), list(ID), list(ID), 0.0, 10.0
     for m in TOK.finditer(data):
         kind, tok = m.lastgroup, m.group()
@@ -215,6 +223,7 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
         elif tok == b'ID': in_inline = True
         elif tok == b'cm' and len(nums) == 6: ctm = mul(nums, ctm)
         elif tok in (b'cs', b'CS') and operands: cspace[tok == b'CS'] = operands[0][1]
+        elif tok in (b'm', b're') and len(nums) >= 2 and path_pt is None: path_pt = mul([1, 0, 0, 1, nums[0], nums[1]], ctm)
         elif tok == b'BT': tm, tlm = list(ID), list(ID)
         elif tok == b'Tm' and len(nums) == 6: tm, tlm = list(nums), list(nums)
         elif tok in (b'Td', b'TD') and len(nums) == 2:
@@ -262,6 +271,13 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
                 restore = op_for(fdst, False) if fdst else b'%.4f %.4f %.4f rg' % tuple(v / 255 for v in fill_src)
                 glue(out)
                 out.append(op_for(tdst, False) + b' ' + raw_operands + b' ' + tok + b' ' + restore)
+                operands = []; continue
+        if tok in PAINT:
+            pt, path_pt = path_pt, None
+            if pt and ctx and M.keep_boxes and fill_src is not None and tok != b'n' and                     any(p == ctx.pno and r.contains(pymupdf.Point(ctx.point(pt))) for p, r in M.keep_boxes):
+                cur = M.look('fill', fill_src, quiet=True)   # paint in the source colour, then back to the mapped one
+                glue(out)
+                out.append(b'%.4f %.4f %.4f rg ' % tuple(v / 255 for v in fill_src) + tok + (b' ' + op_for(cur, False) if cur else b''))
                 operands = []; continue
         if emitted: glue(out)
         out.append((emitted if emitted else (raw_operands + b' ' + tok if raw_operands else tok)))

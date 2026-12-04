@@ -2,10 +2,11 @@
 // Coordinator (FINAL-PLAN §5): runs each PDF through the pipeline with scripts and short role calls. No chat session.
 //   node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)]
 //   node tools/job.mjs status
-// Per job: intake -> proofread (Sonnet x1) -> auto build v1 -> scripts plan + advisor (Opus, if decisions) -> script v2 -> builder v3 if gates fail
-// -> gates -> [repair 1: gates] -> QA (Opus) -> [repair 2: QA findings -> gates -> recheck (Opus)] -> deliver / ask.
-// Limits enforced here, not by agents: 2 repair cycles per job (one gate, one QA), 10M tokens per job,
-// QC runs (QA + recheck) across the whole run <= --qc-limit. State, usage and timings: jobs/<slug>/job.json.
+// Per job: intake -> proofread (Sonnet x1) -> auto build v1 -> scripts plan + advisor (Opus, if decisions) -> script v2
+// -> [builder rounds until the gates pass] -> QA (Opus) -> [repair QA findings -> gates -> recheck (Opus), until none open] -> deliver / ask.
+// Loops, not a fixed number of rounds (user 2026-12-04). Stops enforced here, not by agents: a round that fixes nothing
+// (the job reports its blocker), 10M tokens per job, QC runs (QA + recheck) across the whole run <= --qc-limit.
+// State, usage and timings: jobs/<slug>/job.json.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -167,7 +168,24 @@ async function runJob(job) {
         let ok = true; try { JSON.parse(read(planF)); } catch { ok = false; fs.writeFileSync(planF, before); }
         res = r.ok && ok ? 'plan' : 'scripts plan (advisor failed)';
       } else log(job, 'advisor skipped: no open decisions');
+      // the user's answers (<pdf>.answers.json beside the source) win over the advisor's plan
+      const ans = readJ(job.meta.source.path.replace(/\.pdf$/i, '.answers.json'), {});
+      if (ans.colours) { const p = readJ(planF); p.colours = { ...p.colours, ...ans.colours }; writeJ(planF, p); }
       const a = await py('tools/plan_apply.py', 'plan', J); log(job, a.out.trim() || a.err.trim());
+      if (ans.colours || ans.rows) {   // answered: Flagged rows become Approved, their questions (and colour questions) are closed
+        const cf = path.join(J, 'approved-change-map.md'); const done = new Map(); const by = 'answered by the user 2026-12-04';
+        const md = read(cf).split('\n').map((l) => {   // F- rows come before the Q- rows that point at them
+          const c = l.split('|').map((x) => x.trim());
+          if (/^F-\d+$/.test(c[1]) && c[9] === 'Flagged' && ans.rows?.[c[4]] != null) {
+            done.set(c[1], ans.rows[c[4]]); c[5] = ans.rows[c[4]]; c[7] = `${c[7]}; ${by}`; c[9] = 'Approved'; return c.join(' | ').trim();
+          }
+          const hex = c[3]?.match(/^Colour (#[0-9A-F]{6}) /)?.[1];
+          const a = done.get(c[2]) ?? ans.colours?.[hex];
+          if (/^Q-\d+$/.test(c[1]) && /^OPEN/i.test(c[4] || '') && a != null) { c[4] = `${a} (${by})`; return c.join(' | ').trim(); }
+          return l;
+        });
+        fs.writeFileSync(cf, md.join('\n')); log(job, `answers applied: ${done.size} row(s), colours ${Object.keys(ans.colours || {}).length}`);
+      }
       job.meta = readJ(path.join(J, 'job.json'));
       return res;
     });
@@ -188,15 +206,22 @@ async function runJob(job) {
       return check(job, v);
     };
     let g = await stage(job, 'build-v2', async () => { await sh('bash', ['tools/inplace/run.sh', job.slug, 'v2']); return (await check(job, 'v2')).fixable.length; });
-    // one builder call for the gates (the run-4 second gate repair fixed nothing and cost 90-350k tokens): then QA or escalate
-    if (g > 0) g = await stage(job, 'build-v3', async () => {
-      job.meta.repairs.gate = 1; save(job);
-      const g2 = await check(job, 'v2');
-      // serious = a design gate (contrast worse than the source, palette, link areas, overlap) still fails after the plan's build
+    // loop until it passes (user 2026-12-04: no fixed number of repair rounds; quality, time and tokens are what count).
+    // A round that fixes nothing stops the job with its blocker (often a wrong check: for us to fix, not the builder);
+    // the 10M token cap in agent() is the hard stop.
+    const nextV = () => `v${parseInt(String(job.meta.version).slice(1), 10) + 1}`;
+    while (g > 0) {
+      const v = nextV();
+      const g2 = await check(job, job.meta.version);
+      // serious = a design gate (contrast worse than the source, palette, link areas, overlap) still fails
       const serious = g2.fixable.some((x) => /contrast|palette|link areas|overlap/i.test(x.name));
-      return (await build('v3', `The plan (05-qa/JOB-PLAN.json) is already applied in v2. Fix these failing gates (your only round):\n${failText(g2)}`, serious)).fixable.length;
-    });
-    if (g > 0) return finish(job, 'escalated', 'gates still failing after the builder round: not sent to QA');
+      const n = await stage(job, `build-${v}`, async () => {
+        job.meta.repairs.gate++; save(job);
+        return (await build(v, `The plan (05-qa/JOB-PLAN.json) is already applied. Fix these failing gates:\n${failText(g2)}`, serious)).fixable.length;
+      });
+      if (n >= g) return finish(job, 'escalated', `gates: round ${v} fixed nothing (${n} left): ${failText(await check(job, job.meta.version)).slice(0, 600)}`);
+      g = n;
+    }
     const ok = await stage(job, 'qa', async () => {
       if (!takeQcRun(job, 'qa')) return 'limit';
       fs.rmSync(path.join(J, '05-qa/QA-FINDINGS.json'), { force: true });
@@ -206,23 +231,28 @@ async function runJob(job) {
     if (ok === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before QA`);
     if (ok !== 'done') return finish(job, 'escalated', 'QA wrote no findings file');
     const fixable = () => (readJ(path.join(J, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || []).filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity) && !/user/i.test(f.fix_via || ''));
-    if (fixable().length) {
-      await stage(job, 'repair-qa', async () => {
-        job.meta.repairs.qa = 1; save(job);
+    // QA loop: fix every open critical/major finding -> gates -> recheck, until none is left or a round fixes nothing
+    for (let open = fixable().length, r = 1; open > 0; r++) {
+      const v = nextV();
+      await stage(job, `repair-qa-${r}`, async () => {
+        job.meta.repairs.qa = r; save(job);
         const list = fixable().map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (where: ${f.where}; fix via ${f.fix_via})`).join('\n');
         // serious = an open critical/major QA finding fixed through design settings (not wording or the user)
-        await build('v4', `REPAIR (QA findings, the only QA repair round). Fix these through the settings:\n${list}`, fixable().some((f) => /design|colour|T2/i.test(f.fix_via || '')));
+        await build(v, `REPAIR (QA findings). Fix ALL of these through the settings, then make sure the gates still pass:\n${list}`, fixable().some((f) => /design|colour|T2/i.test(f.fix_via || '')));
       });
-      const rc = await stage(job, 'recheck', async () => {
+      const rc = await stage(job, `recheck-${r}`, async () => {
         if (!takeQcRun(job, 'recheck')) return 'limit';
         await agent(job, 'recheck', `Output PDF: ${job.meta.final_pdf}. Changed in the repair: see 02-inplace/BUILD-NOTES.md.`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 12 });
         return 'done';
       });
-      if (rc === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before the recheck`);
+      if (rc === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before recheck ${r}`);
+      const now = fixable().length;
+      if (now >= open) return finish(job, 'escalated', `QA round ${r} fixed nothing: ${fixable().map((f) => `${f.id} p${f.page} ${f.what}`).join('; ').slice(0, 600)}`);
+      open = now;
     }
     const final = await check(job, job.meta.version);
     const open = fixable();
-    if (final.fixable.length || open.length || final.visual.status !== 'pass') return finish(job, 'escalated', `after the repair rounds: ${final.fixable.length} gate failures, ${open.length} open QA findings`);
+    if (final.fixable.length || open.length || final.visual.status !== 'pass') return finish(job, 'escalated', `after the QA loop: ${final.fixable.length} gate failures, ${open.length} open QA findings`);
     if (final.needs_answer) return finish(job, 'needs_answer', 'ready except open client questions (delivery blocked until answered)');
     return finish(job, 'delivered');
   } catch (e) {
@@ -286,9 +316,9 @@ else if (cmd === 'run') {
   await pool(pdfs, CFG.wide, async (p) => { const j = await intake(path.resolve(p), opts); jobs.push(j); log(j, `intake done (${j.meta.stages.intake.seconds}s)`); });
   const heavy = (j) => j.meta.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low');
   const lanes = { wide: jobs.filter((j) => !heavy(j)), narrow: jobs.filter(heavy) };
-  // QC budget, decided by rule (no model call): every job gets its QA; a job likely to need the QA repair (T2/manual or
-  // low-confidence pages) also gets its recheck; simple jobs share one spare recheck per 3. Clamped to 1-20; --qc-limit overrides (also clamped)
-  const need = jobs.reduce((n, j) => n + (heavy(j) ? 2 : 1), 0) + Math.ceil(lanes.wide.length / 3);
+  // QC budget, decided by rule (no model call): every job gets its QA plus up to 3 rechecks for the QA loop (heavy jobs
+  // 4). Clamped to 1-20 (user); --qc-limit overrides (also clamped). The loop stops earlier when a round fixes nothing.
+  const need = jobs.reduce((n, j) => n + (heavy(j) ? 5 : 4), 0);
   CFG.qcLimit = Math.max(1, Math.min(20, Number(qcFlag ?? need) || 1));
   console.log(`QC budget for this batch: ${CFG.qcLimit} (${qcFlag ? '--qc-limit' : `${jobs.length} jobs, ${lanes.narrow.length} heavy`})`);
   writeJ(path.join(JOBS, 'BATCH-PLAN.json'), { at: new Date().toISOString(), qc_budget: CFG.qcLimit, limits: { wide: CFG.wide, narrow: CFG.narrow }, lanes: Object.fromEntries(Object.entries(lanes).map(([k, v]) => [k, v.map((j) => ({ job: j.slug, reason: heavy(j) ? 'T2/manual or low-confidence pages' : 'all T0, high confidence' }))])) });

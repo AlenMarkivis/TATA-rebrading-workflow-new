@@ -25,7 +25,7 @@ design.json:
                                                  #   in the band's own Royal->Cobalt gradient colour (white glyph stays). Chromium
                                                  #   exports only (blocks `q .24 .. cm`, band gradient stops 0.4286 over 833 pt)
    "pattern_colours": {"#00AAFF": "#144CA7"},    # axial/radial gradient patterns (PatternType 2, e.g. Chromium CSS
-                                                 #   gradients): function end colours (/C0 /C1) that match -> new colour
+                                                 #   gradients): function end colours (/C0 /C1) and 8-bit RGB samples that match -> new colour
    "dedupe_links": true,
    "trim_links": true,                           # D12: neighbouring link areas that still overlap (e.g. 29 pt social
                                                  #   icons on a 25 pt pitch) are cut at the middle of the overlap
@@ -41,9 +41,11 @@ are printed.
 shortcut: ops are found by regex on top-level page content (`/Name Do`, `/Name sh`); ops inside forms are reached by
 removing the form. Upgrade to a form-aware walk when a PDF needs it.
 """
-import json, pathlib, re, sys
+import json, os, pathlib, re, sys
 import numpy as np
 import pymupdf
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
+from text_edit import redact_keep_links
 
 OP = re.compile(rb'/([A-Za-z0-9_.+-]+)\s+(Do|sh)\b')
 
@@ -358,8 +360,8 @@ def remove_logo(page, box, kind):
         return f'{n} image(s)'
     before = sum(1 for d in page.get_drawings() if r.contains(d['rect']))
     page.add_redact_annot(r, fill=False)
-    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
-                          text=pymupdf.PDF_REDACT_TEXT_NONE)
+    redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
+           text=pymupdf.PDF_REDACT_TEXT_NONE)
     return f'{before - sum(1 for d in page.get_drawings() if r.contains(d["rect"]))} path(s)'
 
 
@@ -381,6 +383,20 @@ def gradient_map(doc, xref, dark, light, mode=None):
     for k in ('DecodeParms', 'Decode'): doc.xref_set_key(xref, k, 'null')
     doc.xref_set_key(xref, 'ColorSpace', '/DeviceRGB'); doc.xref_set_key(xref, 'BitsPerComponent', '8')
     doc.xref_set_key(xref, 'Width', str(pix.width)); doc.xref_set_key(xref, 'Height', str(pix.height))
+
+
+def keep_rows(doc, xref, y0, y1):
+    """Keep pixel rows y0..y1 of an image with an SMask (a lockup's wordmark), make the rest transparent and centre
+    the kept band vertically (LOTI: TATA COMMUNICATIONS kept, the vayu logo below it removed)."""
+    sm = int(doc.xref_get_key(xref, 'SMask')[1].split()[0])
+    for x in (xref, sm):
+        pix = pymupdf.Pixmap(doc, x)
+        a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)
+        out = np.zeros_like(a) if x == sm else np.full_like(a, 255)
+        top = (pix.height - (y1 - y0)) // 2
+        out[top:top + y1 - y0] = a[y0:y1]
+        doc.xref_set_key(x, 'DecodeParms', 'null')
+        doc.update_stream(x, out.tobytes(), compress=True)
 
 
 def dedupe_links(page):
@@ -457,7 +473,9 @@ def whiten(page, area, colours):
             for it in d['items']:
                 if it[0] == 'l': sh.draw_line(it[1], it[2])
                 elif it[0] == 'c': sh.draw_bezier(it[1], it[2], it[3], it[4])
-                elif it[0] == 're': sh.draw_rect(it[1])
+                elif it[0] == 're':   # keep the winding direction: a reversed rect is a cut-out (LinkedIn 'i' stem)
+                    r = it[1]; pts = [r.tl, r.tr, r.br, r.bl] if it[2] == 1 else [r.tl, r.bl, r.br, r.tr]
+                    sh.draw_polyline(pts + [pts[0]])
                 elif it[0] == 'qu': sh.draw_quad(it[1])
             sh.finish(fill=fill, color=None, even_odd=d.get('even_odd', False), closePath=d.get('closePath', False))
     sh.commit()
@@ -523,8 +541,17 @@ def cmd_apply(src, dst, spec):
                 return m.group(0)
             o2 = re.sub(r'(/C[01])\s*\[([^\]]*)\]', sub, ob)
             if o2 != ob: doc.update_object(x, o2)
-        print(f'  pattern colours {old} -> {new}: {n} ends')
-    for key, (dark, light, *mode) in cfg.get('gradient_images', {}).items(): gradient_map(doc, image_xref(doc, key), dark, light, *mode)
+        for x in range(1, doc.xref_length()):     # sampled gradients (FunctionType 0, 8-bit RGB, e.g. InDesign): samples that match
+            if doc.xref_get_key(x, 'FunctionType')[1] != '0' or doc.xref_get_key(x, 'BitsPerSample')[1] != '8': continue
+            if len(doc.xref_get_key(x, 'Range')[1].strip('[] ').split()) != 6: continue
+            smp = bytearray(doc.xref_stream(x)); hit = 0
+            for i in range(0, len(smp) - 2, 3):
+                if all(abs(smp[i + k] / 255 - a[k]) < 0.01 for k in range(3)): smp[i:i + 3] = bytes(round(q * 255) for q in b); hit = 1
+            if hit: doc.update_stream(x, bytes(smp)); n += 1
+        print(f'  pattern colours {old} -> {new}: {n} ends/sampled functions')
+    for key, (dark, light, *mode) in cfg.get('gradient_images', {}).items():
+        for x in images_by_key(doc, key): gradient_map(doc, x, dark, light, *mode)   # same-size icons share a key
+    for key, (y0, y1) in cfg.get('image_keep_rows', {}).items(): keep_rows(doc, image_xref(doc, key), y0, y1)
     for key in cfg.get('crush_black', []): crush_black(doc, image_xref(doc, key))
     for key in cfg.get('hue_shift', []):
         for x in images_by_key(doc, key): print(f'  image {key}: {hue_shift(doc, x)} teal pixels -> Cobalt')
@@ -566,7 +593,7 @@ def cmd_apply(src, dst, spec):
             assert len(sp) == 1, f'move_text: {len(sp)} spans match {txt!r} on p{p}'
             sp = sp[0]
             page.add_redact_annot(pymupdf.Rect(sp['bbox']), cross_out=False)
-            page.apply_redactions(images=0, graphics=0)
+            redact_keep_links(page, images=0, graphics=0)
             bold = bool(sp['flags'] & 16)
             f = 'trebucbd.ttf' if bold else 'trebuc.ttf'
             page.insert_text((sp['origin'][0] + dx, sp['origin'][1] + dy), sp['text'], fontsize=sp['size'], fontname='TrebMB' if bold else 'TrebMR',

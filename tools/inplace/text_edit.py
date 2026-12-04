@@ -16,6 +16,20 @@ import json, re, sys
 import pymupdf
 
 import os
+LINK_KEYS = ('kind', 'from', 'uri', 'page', 'to', 'zoom', 'file', 'name')
+
+
+def redact_keep_links(page, **kw):
+    """apply_redactions that keeps the page's links: PyMuPDF deletes a link annotation a redaction touches
+    (hackathon p4: the "Explore ... AI Studio" button lost its link when its text was edited)."""
+    links = page.get_links()
+    page.apply_redactions(**kw)
+    key = lambda l: (l.get('uri'), l.get('page'), tuple(round(v, 1) for v in l['from']))
+    have = {key(l) for l in page.get_links()}
+    for l in links:
+        if key(l) not in have: page.insert_link({k: v for k, v in l.items() if k in LINK_KEYS})
+
+
 FONT_DIRS = ['C:/Windows/Fonts', os.path.expandvars('%LOCALAPPDATA%/Microsoft/Windows/Fonts')]
 FILES = {os.path.splitext(f)[0].lower(): os.path.join(d, f) for d in FONT_DIRS if os.path.isdir(d) for f in os.listdir(d)
          if f.lower().endswith(('.ttf', '.otf'))}
@@ -48,7 +62,7 @@ def edits_from_map(path):
     rows = []
     for line in open(path, encoding='utf-8'):
         c = [x.strip() for x in line.split('|')]
-        if len(c) < 10 or not re.match(r'^(N|L)-\d+[a-z]?$', c[1]) or c[-2] != 'Approved': continue
+        if len(c) < 10 or not re.match(r'^(N|L|F)-\d+[a-z]?$', c[1]) or c[-2] != 'Approved': continue
         rid, page, orig, prop = c[1], c[2], c[4], c[5]
         if any('[outlined]' in x for x in c): rows.append({'id': rid, 'skip': 'outlined text: outline_text.py'}); continue
         if not page.isdigit() or orig.startswith('('): rows.append({'id': rid, 'skip': 'image text, not live text'}); continue
@@ -263,9 +277,22 @@ def apply_edit(page, e):
             measure = max(measure, min(free_right(page, l) for l in [spans] + rest))
         redact = [band(x0 - 0.2, right + 0.5, spans[0])] + [band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in rest]
         if x0 + width(new_tail) + tc * len(new_tail) <= measure:  # fits on its own line: only that line changes
-            page.add_redact_annot(redact[0]); page.apply_redactions(images=0, graphics=0, text=0); _PAGE.clear()
+            page.add_redact_annot(redact[0]); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
             draw(page, x0, y, new_tail, tc)
             return 'applied' if x0 + width(new_tail) + tc * len(new_tail) <= right + 1 else 'applied (line longer, into free space)'
+        if not rest:   # a one-line text centred in its box (a call-out): re-centre the whole line, same size
+            full = chars[:i] + new_tail
+            lb = pymupdf.Rect(spans[0]['bbox'][0], spans[0]['bbox'][1], spans[-1]['bbox'][2], spans[-1]['bbox'][3])
+            boxes = [r for r in cached(page)['rects'] if r.contains(lb) and abs((r.x0 + r.x1) / 2 - (lb.x0 + lb.x1) / 2) < max(3, 0.015 * r.width)
+                     and r.get_area() < 0.5 * page.rect.get_area()]
+            if boxes:
+                box = min(boxes, key=lambda r: r.get_area())
+                w = width(full) + tc * len(full)
+                nx = (box.x0 + box.x1) / 2 - w / 2
+                if nx >= box.x0 + min(8, lb.x0 - box.x0):
+                    page.add_redact_annot(band(lb.x0 - 0.2, right + 0.5, spans[0])); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
+                    draw(page, nx, y, full, tc)
+                    return 'applied (centred line re-centred in its box)'
         para_x = rest[0][0]['origin'][0] if rest else spans[0]['origin'][0]
         lead = (rest[0][0]['origin'][1] - y) if rest else 1.2 * spans[0]['size']
         stream = list(new_tail)
@@ -289,7 +316,7 @@ def apply_edit(page, e):
             if got: lines_out, k, y = got; why = None
         if why: return why + (' (fit options tried: ' + fit + ')' if fit else '')
         for r in redact: page.add_redact_annot(r)
-        page.apply_redactions(images=0, graphics=0, text=0); _PAGE.clear()
+        redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
         for n, ln in enumerate(lines_out):
             draw(page, x0 if n == 0 else para_x, y + lead * k * n, ln, tc)
         out = lines_out

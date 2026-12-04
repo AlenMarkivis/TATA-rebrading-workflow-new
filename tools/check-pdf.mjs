@@ -32,7 +32,15 @@ for (const op of O.pages) {
 // links: every source URL must exist in the output
 const srcLinks = S.pages.flatMap((p) => p.links.map((l) => l.url)).filter(Boolean);
 const outLinks = O.pages.flatMap((p) => p.links.map((l) => ({ url: l.url, page: p.page }))).filter((l) => l.url);
-for (const u of new Set(srcLinks)) if (!outLinks.some((l) => l.url.replace(/\/$/, '') === u.replace(/\/$/, ''))) add('ERROR', 'source link missing in output', 0, u);
+// D12: a hidden duplicate (overlaps another source link > 30%, as design.py dedupe_links groups them) may be dropped
+// when its item keeps one link (same rule as gates.py links_ok)
+const area = (r) => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+const inter = (a, b) => area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+const droppedDup = (u) => S.pages.some((p) => p.links.some((l) => l.url === u && p.links.some((m) => m !== l && inter(m.rect, l.rect) > 0.3 * Math.min(area(m.rect), area(l.rect)))
+  && (O.pages.find((q) => q.page === p.page)?.links || []).some((o) => inter(o.rect, l.rect) > 0)));
+for (const u of new Set(srcLinks)) if (!outLinks.some((l) => l.url.replace(/\/$/, '') === u.replace(/\/$/, ''))) {
+  if (droppedDup(u)) add('INFO', 'hidden duplicate link dropped (D12)', 0, u); else add('ERROR', 'source link missing in output', 0, u);
+}
 for (const l of outLinks) if (!srcLinks.some((u) => u.replace(/\/$/, '') === l.url.replace(/\/$/, ''))) add('WARN', 'new link (not in source); confirm it is from the reference footer', l.page, l.url);
 // Twitter URLs stay as in the source (CLAUDE.md decision 2026-11-27); a source twitter.com link swapped for x.com shows up above as "missing" + "new".
 

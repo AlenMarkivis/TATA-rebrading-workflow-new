@@ -37,9 +37,12 @@ export function itemsToLines(items, styles, viewportHeight) {
       };
     });
   const lines = [];
+  const near = (l, r, gap) => l && Math.abs(l.y - r.y) < Math.max(1.5, r.size * 0.3) && r.x >= l.x1 - 2 && r.x - l.x1 < r.size * gap;
   for (const r of rows) {
-    const last = lines[lines.length - 1];
-    if (last && Math.abs(last.y - r.y) < Math.max(1.5, r.size * 0.3) && r.x >= last.x1 - 2 && r.x - last.x1 < r.size * 1.5) {
+    const prev = lines[lines.length - 1];
+    // an item drawn later in the stream but continuing an earlier line (an in-place edit's new word) joins that line
+    const last = near(prev, r, 1.5) ? prev : lines.findLast((l) => near(l, r, 0.5));
+    if (last) {
       const gap = r.x - last.x1;
       last.text += (gap > r.size * 0.15 && !last.text.endsWith(' ') && !r.str.startsWith(' ') ? ' ' : '') + r.str;
       last.x1 = r.x + r.w;
@@ -48,6 +51,17 @@ export function itemsToLines(items, styles, viewportHeight) {
       if (r.str.trim() === '') continue;
       lines.push({ text: r.str, x: r.x, x1: r.x + r.w, y: r.y, size: r.size, sizes: new Set([r.size]), fonts: new Set([r.font]), fids: new Set([r.fontId]), parts: [[r.str, r.fontId]], rot: r.rot });
     }
+  }
+  // reading order: a line drawn after the line printed below it in its column (an in-place edit re-sets a line at the
+  // end of the stream) goes back under the line above it. Lines already in order never move.
+  const col = (a, b) => Math.abs(a.x - b.x) <= 4;
+  for (const L of [...lines]) {
+    const i = lines.indexOf(L);
+    const below = lines.findIndex((n) => n !== L && col(n, L) && n.y > L.y && n.y - L.y <= 2 * L.size);
+    if (below === -1 || below > i) continue;
+    const above = lines.filter((m) => m !== L && col(m, L) && m.y < L.y && L.y - m.y <= 2 * L.size).sort((a, b) => b.y - a.y)[0];
+    if (!above) continue;
+    lines.splice(i, 1); lines.splice(lines.indexOf(above) + 1, 0, L);
   }
   return lines.map((l) => ({
     text: l.text.replace(/\s+/g, ' ').trim(), x: +l.x.toFixed(1), y: +l.y.toFixed(1), w: +(l.x1 - l.x).toFixed(1),

@@ -51,8 +51,10 @@ def load_rules():
     return rules, names
 
 
-def hits(text, rules, names):
-    """[(start, end, new, kind, info)] in one piece of text; earlier rules win overlaps."""
+def hits(text, rules, names, prev='', same_block=False):
+    """[(start, end, new, kind, info)] in one piece of text; earlier rules win overlaps. prev = the previous line on the
+    page (a name split over lines: "Tata" / "Communications’ Vayu AI"); it counts for the sentence only in the same block."""
+    pre = prev.rstrip() + ' ' if prev.strip() else ''
     out, used = [], []
     free = lambda a, b: all(b <= x or a >= y for x, y in used)
     caps = text.upper() == text
@@ -62,10 +64,18 @@ def hits(text, rules, names):
                 used.append(m.span()); out.append((*m.span(), m.expand(r['replace']), 'rule', r))
     for n in names:
         for m in (n['rx_caps'] if caps else n['rx']).finditer(text):
-            new = n['new']
-            if text[:m.start()].endswith(CO) and new.startswith(CO): new = new[len(CO):]  # company name already there
-            if free(*m.span()) and m.group(0).lower() != new.lower():
-                used.append(m.span()); out.append((*m.span(), new, n['status'], n))
+            new, (a, b) = n['new'], m.span()
+            co = re.search(r"Tata\s+Communications([’']?)\s*$", pre + text[:a]) if new.startswith(CO) else None
+            # company name already there: never twice (user 2026-12-04). Possessive: the whole phrase becomes the new
+            # name ("Tata Communications’ Vayu AI Studio" -> "Tata Communications AI Studio"); plain: keep the prefix.
+            # Split over lines: from "Communications" on this line; all of it on the previous line: build() drops the ’ there
+            ci = co.start() - len(pre) if co else 0
+            ck = (pre + text[:a]).rfind('Communications') - len(pre) if co else -1
+            if co and co[1] and ci >= 0 and free(ci, b): a = ci
+            elif co and co[1] and ck >= 0 and free(ck, b): a, new = ck, new[len('Tata '):]
+            elif co: new = new[len(CO):]
+            if free(a, b) and text[a:b].lower() != new.lower():
+                used.append((a, b)); out.append((a, b, new, n['status'], n))
     for m in IZO.finditer(text):
         if not free(*m.span()): continue
         a, b = m.span()
@@ -78,7 +88,21 @@ def hits(text, rules, names):
         used.append((a, b)); out.append((a, b, '', 'leftover', None))
     for m in LEGACY.finditer(text):
         if free(*m.span()): used.append(m.span()); out.append((*m.span(), '', 'leftover', None))
-    return sorted(out, key=lambda h: h[0])
+    # "Tata Communications" once per sentence (user 2026-12-04, standing): a later mapped name in the same sentence
+    # reads "our <product>" ("…AI Studio, built on our AI Cloud").
+    # shortcut: the sentence is this text only (a line, or a line + the next); a mention on an earlier line is not seen
+    res = []
+    for h in sorted(out, key=lambda h: h[0]):
+        a, new = h[0], h[2]
+        if new.startswith(CO):
+            ctx = pre if same_block else ''
+            full = ctx + text[:a]
+            s = max(full.rfind(p) for p in ('. ', '! ', '? ', ': '))
+            s = 0 if s < 0 else s + 2
+            before = full[s:] + ' '.join(e[2] for e in res if e[0] >= s - len(ctx))
+            if CO.strip() in before: h = (a, h[1], ('OUR ' if caps else 'our ') + new[len(CO):], *h[3:])
+        res.append(h)
+    return res
 
 
 def shrink(text, a, b, new, count=None):
@@ -91,6 +115,8 @@ def shrink(text, a, b, new, count=None):
     while len(ow) > 1 and len(nw) > 1 and ow[0].lower() == nw[0].lower(): a += len(ow.pop(0)) + 1; nw.pop(0)
     b, new = a + len(' '.join(ow)), ' '.join(nw)
     while a > 0 and (count(text[a:b]) > 1 or text[a] == ' '): a -= 1; new = text[a] + new
+    # widened: start on a word, never mid-word (redacting from "n" of "on" clipped the "o": hackathon p3)
+    while a > 0 and text[a - 1].isalnum() and text[a].isalnum(): a -= 1; new = text[a] + new
     return a, b, new
 
 
@@ -99,12 +125,12 @@ def quote_block(lines):
     return bool(re.match(r'\s*[-–—]\s*\S', lines[-1])) and len(lines) > 1 or any(c in ''.join(lines) for c in '“”"')
 
 
-def line_edits(text, nxt, rules, names, count=None):
+def line_edits(text, nxt, rules, names, count=None, prev='', same_block=False):
     """Edits for one line given the next line of its block: [(a, b, new, kind, info, old_full, head)].
     head = the start of the next line that the edit also removes ('' when the edit stays in this line)."""
-    own = hits(text, rules, names)
+    own = hits(text, rules, names, prev, same_block)
     cut = len(text.rstrip()); joined = text[:cut] + ' ' + nxt.lstrip()
-    cross = [h for h in hits(joined, rules, names) if h[0] < cut < h[1] and h[3] != 'leftover'
+    cross = [h for h in hits(joined, rules, names, prev, same_block) if h[0] < cut < h[1] and h[3] != 'leftover'
              and all(h[1] <= o[0] or h[0] >= o[1] for o in own if o[3] != 'leftover' and o[4] is not DROP_IZO)] if nxt.strip() else []
     own = [o for o in own if not any(c[0] <= o[0] < c[1] for c in cross)]
     out = []
@@ -125,7 +151,7 @@ def build(pdf, rules, names):
         rid = f'{prefix}-{n[prefix]:03d}{suffix}'; rows.append((rid,) + cells); return rid
     doc = pymupdf.open(pdf)
     for pno, page in enumerate(doc, 1):
-        blocks, li, seen = list(blocks_of(page)), 0, set()
+        blocks, li, seen, prev, prev_loc = list(blocks_of(page)), 0, set(), '', ''
         texts = list({k: k[0] for bl in blocks for _, _, k in bl}.values())  # one copy of a duplicate text layer
         count = lambda s: sum(t.count(s) for t in texts)
         for lines in blocks:
@@ -138,7 +164,15 @@ def build(pdf, rules, names):
                 nxt = lines[i + 1][0] if i + 1 < len(lines) else ''
                 next_skip = 0
                 # shortcut: the second-line part of a split edit (head) is not widened to be page-unique; fine while split names are rare
-                for a, b, new, kind, info, old_full, head in line_edits(text, nxt, rules, names, count):
+                edits = line_edits(text, nxt, rules, names, count, prev, i > 0)
+                # "Tata Communications’" ends the previous line and this line's name became a bare product name: drop the ’
+                pm = re.search(r"Communications[’']\s*$", prev)
+                if pm and any(e[3] == 'CHANGE' and e[4]['new'].startswith(CO) and not e[2].strip().startswith(('Tata', 'Communications', 'our'))
+                              and not text[:e[0]].strip() and e[0] >= skip for e in edits) and not (protected or LEGAL.search(prev)):
+                    add('N', (pno, prev_loc, pm[0].strip(), 'Communications', 'PRODUCT-NAME',
+                              'possessive before a renamed product on the next line (user 2026-12-04)', 'rules/decisions.md', 'Approved'))
+                prev, prev_loc = text, loc
+                for a, b, new, kind, info, old_full, head in edits:
                     if a < skip: continue  # already handled as the second line of a split edit
                     if protected or LEGAL.search(text):
                         add('P', (pno, loc, old_full, old_full, 'PROTECTED', 'customer quote or legal text: kept as source', 'rules/01', 'Protected')); continue
@@ -187,7 +221,7 @@ def selftest():
     assert ed('IZO™+ Internet WAN is the most') == [('IZO™+', 'Tata Communications Global', '')]
     assert ed('A Tata Communications hybrid IZO™ Internet WAN') == [('IZO™', 'Global', '')]
     assert ed('IZO™ SDWAN') == [('IZO™ SDWAN', 'SD-WAN', '')]
-    assert ed('with IZO™ SDWAN and SDWAN') == [('IZO™ SDWAN', 'Tata Communications’ SD-WAN', ''), ('d SDWAN', 'd SD-WAN', '')]  # widened: "SDWAN" is not unique in the source line
+    assert ed('with IZO™ SDWAN and SDWAN') == [('IZO™ SDWAN', 'Tata Communications’ SD-WAN', ''), ('and SDWAN', 'and SD-WAN', '')]  # widened to a whole word: "SDWAN" is not unique in the source line
     assert ed('an IZO™ Cloud Object Storage platform') == [('an IZO™', 'a', '')]
     assert ed('IZOTM+ Multi Cloud Connect with') == [('IZOTM+', 'Tata Communications', '')]
     assert ed('with IZO™+ SD WAN to') == [('IZO™+ SD WAN', 'Tata Communications’ SD-WAN', '')]

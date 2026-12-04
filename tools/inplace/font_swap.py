@@ -10,7 +10,7 @@ Old glyphs are removed with thin per-span redaction strips (text only: graphics 
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
 import pymupdf
-from text_edit import FILES, band, fix_hyphens
+from text_edit import FILES, band, fix_hyphens, redact_keep_links
 
 SYMBOL = ('symbol', 'dingbat', 'wingding')
 KEEP = ('trebuchet',) + SYMBOL
@@ -179,8 +179,8 @@ def swap_page(page):
         strips += [band(s['bbox'][0] - 0.2, s['bbox'][2] + 0.2, s) for s in ln['spans'] if s['chars']]
     if not todo: return 0, 0
     for r in strips: page.add_redact_annot(r, fill=False)
-    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                          text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+           text=pymupdf.PDF_REDACT_TEXT_REMOVE)
     tried = {(round(o[0]), round(o[1]), ch) for words in todo for _, w in words for ch, o, _s in w}
     left = {(round(o[0]), round(o[1]), c) for c, o in old_chars(page)} & tried
     n = 0
