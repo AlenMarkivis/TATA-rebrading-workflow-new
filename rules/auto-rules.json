@@ -2,6 +2,27 @@
  "_note": "Standing decisions as rules for tools/inplace/automap.py. Ordered: the first rule that matches a piece of a line wins. Python regex, case-insensitive; text_edit.py keeps the source capitals. Add a rule here when the user makes a standing naming/language decision (and the decision in CLAUDE.md).",
  "rules": [
   {
+   "find": "(?:managed|cloud)\\s+hosting\\s+services",
+   "replace": "\\g<0>",
+   "type": "KEEP",
+   "source": "rules/decisions.md 2026-11-27",
+   "why": "generic service label, not the Hosting Services product: kept"
+  },
+  {
+   "find": "(?:Tata\\s+Communications[’']?\\s+)?Commotion(?:™|TM)?(?:\\s+platform\\b)?(?!\\w|\\s+(?:CXP|Voice\\s+AI|AI\\s+Workers))",
+   "replace": "Tata Communications AI Platform",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-04",
+   "why": "Commotion -> Tata Communications AI Platform (user); Commotion CXP / Voice AI / AI Workers keep their name-map rows"
+  },
+  {
+   "find": "(?<![\\w-])Multi[-‑]?cloud\\s+connect(?!\\w)",
+   "replace": "Multi Cloud Connect",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-04",
+   "why": "approved name spelling, official capitals [exact-case] (user: GPU datasheet p2)"
+  },
+  {
    "find": "Tata Communications\\s*[-–]\\s*Internal",
    "replace": "",
    "type": "CLASSIFICATION",

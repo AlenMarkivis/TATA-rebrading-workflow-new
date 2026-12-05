@@ -202,6 +202,7 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
         dst = M.look('fill', fill0)
         if dst: out.append(op_for(dst, False) + b' ' + op_for(dst, True) + b' ')
     fill_src = fill0                 # current source fill colour (0-255 rgb) as set by the content
+    fill_raw = None                  # its source operator (device k/rg/g), re-emitted as is inside keep_boxes
     font = None
     stack, in_inline = [], False
     path_pt = None                   # first point of the path being built (keep_boxes)
@@ -218,8 +219,8 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
         nums = [float(t) for k, t in operands if k == 'num']
         raw_operands = b' '.join(t for _, t in operands)
         emitted = None
-        if tok == b'q': stack.append((fill_src, list(ctm)))
-        elif tok == b'Q': fill_src, ctm = stack.pop() if stack else (fill0, list(ctm0))
+        if tok == b'q': stack.append((fill_src, fill_raw, list(ctm)))
+        elif tok == b'Q': fill_src, fill_raw, ctm = stack.pop() if stack else (fill0, None, list(ctm0))
         elif tok == b'ID': in_inline = True
         elif tok == b'cm' and len(nums) == 6: ctm = mul(nums, ctm)
         elif tok in (b'cs', b'CS') and operands: cspace[tok == b'CS'] = operands[0][1]
@@ -252,7 +253,7 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
         else: tok_rgb = False
         if rgb is not None:
             stroke = tok in (b'RG', b'G', b'K', b'SC', b'SCN')
-            if not stroke: fill_src = rgb
+            if not stroke: fill_src, fill_raw = rgb, (raw_operands + b' ' + tok if tok in (b'k', b'rg', b'g') else None)
             dst = M.look('fill', rgb)
             if dst and tok in (b'sc', b'scn', b'SC', b'SCN') and not tok_rgb:
                 r, g, b = (v / 255 for v in hexrgb(dst)); emitted = b'%.4f %.4f %.4f %s' % (r, g, b, tok)
@@ -277,7 +278,8 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
             if pt and ctx and M.keep_boxes and fill_src is not None and tok != b'n' and                     any(p == ctx.pno and r.contains(pymupdf.Point(ctx.point(pt))) for p, r in M.keep_boxes):
                 cur = M.look('fill', fill_src, quiet=True)   # paint in the source colour, then back to the mapped one
                 glue(out)
-                out.append(b'%.4f %.4f %.4f rg ' % tuple(v / 255 for v in fill_src) + tok + (b' ' + op_for(cur, False) if cur else b''))
+                # the source operator itself: CMYK rounded to bytes and back drifts a step (#3D85C6 -> old #3D86C6, pitti logo)
+                out.append((fill_raw + b' ' if fill_raw else b'%.4f %.4f %.4f rg ' % tuple(v / 255 for v in fill_src)) + tok + (b' ' + op_for(cur, False) if cur else b''))
                 operands = []; continue
         if emitted: glue(out)
         out.append((emitted if emitted else (raw_operands + b' ' + tok if raw_operands else tok)))
@@ -302,6 +304,17 @@ def recolor_functions(doc, M):
     for x in range(1, doc.xref_length()):
         try: t = doc.xref_get_key(x, 'FunctionType')
         except Exception: continue
+        if t[1] == 'null':   # functions written inside a shading/pattern, also stitched (cloud-optimisation callout + footer)
+            src = doc.xref_object(x)
+            if '/FunctionType 2' in src:
+                def one(m):
+                    nonlocal changed
+                    nums = [float(v) for v in m.group(2).split()]
+                    dst = len(nums) == 3 and M.look('fill', [v * 255 for v in nums])
+                    if not dst: return m.group(0)
+                    changed += 1; return m.group(1) + '[%.4f %.4f %.4f]' % tuple(v / 255 for v in hexrgb(dst))
+                new = re.sub(r'(/C[01]\s*)\[([^\]]*)\]', one, src)
+                if new != src: doc.update_object(x, new)
         if t[1] == '2':
             for key in ('C0', 'C1'):
                 typ, val = doc.xref_get_key(x, key)
@@ -467,4 +480,7 @@ if __name__ == '__main__':
     m4 = bytes([0] + [0] * 8 + [10, 20, 30]) * 2                  # type 4: flag 8 + 2x32 coords + rgb, 12 B each
     assert mesh_colours(4, m4, 8, 32, 8, 3) == [72, 168]
     assert mesh_colours(6, bytes(1 + 12 * 8 + 12), 8, 32, 8, 3) == [8 + 12 * 64 + 24 * k for k in range(4)]
+    _d = pymupdf.open(); _x = _d.get_new_xref()   # a function written inside a pattern (stitched) is recoloured
+    _d.update_object(_x, '<< /PatternType 2 /Shading << /Function << /FunctionType 3 /Functions [ << /C0 [ 0 .1294 .349 ] /C1 [ 1 0 0 ] /FunctionType 2 >> ] >> >> >>')
+    assert recolor_functions(_d, Mapper({'tolerance': 6, 'fill': {'#002159': '#003080'}})) == 1 and '/C0 [ 0 .1882 .502 ]' in _d.xref_object(_x)
     main(*sys.argv[1:4])

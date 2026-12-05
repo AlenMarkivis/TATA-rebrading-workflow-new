@@ -59,7 +59,8 @@ def links_ok(src, out, pages_t2):
             if not same: missing.append(f'p{pno + 1} {uri}: no link with this destination'); continue
             if pno + 1 not in pages_t2 and not any((h['from'] & l['from']).get_area() > 0 for h in same):
                 missing.append(f'p{pno + 1} {uri}: link area moved off its item')
-            elif not any(visible(out[pno], h['from']) for h in same):
+            # a link that covers nothing in the source either (k8sgpt p3: areas off the page) is the source's, not ours
+            elif not any(visible(out[pno], h['from']) for h in same) and visible(src[pno], l['from']):
                 missing.append(f'p{pno + 1} {uri}: link area covers nothing visible')
     return missing
 

@@ -45,7 +45,7 @@ export function itemsToLines(items, styles, viewportHeight) {
     if (last) {
       const gap = r.x - last.x1;
       last.text += (gap > r.size * 0.15 && !last.text.endsWith(' ') && !r.str.startsWith(' ') ? ' ' : '') + r.str;
-      last.x1 = r.x + r.w;
+      if (r.str.trim()) last.x1 = r.x + r.w; // a space used as a tab can be 600 pt wide: it is not ink
       last.sizes.add(r.size); last.fonts.add(r.font); last.fids.add(r.fontId); last.parts.push([r.str, r.fontId]);
     } else if (r.str.trim() !== '' || (last && r.str === ' ')) {
       if (r.str.trim() === '') continue;
@@ -112,7 +112,8 @@ export function words(text) {
     .split(/\s+/).map((w) => w.replace(/^[("'\[]+|[)"'\],.;:!?]+$/g, '')).filter(Boolean);
 }
 
-export const NUM_RE = /(?:[$€£₹]\s?)?\d[\d,]*(?:\.\d+)?\s?(?:%|\+|x|X|ms|Gbps|Mbps|Tbps|GB|TB|MB|K|M|B|bn|mn|km|hrs?|hours|days|weeks|months|years|countries|cities|PoPs)?/g;
+// unit only when no letter follows it: "Figure 10" + next line "Managed" was read as "10M" (jenkins p7)
+export const NUM_RE = /(?:[$€£₹]\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|\+|x|X|ms|Gbps|Mbps|Tbps|GB|TB|MB|K|M|B|bn|mn|km|hrs?|hours|days|weeks|months|years|countries|cities|PoPs)(?![A-Za-z]))?/g;
 export function numbers(text) {
   return (text.match(NUM_RE) || []).map((n) => n.replace(/\s+/g, ''));
 }

@@ -11,6 +11,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
 import pymupdf
 from text_edit import FILES, band, fix_hyphens, redact_keep_links
+from recolor import TOK
 
 SYMBOL = ('symbol', 'dingbat', 'wingding')
 KEEP = ('trebuchet',) + SYMBOL
@@ -202,10 +203,34 @@ def old_chars(page):
                         if not c['c'].isspace(): yield c['c'], c['origin']
 
 
+def drop_undefined(data, have):
+    """Text shown in a font the resources do not define is invalid PDF: MuPDF draws nothing, pdf.js/Acrobat draw a
+    fallback Helvetica (kubernetes p2: clipped TOC dot leaders in /T1_0). Drop those show operators, keep the rest."""
+    out, ops, font, stack, n = [], [], None, [], 0
+    for m in TOK.finditer(data):
+        kind, tok = m.lastgroup, m.group()
+        if kind in ('ws', 'com'): (ops if ops else out).append(tok); continue
+        if kind != 'op': ops.append(tok); continue
+        if tok == b'BI':  # inline image: copy the rest unchanged (rare in text pages)
+            out += ops + [tok, data[m.end():]]; return b''.join(out), n
+        if tok == b'q': stack.append(font)
+        elif tok == b'Q': font = stack.pop() if stack else None
+        elif tok == b'Tf': font = next((t for t in ops if t.startswith(b'/')), font)
+        if tok in (b'Tj', b'TJ', b"'", b'"') and font and font[1:] not in have:
+            n += 1; out.append(b' T* ' if tok in (b"'", b'"') else b' ')  # ' and " also move to the next line
+        else: out += ops + [tok]
+        ops = []
+    return b''.join(out + ops), n
+
+
 def main(src, dst):
     doc = pymupdf.open(src)
     tot, left = 0, 0
     for page in doc:
+        have = {f[4].encode() for f in page.get_fonts()}
+        for x in page.get_contents():
+            new, k = drop_undefined(doc.xref_stream(x), have)
+            if k: doc.update_stream(x, new); print(f'  p{page.number + 1}: {k} text run(s) in an undefined font removed')
         n, l = swap_page(page); tot += n; left += l
         if l: print(f'  p{page.number + 1}: {l} glyph(s) in a non-brand font could not be removed: left as they are')
     doc.subset_fonts(); fix_hyphens(doc)
@@ -222,4 +247,6 @@ if __name__ == '__main__':
     assert alignment([J((10, 100), 3), J((10, 100), 3), J((10, 60), 3)], 0, []) == 'left'      # ends line up by chance
     assert alignment([J((10, 100), 3), J((10, 100), 5), J((10, 60), 3)], 0, []) == 'justify'
     assert alignment([L((20, 80)), L((30, 70))], 0, []) == 'center'
+    assert drop_undefined(b'BT /F1 9 Tf (a) Tj /T1_0 1 Tf [(..)] TJ (b) Tj ET', {b'F1'}) == (b'BT /F1 9 Tf (a) Tj /T1_0 1 Tf     ET', 2)
+    assert drop_undefined(b'q /F1 9 Tf Q (a) Tj', {b'F1'})[1] == 0   # no font set: left alone
     main(*sys.argv[1:3])

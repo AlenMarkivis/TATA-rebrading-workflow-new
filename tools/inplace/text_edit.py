@@ -62,13 +62,15 @@ def edits_from_map(path):
     rows = []
     for line in open(path, encoding='utf-8'):
         c = [x.strip() for x in line.split('|')]
-        if len(c) < 10 or not re.match(r'^(N|L|F)-\d+[a-z]?$', c[1]) or c[-2] != 'Approved': continue
+        if len(c) < 10 or not re.match(r'^(N|L|F|P)-\d+[a-z]?$', c[1]) or c[-2] != 'Approved': continue
         rid, page, orig, prop = c[1], c[2], c[4], c[5]
         if any('[outlined]' in x for x in c): rows.append({'id': rid, 'skip': 'outlined text: outline_text.py'}); continue
         if not page.isdigit() or orig.startswith('('): rows.append({'id': rid, 'skip': 'image text, not live text'}); continue
         fit = ' '.join(re.findall(r'\[fit:([a-z-]+)\]', ' '.join(c)))
+        if c[6] == 'LANGUAGE' and len(prop) - len(orig) <= 2: fit += ' shrink'  # a hyphen must not block delivery (sovereign p5)
         rows.append({'id': rid, 'page': int(page), 'old': orig, 'new': prop, 'fit': fit, 'line': c[3],
-                     'exact_case': any('[exact-case]' in x.lower() for x in c)})
+                     # a row that only changes capitals (24X7 -> 24x7) is a casing fix: keep_case would undo it
+                     'exact_case': any('[exact-case]' in x.lower() for x in c) or (orig != prop and orig.lower() == prop.lower())})
     return rows
 
 
@@ -99,8 +101,9 @@ def width(chars):
 
 def lines_of(page):
     out = []
-    for b in page.get_text('dict')['blocks']:
+    for b in page.get_text('rawdict')['blocks']:   # rawdict: real glyph positions for apply_edit's x0
         for ln in b.get('lines', []):
+            for s in ln['spans']: s['text'] = ''.join(c['c'] for c in s['chars'])
             spans = [s for s in ln['spans'] if s['text']]
             if spans: out.append(spans)
     return out
@@ -123,6 +126,30 @@ def following(lines, spans):
                and abs(l[0]['origin'][0] - x) < 3]
         if not nxt: return out
         l = min(nxt, key=lambda l: l[0]['origin'][1]); out.append(l); y = l[0]['origin'][1]
+
+
+def preceding(lines, spans):
+    """Lines above `spans` in the same paragraph (same left edge, same size, one line apart), top line first."""
+    size, y, x = spans[0]['size'], spans[0]['origin'][1], spans[0]['origin'][0]
+    out = []
+    while True:
+        prv = [l for l in lines if abs(l[0]['size'] - size) < 0.2 and 0.9 * size < y - l[0]['origin'][1] < 1.9 * size
+               and abs(l[0]['origin'][0] - x) < 3
+               # same colour and weight: a heading of the body's size is not part of the paragraph (kotak p6)
+               and l[0]['color'] == spans[0]['color'] and (l[0]['flags'] & 16) == (spans[0]['flags'] & 16)]
+        if not prv: return out[::-1]
+        l = max(prv, key=lambda l: l[0]['origin'][1]); y = l[0]['origin'][1]
+        # an earlier edit redrew this line's tail as its own fragment (kotak p6 N-004): take every piece on the baseline
+        # (only pieces that touch the line, never the next column on the same baseline)
+        same = sorted([m for m in lines if m is not l and abs(m[0]['origin'][1] - y) < 1 and abs(m[0]['size'] - size) < 0.2
+                       and m[0]['color'] == l[0]['color']], key=lambda m: m[0]['origin'][0])
+        merged = list(l)
+        for m in same:
+            if -2 <= m[0]['bbox'][0] - merged[-1]['bbox'][2] <= size:
+                if not merged[-1]['text'].endswith(' ') and not m[0]['text'].startswith(' '):
+                    merged.append(dict(merged[-1], text=' ', chars=[]))   # the gap between the pieces is a word space
+                merged += m
+        out.append(merged)
 
 
 def band(x0, x1, s):
@@ -261,7 +288,8 @@ def apply_edit(page, e):
         missing = {s['font'] for l in [spans] + rest for s in l if not font_of(s)}
         if missing: return 'UNSUPPORTED FONT (no installed file): ' + ', '.join(sorted(missing))
         chars = [(ch, s) for s in spans for ch in s['text']]
-        x0 = spans[0]['origin'][0] + width(chars[:i]) + tracking(spans) * i
+        # the glyph's real position: font widths miss kerning, and a band started short wipes the char before (kotak p6 "limits.")
+        x0 = [c for s in spans for c in s['chars']][i]['origin'][0]
         y = spans[0]['origin'][1]
         tc = tracking(spans)
         # new tail, each character keeping the style of the source character it replaces
@@ -302,7 +330,31 @@ def apply_edit(page, e):
         # fit options (change-map Reason cell, chosen by the advisor): [fit:shrink] scales the paragraph down to 85 %;
         # [fit:extra-lines] lets up to 2 extra lines sit over graphics/photos (never over text).
         why = None
+        # a shrunk paragraph is re-set from its first line, so all of it shares one size (kotak p6: only the tail was smaller)
+        above = preceding(lines, spans) if 'shrink' in fit else []
+        if above:
+            whole = []
+            for l in above:
+                lc = [(ch, s) for s in l for ch in s['text']]
+                while lc and lc[-1][0].isspace(): lc.pop()
+                whole += lc + [(' ', l[0])]
+            whole += chars[:i] + stream
+            wx, wy = above[0][0]['origin'][0], above[0][0]['origin'][1]
+            wmeasure = max([measure] + [l[-1]['bbox'][2] + 0.5 for l in above])
         for k in ([1.0] + [round(1 - 0.03 * j, 2) for j in range(1, 6)] if 'shrink' in fit else [1.0]):
+            if k < 1 and above:
+                lines_out, why = layout(whole, wx, wx, wmeasure, tc, k)
+                if why: continue
+                n_old = len(above) + len(rest)
+                extra = len(lines_out) - n_old - 1
+                if extra > 2: why = f'overflow: needs {extra} extra lines'; continue
+                if extra > 0:
+                    below = pymupdf.Rect(wx, wy + lead * k * n_old + 0.3 * lead, wmeasure, wy + lead * k * (n_old + extra) + 0.3 * lead)
+                    if not area_free(page, below, text_only='extra-lines' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
+                redact = ([band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in above]
+                          + [band(spans[0]['bbox'][0] - 0.2, right + 0.5, spans[0])] + redact[1:])
+                x0, y, para_x = wx, wy, wx
+                break
             lines_out, why = layout(stream, x0, para_x, measure, tc, k)
             if why: continue
             extra = len(lines_out) - len(rest) - 1

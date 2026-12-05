@@ -11,7 +11,8 @@ if (!srcPdf || !fs.existsSync(srcPdf)) { console.error('Usage: new-job.mjs <sour
 const slug = slugArg || path.basename(srcPdf, '.pdf').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 const J = path.join(ROOT, 'jobs', slug);
 if (fs.existsSync(J)) { console.error(`Job already exists: ${J}`); process.exit(1); }
-for (const d of ['00-source', '01-analysis', '02-build/assets', '03-qc1', '05-final']) fs.mkdirSync(path.join(J, d), { recursive: true });
+// a folder only where a file is written now (user 2026-12-04: no empty folders); each step makes its own when it writes
+fs.mkdirSync(path.join(J, '00-source'), { recursive: true });
 fs.copyFileSync(srcPdf, path.join(J, '00-source/source.pdf'));
 fs.writeFileSync(path.join(J, '00-source/ORIGINAL-NAME.txt'), path.basename(srcPdf) + '\n');
 for (const t of ['approved-change-map.md', 'CHANGE-LOG.md']) fs.copyFileSync(path.join(ROOT, 'templates', t), path.join(J, t));
@@ -23,5 +24,4 @@ catch { // the Node canvas crashes on some PDFs (native V8 abort): extract text 
   console.log(run('render-chrome.mjs', [SRC, path.join(AN, 'pages'), '--scale', '1']) + ' (Node render crashed; Chrome render used)');
 }
 console.log(run('scan.mjs', [path.join(J, '01-analysis/source/extract.json'), path.join(J, '01-analysis/scan-candidates.md')]));
-fs.writeFileSync(path.join(J, 'STATUS.md'), `# ${slug}\n\nSource: ${path.basename(srcPdf)}\n\n| Pass | State | Date | Notes |\n|---|---|---|---|\n| 0 Scope check | pending | | |\n| 1a Change map | pending | | |\n| 1b Change map approved by user | pending | | |\n| 1c Build HTML+PDF | pending | | |\n| 2 QC | pending | | |\n| Final handover | pending | | |\n`);
 console.log(`\nJob ready: ${J}\nNext: node tools/job.mjs run <pdf> (or it was called by job.mjs)`);

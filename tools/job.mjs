@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Coordinator (FINAL-PLAN §5): runs each PDF through the pipeline with scripts and short role calls. No chat session.
 //   node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)]
+//        [--fresh: start the jobs again from intake] [--scripts-only: scripts trial, no agent call, nothing to output/]
 //   node tools/job.mjs status
 // Per job: intake -> proofread (Sonnet x1) -> auto build v1 -> scripts plan + advisor (Opus, if decisions) -> script v2
 // -> [builder rounds until the gates pass] -> QA (Opus) -> [repair QA findings -> gates -> recheck (Opus), until none open] -> deliver / ask.
 // Loops, not a fixed number of rounds (user 2026-12-04). Stops enforced here, not by agents: a round that fixes nothing
-// (the job reports its blocker), 10M tokens per job, QC runs (QA + recheck) across the whole run <= --qc-limit.
+// (the job reports its blocker), 3M tokens and 3 min per page per job, QC runs (QA + recheck) across the whole run <= --qc-limit.
 // State, usage and timings: jobs/<slug>/job.json.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +17,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 10_000_000, qcLimit: 20, wide: Math.max(1, Math.min(6, Math.floor(os.cpus().length / 2))), narrow: 2 };
+// caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
+// was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, minPerPage: 3, builderTurns: 10, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
 const CLAUDE = process.platform === 'win32' ? path.join(process.env.APPDATA || '', 'npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe') : 'claude';
@@ -26,12 +30,16 @@ const read = (f, d = null) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : d
 const readJ = (f, d = null) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : d);
 const writeJ = (f, o) => fs.writeFileSync(f, JSON.stringify(o, null, 1));
 
-function sh(cmd, args, { input, ok = [0] } = {}) {
+function sh(cmd, args, { input, ok = [0], onLine } = {}) {
   return new Promise((res) => {
     const p = spawn(cmd === 'claude' ? CLAUDE : cmd, args, { cwd: ROOT, windowsHide: true });
     p.on('error', (e) => res({ code: -1, out: '', err: String(e), ok: false }));
-    let out = '', err = '';
-    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+    let out = '', err = '', buf = '';
+    p.stdout.on('data', (d) => {
+      out += d;
+      if (onLine) { buf += d; const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) if (l.trim()) onLine(l); }
+    });
+    p.stderr.on('data', (d) => (err += d));
     if (input != null) { p.stdin.write(input); p.stdin.end(); }
     p.on('close', (code) => res({ code, out, err, ok: ok.includes(code) }));
   });
@@ -49,20 +57,34 @@ function takeQcRun(job, kind) {
 }
 
 // ---------- one role call: lean flags (no user plugins, hooks, MCP servers or skills: ~4k instead of ~45k fixed tokens)
+let LIMIT = '';   // set when Claude reports the account's usage limit: every job pauses before its next agent call
 async function agent(job, role, task, { model, tools, turns }) {
+  if (LIMIT) throw Object.assign(new Error(LIMIT), { pause: true });
   const used = job.meta.tokens_total || 0;
-  if (used >= CFG.tokenCap) throw Object.assign(new Error(`token cap ${CFG.tokenCap} reached (${used})`), { escalate: true });
+  if (used >= CFG.tokenCap) throw Object.assign(new Error(`token cap ${CFG.tokenCap / 1e6}M reached (${(used / 1e6).toFixed(2)}M)`), { escalate: true });
+  const mins = (Date.now() - Date.parse(job.meta.started || job.meta.created)) / 60000, budget = CFG.minPerPage * Math.max(1, job.meta.pages.length);
+  if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
   // the user's notes for this PDF (<pdf>.notes.md beside the source), given to every role
   const notes = read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md'));
   const prompt = [read(path.join(ROOT, 'team/common.md')), read(path.join(ROOT, `team/${role}.md`)), `# Task\nJob: ${rel(job.dir)}\n${task}`,
     ...(notes ? [`# User notes for this PDF (they override the defaults where they conflict)\n${notes}`] : [])].join('\n\n');
-  const args = ['-p', '--model', CFG.models[model], '--output-format', 'json', '--max-turns', String(turns), '--setting-sources', 'project',
+  const args = ['-p', '--model', CFG.models[model], '--output-format', 'stream-json', '--verbose', '--max-turns', String(turns), '--setting-sources', 'project',
     '--strict-mcp-config', '--mcp-config', NOMCP, '--disable-slash-commands', '--no-session-persistence', '--permission-mode', 'acceptEdits',
     '--tools', tools.length ? tools.map((t) => t.split('(')[0]).filter((v, i, a) => a.indexOf(v) === i).join(',') : '',
     ...(tools.length ? ['--allowedTools', tools.join(',')] : [])];
   const t0 = Date.now();
-  const r = await sh('claude', args, { input: prompt });
-  let d = {}; try { d = JSON.parse(r.out); } catch { d = { is_error: true, result: (r.err || r.out).slice(-500) }; }
+  // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
+  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null;
+  fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
+  const r = await sh('claude', args, { input: prompt, onLine: (l) => {
+    let e; try { e = JSON.parse(l); } catch { return; }
+    if (e.type === 'result') { d = e; return; }
+    for (const c of (e.type === 'assistant' && e.message?.content) || []) {
+      const s = c.type === 'text' ? c.text : c.type === 'tool_use' ? `> ${c.name} ${JSON.stringify(c.input).slice(0, 300)}` : '';
+      if (s.trim()) fs.appendFileSync(lf, `[${new Date().toISOString().slice(11, 19)}] ${s.trim()}\n`);
+    }
+  } });
+  if (!d) { const last = r.out.trim().split('\n').reverse().find((l) => l.includes('"type":"result"')); try { d = JSON.parse(last); } catch { d = { is_error: true, result: (r.err || r.out).slice(-500) }; } }
   const mu = Object.values(d.modelUsage || {});
   const sum = (k) => mu.reduce((s, m) => s + (m[k] || 0), 0);
   const tok = { input: sum('inputTokens'), cache_write: sum('cacheCreationInputTokens'), cache_read: sum('cacheReadInputTokens'), output: sum('outputTokens') };
@@ -70,6 +92,9 @@ async function agent(job, role, task, { model, tools, turns }) {
   const call = { role, model: CFG.models[model], turns: d.num_turns ?? null, tokens: tok, cost_usd: d.total_cost_usd ?? null, seconds: Math.round((Date.now() - t0) / 1000), ok: !d.is_error && r.code === 0, subtype: d.subtype };
   job.meta.calls.push(call); job.meta.tokens_total = used + tok.total; save(job);
   log(job, `${role} (${model}): ${call.turns} turns, ${(tok.total / 1000).toFixed(0)}k tokens, ${call.seconds}s${call.ok ? '' : ` ERROR ${d.subtype || ''} ${String(d.result || '').slice(0, 200)}`}`);
+  if (!call.ok && /hit your .{0,40}limit|usage (?:credits|limit)|rate.?limit/i.test(String(d.result || ''))) {
+    LIMIT = `Claude usage limit: ${String(d.result).slice(0, 160)}`; throw Object.assign(new Error(LIMIT), { pause: true });
+  }
   return { ok: call.ok, text: String(d.result || '') };
 }
 
@@ -89,14 +114,18 @@ async function stage(job, name, fn) {
 async function intake(pdf, opts) {
   const slug = path.basename(pdf, '.pdf').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   const dir = path.join(JOBS, slug);
-  const job = { slug, dir, meta: readJ(path.join(dir, 'job.json')) };
+  let old = readJ(path.join(dir, 'job.json'));
+  // a fresh start is the pipeline's job, never a hand reset (FIX-PLAN item 11): --fresh, or a scripts-only trial
+  // followed by a full run (its stages skipped the agents, so they must run again)
+  if (fs.existsSync(dir) && (opts.fresh || (old?.scripts_only && !opts.scriptsOnly))) { fs.rmSync(dir, { recursive: true, force: true }); old = null; }
+  const job = { slug, dir, meta: old };
   if (!job.meta) {
     const t0 = Date.now();
     if (!fs.existsSync(dir)) { const r = await sh('node', ['tools/new-job.mjs', pdf, slug]); if (r.code) throw new Error(`new-job failed: ${r.err || r.out}`); }
     for (const d of ['02-inplace', '05-qa', 'logs']) fs.mkdirSync(path.join(dir, d), { recursive: true });
     job.meta = { slug, source: { path: pdf, sha256: crypto.createHash('sha256').update(fs.readFileSync(pdf)).digest('hex') }, created: new Date().toISOString(),
       colour_scope: opts.colourScope, redesign: opts.redesign, features: { levels: {} }, rule_set: crypto.createHash('sha256').update(read(path.join(ROOT, 'rules/auto-rules.json'))).digest('hex').slice(0, 12),
-      state: 'running', stages: {}, repairs: { gate: 0, qa: 0 }, calls: [], tokens_total: 0, version: null, pages: [] };
+      state: 'running', stages: {}, repairs: { gate: 0, qa: 0 }, calls: [], tokens_total: 0, version: null, pages: [], scripts_only: !!opts.scriptsOnly };
     save(job);
     const steps = [['tools/inplace/automap.py', dir, '--force'], ['tools/inplace/grammar_scan.py', dir], ['tools/inplace/automap_colours.py', dir],
       ['tools/triage.py', dir, ...(opts.redesign.length ? ['--redesign', opts.redesign.join(',')] : [])]];
@@ -137,12 +166,26 @@ async function check(job, v) {
   return g;
 }
 const failText = (g) => g.fixable.map((x) => `- ${x.name}: ${x.detail}`).join('\n');
+// gates a settings file can fix (change map, colour-map.json, design.json); the rest are tool bugs, not builder work
+const KNOB = /^(content|portal|contrast|text palette|overlap|link areas|old izo)/i;
+// QA findings with a settings route (team/qa.md fix_via); "user" waits for an answer, anything else is a tool bug
+const QA_KNOB = /design|colou?r|change.?map|fit|auto-config|T2/i;
 
 // ---------- the pipeline for one job
 async function runJob(job) {
   const J = job.dir, R = rel(J);
   try {
-    await stage(job, 'proofread', async () => {
+    const solo = job.meta.scripts_only;   // --scripts-only: no agent call at all (trial of the scripts, 0 tokens)
+    // spelling to the document's own variant is a rule, not a judgement (CLAUDE.md 2026-11-27): applied by script, so a
+    // missed proofreader call can't leave a K5 failure (2026-12-04 scripts trial: 4 of 6 jobs failed only on this)
+    await stage(job, 'spelling', async () => {
+      const c = readJ(path.join(J, '01-analysis/grammar-candidates.json'), { candidates: [] }).candidates.filter((x) => x.kind === 'spelling variant');
+      if (!c.length) return 0;
+      const f = path.join(J, '01-analysis/spelling-accept.json'); writeJ(f, { accept: c.map((x) => x.id) });
+      const a = await py('tools/plan_apply.py', 'proof', J, f); log(job, `spelling: ${a.out.trim() || a.err.trim()}`);
+      return c.length;
+    });
+    if (!solo) await stage(job, 'proofread', async () => {
       const lines = (await py('-c', `import sys,json;sys.path.insert(0,'tools/inplace');from grammar_scan import lines_of;print('\\n'.join(f"{l} {'[P] ' if p else ''}{t}" for _,l,t,p in lines_of(r'${path.join(J, '00-source/source.pdf')}')))`)).out;
       const cands = read(path.join(J, '01-analysis/grammar-candidates.json'));
       const r = await agent(job, 'proofreader', `Document lines:\n${lines}\n\nGrammar candidates (script):\n${cands}`, { model: 'sonnet', tools: [], turns: 1 });
@@ -157,12 +200,17 @@ async function runJob(job) {
       // the scripts' plan first (triage-proven fit options, light washes/panels): the advisor reviews it, never starts blank
       const design = JSON.parse((await py('tools/inplace/design.py', 'propose', path.join(J, '02-inplace/v1-text.pdf'))).out || '{}');
       const planF = path.join(J, '05-qa/JOB-PLAN.json');
-      writeJ(planF, { tiers: Object.fromEntries(tri.pages.map((p) => [String(p.page), p.tier])), fit: job.meta.fit_options || {}, colours: {}, design, answered: {}, builder: [], qa_watch: [], by: 'scripts' });
-      const flaggedColours = /Flagged colours.*?:\*\* (?!none)/.test(read(path.join(J, '01-analysis/colour-proposal.md'), ''));
-      const need = tri.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low') || flaggedColours || g.needs_answer || Object.keys(job.meta.fit_options).length || design.remove?.length || design.card?.length
+      // colours outside the brand family are client questions from the start ("ask, never map"): the scripts plan flags
+      // them, so they never surface later as a palette failure no setting may fix (whitepaper #EC9B31)
+      const flagged = (read(path.join(J, '01-analysis/colour-proposal.md'), '').match(/Flagged colours.*?:\*\*\s*(.*)/)?.[1] || '').match(/#[0-9A-F]{6}/gi) || [];
+      writeJ(planF, { tiers: Object.fromEntries(tri.pages.map((p) => [String(p.page), p.tier])), fit: job.meta.fit_options || {}, colours: Object.fromEntries(flagged.map((h) => [h.toUpperCase(), 'flag'])), design, answered: {}, builder: [], qa_watch: [], by: 'scripts' });
+      // only real decisions call the advisor (FIX-PLAN item 6): tiers, fit options, open questions, the user's notes.
+      // Colours are decided by the colour map + rules/decisions.md (flagged ones are client questions), design layers by
+      // design.py propose: confirming those cost 160-260k Opus tokens per job and changed nothing (2026-12-04 runs)
+      const need = tri.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low') || g.needs_answer || Object.keys(job.meta.fit_options).length
         || fs.existsSync(job.meta.source.path.replace(/\.pdf$/i, '.notes.md')); // the user's notes are design decisions
       let res = 'skipped';
-      if (need) {
+      if (need && !solo) {
         const before = read(planF);
         const r = await agent(job, 'advisor', 'Review and edit 05-qa/JOB-PLAN.json (pre-filled by the scripts).', { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Bash(python -P -E tools/zoom.py *)'], turns: 14 });
         let ok = true; try { JSON.parse(read(planF)); } catch { ok = false; fs.writeFileSync(planF, before); }
@@ -170,14 +218,18 @@ async function runJob(job) {
       } else log(job, 'advisor skipped: no open decisions');
       // the user's answers (<pdf>.answers.json beside the source) win over the advisor's plan
       const ans = readJ(job.meta.source.path.replace(/\.pdf$/i, '.answers.json'), {});
-      if (ans.colours) { const p = readJ(planF); p.colours = { ...p.colours, ...ans.colours }; writeJ(planF, p); }
+      if (ans.colours || ans.design) {   // design: the user's layout settings (Bajaj 2026-12-04 "align the CTA left": move)
+        const p = readJ(planF); p.colours = { ...p.colours, ...(ans.colours || {}) }; p.design = { ...(p.design || {}), ...(ans.design || {}) }; writeJ(planF, p);
+      }
       const a = await py('tools/plan_apply.py', 'plan', J); log(job, a.out.trim() || a.err.trim());
       if (ans.colours || ans.rows) {   // answered: Flagged rows become Approved, their questions (and colour questions) are closed
         const cf = path.join(J, 'approved-change-map.md'); const done = new Map(); const by = 'answered by the user 2026-12-04';
         const md = read(cf).split('\n').map((l) => {   // F- rows come before the Q- rows that point at them
           const c = l.split('|').map((x) => x.trim());
-          if (/^F-\d+$/.test(c[1]) && c[9] === 'Flagged' && ans.rows?.[c[4]] != null) {
-            done.set(c[1], ans.rows[c[4]]); c[5] = ans.rows[c[4]]; c[7] = `${c[7]}; ${by}`; c[9] = 'Approved'; return c.join(' | ').trim();
+          // a Protected row the user says is not a quote (kotak 2026-12-04: italic narrative auto-protected) is answered the same way
+          if (/^[FP]-\d+$/.test(c[1]) && ['Flagged', 'Protected'].includes(c[9]) && ans.rows?.[c[4]] != null) {
+            // [fit:shrink]: answered after v1, so the plan never fitted it; full size is tried first
+            done.set(c[1], ans.rows[c[4]]); c[5] = ans.rows[c[4]]; c[7] = `${c[7]}; ${by} [fit:shrink]`; c[9] = 'Approved'; return c.join(' | ').trim();
           }
           const hex = c[3]?.match(/^Colour (#[0-9A-F]{6}) /)?.[1];
           const a = done.get(c[2]) ?? ans.colours?.[hex];
@@ -195,20 +247,28 @@ async function runJob(job) {
     if (t2Pages(job).length) await stage(job, 't2', async () => {
       const pages = t2Pages(job).join(',');
       let r = await py('tools/t2.py', J, pages); log(job, r.out.trim().split('\n').pop() || r.err.slice(-200));
-      await agent(job, 'patcher', `T2 pages: ${pages}. Rebuild command: python -P -E tools/t2.py ${R} ${pages}`, { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
+      if (!solo) await agent(job, 'patcher', `T2 pages: ${pages}. Rebuild command: python -P -E tools/t2.py ${R} ${pages}`, { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
       if (!fs.existsSync(path.join(J, '03-build/t2.pdf'))) throw Object.assign(new Error('T2 build produced no PDF'), { escalate: true });
     });
     // serious design issues -> the one builder round runs on Opus 4.8 (user, 2026-12-04); otherwise Sonnet
     const build = async (v, task, serious = false) => {
       if (serious) log(job, `${v}: serious design issues: builder on ${CFG.models.design}`);
-      await agent(job, 'builder', `Version to build: ${v} (bash tools/inplace/run.sh ${job.slug} ${v}).\n${task}`, { model: serious ? 'design' : 'sonnet', tools: ['Read', 'Edit', 'Write', 'Glob', `Bash(bash tools/inplace/run.sh ${job.slug} *)`, 'Bash(python -P -E tools/*)'], turns: 20 });
+      await agent(job, 'builder', `Version to build: ${v} (bash tools/inplace/run.sh ${job.slug} ${v}).\n${task}`, { model: serious ? 'design' : 'sonnet', tools: ['Read', 'Edit', 'Write', 'Glob', `Bash(bash tools/inplace/run.sh ${job.slug} *)`, 'Bash(python -P -E tools/*)'], turns: CFG.builderTurns });
       if (!fs.existsSync(path.join(J, `02-inplace/${v}.pdf`))) await sh('bash', ['tools/inplace/run.sh', job.slug, v]); // the builder must not skip the build
       return check(job, v);
     };
     let g = await stage(job, 'build-v2', async () => { await sh('bash', ['tools/inplace/run.sh', job.slug, 'v2']); return (await check(job, 'v2')).fixable.length; });
+    if (solo) { const s = await check(job, 'v2'); return finish(job, 'scripts-only', g ? `scripts leave ${g} failing gate(s): ${failText(s).slice(0, 600)}` : s.needs_answer ? 'script gates pass except open client questions (agents not run)' : 'all script gates pass (agents not run)'); }
+    // "no knob, no agent" (FIX-PLAN item 5): the builder only changes settings files, so it is called only for failures
+    // a settings file can fix; anything else (a script bug, a missing link, a font) goes straight to the open items
+    const noKnob = (gg) => gg.fixable.filter((x) => !KNOB.test(x.name));
+    if (g > 0) {
+      const bad = noKnob(await check(job, job.meta.version));
+      if (bad.length) return finish(job, 'escalated', `no settings fix exists for: ${failText({ fixable: bad }).slice(0, 600)} (a tool bug: fix the script, then rerun)`);
+    }
     // loop until it passes (user 2026-12-04: no fixed number of repair rounds; quality, time and tokens are what count).
     // A round that fixes nothing stops the job with its blocker (often a wrong check: for us to fix, not the builder);
-    // the 10M token cap in agent() is the hard stop.
+    // the token cap and time budget in agent() are the hard stops.
     const nextV = () => `v${parseInt(String(job.meta.version).slice(1), 10) + 1}`;
     while (g > 0) {
       const v = nextV();
@@ -230,7 +290,39 @@ async function runJob(job) {
     });
     if (ok === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before QA`);
     if (ok !== 'done') return finish(job, 'escalated', 'QA wrote no findings file');
-    const fixable = () => (readJ(path.join(J, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || []).filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity) && !/user/i.test(f.fix_via || ''));
+    const openMajor = () => (readJ(path.join(J, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || []).filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity) && !/user/i.test(f.fix_via || ''));
+    const fixable = () => openMajor().filter((f) => QA_KNOB.test(f.fix_via || ''));
+    // QA findings no in-place setting can fix (feathered photo edges, a grid baked into a flattened picture): only those
+    // pages are rebuilt in HTML (T2), merged over the in-place file and rechecked (user 2026-12-05: "content and colours
+    // in the PDF, visuals rebuilt in HTML, merged"). Once per job, at most a third of the pages (min 2): more than that
+    // is a redesign, which the user orders with --redesign.
+    const noKnobQa = () => openMajor().filter((f) => !QA_KNOB.test(f.fix_via || ''));
+    const stuckText = (l) => l.map((f) => `${f.id} p${f.page} ${f.what} (fix via ${f.fix_via})`).join('; ').slice(0, 600);
+    let stuck = noKnobQa();
+    if (stuck.length) {
+      const pages = [...new Set(stuck.map((f) => Number(f.page)).filter((p) => job.meta.pages.some((q) => q.page === p)))];
+      const max = Math.max(2, Math.ceil(job.meta.pages.length / 3));
+      if (!pages.length || pages.length > max) return finish(job, 'escalated', `QA findings with no settings fix on ${pages.length || 'unknown'} page(s) (HTML rebuild limit ${max}): ${stuckText(stuck)}`);
+      const rc = await stage(job, 'rebuild-stuck', async () => {
+        for (const p of job.meta.pages) if (pages.includes(p.page) && p.tier !== 'T2') { p.tier = 'T2'; p.reasons = [...(p.reasons || []), 'QA finding with no in-place fix: rebuilt in HTML']; }
+        save(job); log(job, `QA findings with no settings fix: page(s) ${pages.join(', ')} rebuilt in HTML and merged`);
+        const all = t2Pages(job).join(',');
+        const r = await py('tools/t2.py', J, all); log(job, r.out.trim().split('\n').pop() || r.err.slice(-200));
+        const list = stuck.map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (where: ${f.where})`).join('\n');
+        await agent(job, 'patcher', `T2 pages: ${all}. Rebuild command: python -P -E tools/t2.py ${R} ${all}\nPage(s) ${pages.join(', ')} are rebuilt because QA found problems no in-place setting can fix. The rebuild must clear them:\n${list}`,
+          { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
+        if (!fs.existsSync(path.join(J, '03-build/t2.pdf'))) throw Object.assign(new Error('HTML rebuild produced no PDF'), { escalate: true });
+        job.meta.stages.t2 = { done: true, seconds: 0, result: null }; save(job);   // from here the final file is the merged one
+        await check(job, job.meta.version);
+        if (!takeQcRun(job, 'recheck')) return 'limit';
+        await agent(job, 'recheck', `Output PDF: ${job.meta.final_pdf}. Page(s) ${pages.join(', ')} were rebuilt in HTML to clear: ${stuck.map((f) => f.id).join(', ')}. Check those findings and that nothing on those pages was lost against the source.`,
+          { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 20 });
+        return 'done';
+      });
+      if (rc === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before the recheck of the rebuilt page(s)`);
+      stuck = noKnobQa();
+      if (stuck.length) return finish(job, 'escalated', `still open after rebuilding page(s) ${pages.join(', ')} in HTML: ${stuckText(stuck)}`);
+    }
     // QA loop: fix every open critical/major finding -> gates -> recheck, until none is left or a round fixes nothing
     for (let open = fixable().length, r = 1; open > 0; r++) {
       const v = nextV();
@@ -242,7 +334,7 @@ async function runJob(job) {
       });
       const rc = await stage(job, `recheck-${r}`, async () => {
         if (!takeQcRun(job, 'recheck')) return 'limit';
-        await agent(job, 'recheck', `Output PDF: ${job.meta.final_pdf}. Changed in the repair: see 02-inplace/BUILD-NOTES.md.`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 12 });
+        await agent(job, 'recheck', `Output PDF: ${job.meta.final_pdf}. Changed in the repair: see 02-inplace/BUILD-NOTES.md.`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 20 });
         return 'done';
       });
       if (rc === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before recheck ${r}`);
@@ -251,11 +343,21 @@ async function runJob(job) {
       open = now;
     }
     const final = await check(job, job.meta.version);
-    const open = fixable();
-    if (final.fixable.length || open.length || final.visual.status !== 'pass') return finish(job, 'escalated', `after the QA loop: ${final.fixable.length} gate failures, ${open.length} open QA findings`);
+    const open = openMajor();
+    // findings QA routes to the user (fix_via names the user) are not counted in openMajor: name them, or the reason reads
+    // "0 open QA findings" while visual QA fails (jenkins 2026-12-04, cover texture)
+    const forUser = (readJ(path.join(J, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || [])
+      .filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity) && /user/i.test(f.fix_via || ''));
+    if (!final.fixable.length && !open.length && forUser.length) return finish(job, 'needs_answer', `ready except ${forUser.length} design decision(s) for you: ${forUser.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 300)} (QA suggests: ${String(f.fix_via || '').slice(0, 300)})`).join('; ')}`);
+    if (final.fixable.length || open.length || final.visual.status !== 'pass') return finish(job, 'escalated', `after the QA loop: ${final.fixable.length} gate failures, ${open.length} open QA findings`
+      + (forUser.length ? `, ${forUser.length} for the user to decide: ${forUser.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 160)}`).join('; ')}` : ''));
     if (final.needs_answer) return finish(job, 'needs_answer', 'ready except open client questions (delivery blocked until answered)');
     return finish(job, 'delivered');
   } catch (e) {
+    if (e.pause) {   // not a result: nothing delivered, nothing tidied, the step is not marked done; the same command resumes it
+      job.meta.state = 'paused'; job.meta.reason = `${e.message} (run the same command again after the limit resets: the job resumes at this step)`; save(job);
+      log(job, `PAUSED: ${job.meta.reason}`); return job;
+    }
     return finish(job, e.escalate ? 'escalated' : 'failed', e.message);
   }
 }
@@ -263,15 +365,51 @@ async function runJob(job) {
 function finish(job, state, why = '') {
   job.meta.state = state; job.meta.reason = why; job.meta.finished = new Date().toISOString();
   job.meta.seconds_total = Math.round((Date.parse(job.meta.finished) - Date.parse(job.meta.started || job.meta.created)) / 1000);
-  if (state === 'delivered') {
-    const d = path.join(ROOT, 'delivery', job.slug); fs.mkdirSync(d, { recursive: true });
-    fs.copyFileSync(path.join(job.dir, '00-source/source.pdf'), path.join(d, `original - ${job.slug}.pdf`));
-    fs.copyFileSync(path.join(ROOT, job.meta.final_pdf), path.join(d, `updated ${job.meta.version} - ${job.slug}.pdf`));
-    const qa = path.dirname(path.join(ROOT, job.meta.final_pdf));
-    fs.writeFileSync(path.join(d, `QA - ${job.meta.version}.md`), [read(path.join(qa, 'qa/GATES.md'), ''), '## Visual QA', '```json', read(path.join(job.dir, '05-qa/QA-FINDINGS.json'), '{}'), '```'].join('\n'));
-  }
+  const drift = tidy(job);
+  if (drift.length) { log(job, `job folder layout: unexpected ${drift.join(', ')}`); job.meta.layout_drift = drift; }
+  if (state !== 'scripts-only' && job.meta.final_pdf && fs.existsSync(path.join(ROOT, job.meta.final_pdf))) deliver(job, state, why);
   save(job); log(job, `FINISHED ${state}${why ? `: ${why}` : ''}`);
   return job;
+}
+
+// the one output place (FIX-PLAN items 9 and 11): output/<slug>/ holds the final file and its notes, written only here.
+// delivered -> "<name>.pdf"; waiting for client answers or stopped -> "<name> - WAITING FOR ANSWERS.pdf" /
+// "<name> - NOT FINAL.pdf" plus OPEN-ITEMS.md (the safety net: never a final file, never nothing)
+function deliver(job, state, why) {
+  // emptied, not removed: Windows refuses to delete a folder open in Explorer (Bajaj 2026-12-04, EPERM)
+  const d = path.join(OUT, job.slug); fs.mkdirSync(d, { recursive: true });
+  for (const f of fs.readdirSync(d)) fs.rmSync(path.join(d, f), { recursive: true, force: true });
+  const name = (read(path.join(job.dir, '00-source/ORIGINAL-NAME.txt'), `${job.slug}.pdf`).trim()).replace(/\.pdf$/i, '');
+  const tag = state === 'delivered' ? '' : state === 'needs_answer' ? ' - WAITING FOR ANSWERS' : ' - NOT FINAL';
+  fs.copyFileSync(path.join(ROOT, job.meta.final_pdf), path.join(d, `${name}${tag}.pdf`));
+  const qa = path.join(path.dirname(path.join(ROOT, job.meta.final_pdf)), 'qa');
+  const findings = readJ(path.join(job.dir, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || [];
+  const minor = findings.filter((f) => f.status === 'open' && !['critical', 'major'].includes(f.severity));
+  fs.writeFileSync(path.join(d, 'CHANGE-LOG.md'), read(path.join(job.dir, 'CHANGE-LOG.md'), ''));
+  fs.writeFileSync(path.join(d, 'QA.md'), [read(path.join(qa, 'GATES.md'), ''), '', '## Visual QA (Opus)',
+    ...(findings.length ? findings.map((f) => `- ${f.id} p${f.page} [${f.severity}, ${f.status}] ${f.what}`) : ['not run']),
+    ...(minor.length ? ['', `${minor.length} minor note(s) left as they are (do not block delivery).`] : [])].join('\n') + '\n');
+  if (state !== 'delivered') {
+    const qs = read(path.join(job.dir, 'approved-change-map.md'), '').split('\n').filter((l) => /^\| Q-\d+ .*\| OPEN/.test(l));
+    fs.writeFileSync(path.join(d, 'OPEN-ITEMS.md'), [`# ${name}: ${state === 'needs_answer' ? 'waiting for your answers' : 'NOT FINAL, do not send'}`, '',
+      `Why: ${why || state}`, '', '## Client questions', ...(qs.length ? qs : ['none']), '',
+      '## Open QA findings (critical / major)', ...(findings.filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity)).map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (fix via ${f.fix_via})`)), '',
+      'Client questions: answer in `<pdf>.answers.json` beside the source PDF. Design decisions: write your choice in `<pdf>.notes.md` beside the source PDF. Then rerun the same command with `--fresh`.'].join('\n') + '\n');
+  }
+  log(job, `output: ${rel(d)}`);
+}
+
+// folder discipline (FIX-PLAN item 10): one layout; step files of earlier builds and empty folders go at the end
+const LAYOUT = new Set(['00-source', '01-analysis', '02-inplace', '02-build', '03-build', '04-assembly', '05-qa', 'logs', 'approved-change-map.md', 'CHANGE-LOG.md', 'job.json']);
+function tidy(job) {
+  const I = path.join(job.dir, '02-inplace'), keep = job.meta.version;
+  if (fs.existsSync(I)) for (const f of fs.readdirSync(I)) {
+    const m = f.match(/^(v\d+)(-[a-z]+)?\.pdf$/);
+    if (m && (m[2] || m[1] !== keep)) fs.rmSync(path.join(I, f), { force: true });   // keep only the final vN.pdf
+  }
+  const prune = (p) => { if (!fs.statSync(p).isDirectory()) return; for (const f of fs.readdirSync(p)) prune(path.join(p, f)); if (p !== job.dir && !fs.readdirSync(p).length) fs.rmdirSync(p); };
+  prune(job.dir);
+  return fs.readdirSync(job.dir).filter((f) => !LAYOUT.has(f));
 }
 
 // ---------- batch: rule-based lanes (FINAL-PLAN §5), no model call
@@ -309,11 +447,17 @@ else if (cmd === 'run') {
   // a new batch run starts its own QC budget (set below from the batch, 1-20); the old log is kept
   if (fs.existsSync(QCF)) fs.renameSync(QCF, QCF.replace('.json', `-${Date.now()}.json`));
   qcRuns = 0;
-  const opts = { colourScope: flag('--colour-scope', 'all'), redesign: (flag('--redesign', '') || '').split(',').filter(Boolean).map(Number) };
+  const opts = { colourScope: flag('--colour-scope', 'all'), redesign: (flag('--redesign', '') || '').split(',').filter(Boolean).map(Number),
+    fresh: rest.includes('--fresh'), scriptsOnly: rest.includes('--scripts-only') };
   const pdfs = rest.filter((a, i) => a.toLowerCase().endsWith('.pdf') && !['--colour-scope', '--redesign', '--qc-limit'].includes(rest[i - 1]));
   fs.mkdirSync(JOBS, { recursive: true }); writeJ(NOMCP, { mcpServers: {} });
   const jobs = [];
-  await pool(pdfs, CFG.wide, async (p) => { const j = await intake(path.resolve(p), opts); jobs.push(j); log(j, `intake done (${j.meta.stages.intake.seconds}s)`); });
+  await pool(pdfs, CFG.wide, async (p) => {
+    const j = await intake(path.resolve(p), opts);
+    // a PDF already finished is never redone (user 2026-12-04: "dont redo old pdf"); --fresh is the only way back in
+    if (!opts.fresh && ['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'].includes(j.meta.state)) { console.log(`skipped (already ${j.meta.state}): ${j.slug}`); return; }
+    jobs.push(j); log(j, `intake done (${j.meta.stages.intake.seconds}s)`);
+  });
   const heavy = (j) => j.meta.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low');
   const lanes = { wide: jobs.filter((j) => !heavy(j)), narrow: jobs.filter(heavy) };
   // QC budget, decided by rule (no model call): every job gets its QA plus up to 3 rechecks for the QA loop (heavy jobs
@@ -323,10 +467,10 @@ else if (cmd === 'run') {
   console.log(`QC budget for this batch: ${CFG.qcLimit} (${qcFlag ? '--qc-limit' : `${jobs.length} jobs, ${lanes.narrow.length} heavy`})`);
   writeJ(path.join(JOBS, 'BATCH-PLAN.json'), { at: new Date().toISOString(), qc_budget: CFG.qcLimit, limits: { wide: CFG.wide, narrow: CFG.narrow }, lanes: Object.fromEntries(Object.entries(lanes).map(([k, v]) => [k, v.map((j) => ({ job: j.slug, reason: heavy(j) ? 'T2/manual or low-confidence pages' : 'all T0, high confidence' }))])) });
   for (const j of jobs) {   // a resumed job: back to running under this process (finished jobs keep their state)
-    if (!['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'].includes(j.meta.state)) Object.assign(j.meta, { state: 'running', reason: undefined, stopped: undefined });
+    if (!['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed', 'scripts-only'].includes(j.meta.state)) Object.assign(j.meta, { state: 'running', reason: undefined, stopped: undefined });
     j.meta.pid = process.pid; j.meta.started = j.meta.started || new Date().toISOString(); save(j);
   }
   running = jobs;
   await Promise.all([pool(lanes.wide, CFG.wide, runJob), pool(lanes.narrow, CFG.narrow, runJob)]);
   status();
-} else console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] | status');
+} else console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] [--fresh] [--scripts-only] | status');

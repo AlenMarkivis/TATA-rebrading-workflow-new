@@ -17,6 +17,7 @@ from recolor import background
 from font_swap import foreign
 
 CHOICES = {'#FFFFFF': (255, 255, 255), '#003080': (0, 48, 128)}
+AZURE = (0, 170, 255)
 PALETTE = {'#003080', '#144CA7', '#00AAFF', '#717171', '#FFFFFF'}
 
 
@@ -53,10 +54,15 @@ def fix_page(page, bg):
                 now = worst(col, patch)
                 if now >= need: continue
                 best = max(CHOICES, key=lambda h: worst(CHOICES[h], patch))
-                if worst(CHOICES[best], patch) >= need: todo.append((s, best))
+                # an accent blue (Cobalt/Azure: heading, label, link) on a dark band stays an accent when Azure reads:
+                # white made Prometheus headings and links look like body text (QA 2026-12-04)
+                if '#%02X%02X%02X' % tuple(col) in ('#144CA7', '#00AAFF') and best == '#FFFFFF' and worst(AZURE, patch) >= need: best = '#00AAFF'
+                if worst(CHOICES.get(best, AZURE), patch) >= need: todo.append((s, best, l['bbox'][0]))
     # a region per span: its own colour -> the new one, for text shown in its box (a text op starts on its left edge; a hair inside elsewhere, so neighbours stay)
-    return [dict(page=page.number + 1, bbox=[s['bbox'][0] - 0.5, s['bbox'][1] + 0.2, s['bbox'][2] - 0.2, s['bbox'][3] - 0.2],
-                 text={'#%06X' % s['color']: h}, text_dark={'#%06X' % s['color']: h}) for s, h in todo]
+    # from the line's left edge: a mid-line span is often shown by a text op that starts at the line start (prometheus
+    # p7 "Cortex:"); only this colour is mapped, so the rest of the line keeps its own
+    return [dict(page=page.number + 1, bbox=[min(s['bbox'][0], x0) - 0.5, s['bbox'][1] + 0.2, s['bbox'][2] - 0.2, s['bbox'][3] - 0.2],
+                 text={'#%06X' % s['color']: h}, text_dark={'#%06X' % s['color']: h}) for s, h, x0 in todo]
 
 
 def main(src, dst):

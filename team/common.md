@@ -8,6 +8,12 @@ Project: rebrand one Tata Communications PDF without changing its content. Job f
   Logos (Tata wordmark, customer, partner, award) and photographs keep their colours. Old izo/izo+ sub-brand logos are removed.
 - Capitals and format are the source's (font, size, weight, positions). Only wording and colours change.
 - Social icons: dark band = white rounded tiles with band-colour glyphs; white footer = Royal rounded tiles, white glyphs.
+- Standing design decisions (user 2026-12-05; correct as built, never a finding and never a question):
+  all text on a Royal/Cobalt band is White, headings, sub-heads, labels and links included (no Azure text on dark);
+  a pale-grey decorative quote mark that overlaps the quote text keeps its source pale grey (Azure only when clear of text);
+  a pale source panel is a White card with a thin Azure outline; vayu and izo logos are removed.
+- A stock banner or background image with a red/orange glow or near-black navy is the user's call per job: one finding,
+  severity major, `fix_via: user`, listing the pages. Photographs of people, products and places keep their colours.
 - "SD-WAN" always hyphenated (customer quotes excepted). Decisions: grep `rules/decisions.md`; never read it whole.
 - Fix only through settings files and reruns; never edit a PDF or HTML by hand. Python: `python -P -E`.
 - Token discipline: read the packet first; open each image once; zoom with `tools/zoom.py` only where needed;

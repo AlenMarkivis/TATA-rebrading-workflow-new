@@ -81,7 +81,7 @@ Work order: build → walk this list page by page on `visual/compare-pNN.png` (o
 - **Keep every italic and bold run from the source** (pull quotes, sidebars and sub-heads lost their italics).
 - **Never whiten or drop logos and badges.** Award badges, AWS and partner logos went missing in batch 1, so check every logo on a crop.
 - Auto-build skips some images as "shadows". Compare the image count per page with the source and add any missing ones.
-- Keep helper scripts **inside the job folder** (`02-build/scripts/`, `03-qc1/scripts/`), never in a shared scratch folder.
+- Keep helper scripts **inside the job folder** (`02-inplace/` or `05-qa/`), never in a shared scratch folder.
 - After QC has started, never re-run auto-build or a builder's run script over the HTML: edit the HTML in place.
 
 ## Reporting

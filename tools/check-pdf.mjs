@@ -54,6 +54,10 @@ for (const l of outLinks) if (!srcLinks.some((u) => u.replace(/\/$/, '') === l.u
 {
   const mapI = a.indexOf('--map'); const mapTxt = mapI >= 0 && fs.existsSync(a[mapI + 1]) ? fs.readFileSync(a[mapI + 1], 'utf8') : '';
   const keep = /KEEP DESIGN/i.test(mapTxt);
+  // colour-map.json "keep": approved exceptions (the Tata logo blue, user-kept colours), as qa.py's palette check.
+  // The source may hold it in another colour space (Bajaj: ICC #358CCC in the source, #3D86C6 out), so inSrc misses it
+  const cmF = mapI >= 0 ? a[mapI + 1].replace(/approved-change-map\.md$/, '02-inplace/colour-map.json') : '';
+  const kept = new Set((cmF && cmF !== a[mapI + 1] && fs.existsSync(cmF) ? JSON.parse(fs.readFileSync(cmF, 'utf8')).keep || [] : []).map((h) => h.toUpperCase()));
   {
     // PALETTE / OLD / ROLE: tools/lib/colours.mjs (shared with colour-check.mjs and recolor.mjs)
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -63,7 +67,7 @@ for (const l of outLinks) if (!srcLinks.some((u) => u.replace(/\/$/, '') === l.u
       const h = hex.toUpperCase(); if (PALETTE[h] || !/^#[0-9A-F]{6}$/.test(h)) continue; bad++;
       const [p, d] = near(h);
       const inSrc = S.pages.some((sp) => (sp.colours || []).some(([c]) => c.toUpperCase() === h));
-      const old = OLD.includes(h) && !keep && !inSrc; // in the source too = a source colour, not ours
+      const old = OLD.includes(h) && !keep && !inSrc && !kept.has(h); // in the source too = a source colour, not ours
       add(old ? 'ERROR' : 'WARN', old ? 'old-palette colour (replace with its swatch role)' : inSrc && ROLE[h] ? 'source colour not in swatches: inside the colour scope recolour by role, outside keep' : 'colour not in swatches: FLAG + ask user', op.page, `${h} ×${n}; ${ROLE[h] ? 'role: ' + ROLE[h] : 'nearest ' + p + ' ' + PALETTE[p]}${d < 6 ? ' (near-miss: use the exact hex)' : ''}. ${old || ROLE[h] ? '' : 'Unless it is a vector logo or outside the colour scope, list it as an OPEN question (user 2026-12-03) and leave it unchanged until answered'}`);
     }
     if (!bad) add('OK', 'palette', 0, 'every vector and text colour is an exact client swatch hex');

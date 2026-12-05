@@ -18,7 +18,8 @@ import pymupdf
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 IZO_PAT = r'IZO(?:™|TM)?\+?(?:™|TM)?'   # both orders occur in sources: IZO™+ and IZO+™
-IZO = re.compile(IZO_PAT, re.I)
+IZO = re.compile(r'\b' + IZO_PAT + r'(?![A-Za-z])', re.I)  # whole word: "horizontal" is not IZO
+assert not IZO.search('Horizontal scaling') and IZO.search('IZO™ WAN') and IZO.search('IZO+ Private')
 # other legacy sub-brands (NAME-MAP K3): one left with no rule is Flagged and asked, never guessed
 LEGACY = re.compile(r'\b(?:Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE)\b', re.I)
 LEGAL = re.compile(r'©|copyright|all rights reserved|trademark|registered', re.I)
@@ -61,7 +62,8 @@ def hits(text, rules, names, prev='', same_block=False):
     for r in rules:
         for m in r['rx'].finditer(text):
             if free(*m.span()):
-                used.append(m.span()); out.append((*m.span(), m.expand(r['replace']), 'rule', r))
+                used.append(m.span())  # KEEP: a generic label no name-map row may rename (rules/decisions.md)
+                if r['type'] != 'KEEP': out.append((*m.span(), m.expand(r['replace']), 'rule', r))
     for n in names:
         for m in (n['rx_caps'] if caps else n['rx']).finditer(text):
             new, (a, b) = n['new'], m.span()
@@ -182,6 +184,11 @@ def build(pdf, rules, names):
                         cells = (info['type'] if rule else 'PRODUCT-NAME',
                                  info['why'] if rule else 'name map CHANGE' + (f" ({info['why']})" if info['why'] else ''),
                                  info['source'] if rule else info['ref'], 'Approved')
+                        # this line's part stays as it is ("Tata" / "Communications’ Vayu Cloud"): edit the next line only,
+                        # or the first line grows into the photo and the second keeps a stray word (kotak p1 title)
+                        if head and new.startswith(text[a:b] + ' '):
+                            add(pre, (pno, f'P{pno}.L{li + 1}', head, new[b - a + 1:]) + cells)
+                            next_skip = len(head); continue
                         rid = add(pre, (pno, loc, text[a:b], new) + cells)
                         if head:
                             add(pre, (pno, f'P{pno}.L{li + 1}', head, '', cells[0], f'rest of {rid}: "{old_full}" runs over two lines') + cells[2:], 'b')

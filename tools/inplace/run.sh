@@ -13,9 +13,9 @@ if [ -f "$I/outline-edits.json" ]; then   # outlined (vector) text: rows marked 
   mv "$I/$V-outlined.pdf" "$I/$V-colours.pdf"
 fi
 $PY tools/inplace/text_edit.py "$I/$V-colours.pdf" "$I/$V-text.pdf" "$J/approved-change-map.md"
-$PY tools/inplace/font_swap.py "$I/$V-text.pdf" "$I/$V-fonts.pdf" && mv "$I/$V-fonts.pdf" "$I/$V-text.pdf"   # brand font: Trebuchet MS
+$PY tools/inplace/font_swap.py "$I/$V-text.pdf" "$I/$V-fonts.pdf"; mv "$I/$V-fonts.pdf" "$I/$V-text.pdf"   # brand font: Trebuchet MS (a crash stops the build: set -e)
 $PY tools/inplace/design.py apply "$I/$V-text.pdf" "$I/$V-design.pdf" "$I/design.json"
-$PY tools/inplace/contrast_fix.py "$I/$V-design.pdf" "$I/$V-contrast.pdf" && mv "$I/$V-contrast.pdf" "$I/$V-design.pdf"   # AA on the final backgrounds
+$PY tools/inplace/contrast_fix.py "$I/$V-design.pdf" "$I/$V-contrast.pdf"; mv "$I/$V-contrast.pdf" "$I/$V-design.pdf"   # AA on the final backgrounds
 $PY tools/inplace/embed_fonts.py "$I/$V-design.pdf" "$I/$V.pdf"
 t1=$(date +%s)
 rc=0; $PY tools/inplace/qa.py "$J" "$I/$V.pdf" || rc=$?   # QA failure must fail the run (FINAL-PLAN P1)

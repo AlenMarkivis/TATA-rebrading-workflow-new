@@ -1,4 +1,4 @@
-# TATA Communications PDF rebrand (new system, FINAL-PLAN.md)
+# TATA Communications PDF rebrand (new system; current fixes: FIX-PLAN.md)
 
 Rebrand a Tata Communications PDF without changing its content: new names, the 5-colour palette, designer clean-up,
 minor grammar. A script runs each job (`node tools/job.mjs`); agents get one role prompt from `team/` and a packet.
@@ -16,10 +16,26 @@ In-place settings reference: `.claude/skills/rebrand-inplace/SKILL.md` § Step 2
 ## Commands
 ```
 node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4]   # whole pipeline, batch scheduling included
+    [--fresh]          # start these jobs again from intake (the only way to reset a job)
+    [--scripts-only]   # scripts trial: no agent call, 0 tokens, nothing written to output/
 node tools/job.mjs status                                                     # jobs/STATUS.md: state, outcomes, tokens, time
 bash tools/inplace/run.sh <slug> vN        # in-place build + automated checks (exit 1 = a check failed)
 python -P -E tools/gates.py jobs/<slug> <pdf>   # delivery gate: portal / internal / visual, one exit code
 python -P -E tools/inplace/design.py list <pdf>  # paint layers per page, to fill design.json
 python -P -E tools/zoom.py jobs/<slug> <out.pdf> <page> <x0> <y0> <x1> <y1>   # source | output crop at 3x
 ```
+Job endings: `delivered` (final file), `needs_answer` (file "- WAITING FOR ANSWERS": client questions go in `<pdf>.answers.json`,
+design decisions in `<pdf>.notes.md`, then rerun with `--fresh`), `paused` (Claude usage limit: run the same command again
+after the reset, the job resumes at its step), `escalated` (file "- NOT FINAL"). A finished PDF is never redone without `--fresh`.
+A QA finding no in-place setting can fix gets that page rebuilt in HTML and merged (once per job, at most a third of the pages).
+Batches run up to 6 light + 3 heavy jobs at once.
 Python is always `python -P -E`. Never read `extract.json`, raw PDFs, workbooks or job HTML (base64) whole.
+
+## Folders (user 2026-12-04: one output place, no empty or duplicate folders)
+- `output/<slug>/`: the deliverable, written only by `job.mjs` (final PDF, CHANGE-LOG.md, QA.md; a file that is
+  not final is named "- NOT FINAL" / "- WAITING FOR ANSWERS" with OPEN-ITEMS.md).
+- `jobs/<slug>/`: working files only. Layout: `00-source 01-analysis 02-inplace 05-qa logs` (+ `02-build 03-build
+  04-assembly` only for HTML-rebuilt pages), `approved-change-map.md CHANGE-LOG.md job.json`. A folder exists only
+  when a file is in it; the pipeline removes step files and empty folders when a job ends.
+- Never copy, reset, move or delete job or output folders by hand: rerun the pipeline (`--fresh` to start over).
+- Live agent logs while a job runs: `jobs/<slug>/logs/<role>.log`.

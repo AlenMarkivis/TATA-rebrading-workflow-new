@@ -155,6 +155,14 @@ def main(job, out_pdf, qa=None):
     from logos import find
     left = find(out_pdf)   # matched by ink shape, so a recoloured logo still counts; a covered one would not render
     dj = os.path.join(job, '02-inplace', 'design.json')
+    # an image logo whose box holds no real image any more is gone: a logo on a photo leaves photo ink that still
+    # resembles its reference (kotak p1 "vayu | Cloud")
+    gone = lambda pg, box: not any(i[2] > 1 and i[3] > 1 and any(pymupdf.Rect(box).contains(r) for r in doc[pg - 1].get_image_rects(i[0]))
+                                   for i in doc[pg - 1].get_images(full=True))
+    img_boxes = [(pg, box) for pg, box, kind, *_ in (json.load(open(dj, encoding='utf-8')).get('remove_logo', []) if os.path.exists(dj) else [])
+                 if kind == 'image']
+    left = [l for l in left if not any(l[0] == pg and pymupdf.Rect(l[1]).intersects(pymupdf.Rect(box) + (-2, -2, 2, 2)) and gone(pg, pymupdf.Rect(box) + (-2, -2, 2, 2))
+                                       for pg, box in img_boxes)]
     for pg, box, *_ in (json.load(open(dj, encoding='utf-8')).get('remove_logo', []) if os.path.exists(dj) else []):
         b = pymupdf.Rect(box)   # a fill drawn over the old logo's box = a patch, not a removal
         if pg <= len(doc) and any(d.get('fill') and d['rect'].contains(b) and d['rect'].get_area() < 4 * b.get_area()

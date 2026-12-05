@@ -6,6 +6,9 @@
 import fs from 'node:fs';
 import { readJSON, readChangeMap, pageText, countOf, multisetDiff, seqDiff, nameMap, mdEsc, parsePages } from './lib/common.mjs';
 import { words, numbers } from './lib/pdf.mjs';
+// generic labels the user keeps (auto-rules type KEEP): never an "old product name left"
+const KEEP = JSON.parse(fs.readFileSync(new URL('../rules/auto-rules.json', import.meta.url), 'utf8')).rules
+  .filter((r) => r.type === 'KEEP').map((r) => new RegExp(r.find, 'gi'));
 
 const a = process.argv.slice(2);
 const [srcF, outF, mapF, reportF] = a; const htmlI = a.indexOf('--html');
@@ -89,7 +92,11 @@ for (const [p, t] of allOut) {
     const ok = nm.approvedNames.some((n) => phrase.startsWith(n.name)) || /Tata Communications (Ltd|Limited)/.test(phrase);
     const firstWord = phrase.split(/\s+/).slice(0, 3).join(' '); // "Tata Communications X" — adjacent labels can run together in reading order
     const inSource = Object.values(sourceTxt).some((s) => s.includes(phrase) || s.includes(firstWord));
-    if (!ok && !inSource) fail('ERROR', 'NEW "Tata Communications X" phrase not in the client list', +p, phrase);
+    // the bare company name ends its line and the "X" is the next line/block in reading order (kotak p6 "Tata Communications" / "By
+    // modernizing…"): most likely a line break, not a new name, so it is reported, not failed
+    const ls = (O.pages.find((pg) => pg.page === +p)?.lines || []).map((l) => l.text.trim()), next = phrase.split(/\s+/)[2];
+    const lineEnd = ls.some((t) => t.endsWith('Tata Communications')) && ls.some((t) => t.startsWith(next));
+    if (!ok && !inSource) fail(lineEnd ? 'WARN' : 'ERROR', `NEW "Tata Communications X" phrase not in the client list${lineEnd ? ' (across a line break)' : ''}`, +p, phrase);
   }
   // an approved product name that starts with the category term ("Tata Communications DDoS Protection") is not a branded term
   for (const c of nm.categoryTerms) for (const m of t.matchAll(new RegExp(`Tata Communications ${c}\\b`, 'g')))
@@ -122,7 +129,8 @@ for (const [p, t] of allOut) {
   // ignore old-name hits that sit inside a correct new client name ("Media Video Connect" contains "Video Connect")
   // case-insensitive, so ALL-CAPS headings with the approved name ("TATA COMMUNICATIONS GLOBAL VPN") count as correct
   const ciSplit = (s, n) => s.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ⟂ ');
-  const tNoNew = nm.approvedNames.reduce((s, n) => ciSplit(ciSplit(s, n.name), n.name.replace(/^Tata Communications\s+/, '')), t);
+  const tNoNew = nm.approvedNames.reduce((s, n) => ciSplit(ciSplit(s, n.name), n.name.replace(/^Tata Communications\s+/, '')),
+    KEEP.reduce((s, rx) => s.replace(rx, ' '), t)); // KEEP first: an approved name can split the generic label
   // K1: approved name spelt wrongly ("Multi-Cloud Connect", wrong caps)
   for (const n of nm.approvedNames) {
     const core = n.name.replace(/^Tata Communications\s+/, ''); if (core.length < 6 || !/\s/.test(core)) continue;
@@ -152,16 +160,24 @@ for (const [p, t] of allOut) {
   // K5: spelling against the document's own variant (CLAUDE.md decision 2026-11-27). The change map header says
   // "Spelling variant: US/American English" → flag British forms left; otherwise (UK or not stated) flag US forms left.
   const US_DOC = /spelling variant[^\n]*\b(US|American)\b/i.test(fs.readFileSync(mapF, 'utf8'));
+  // a source / citation keeps the third party's spelling (grammar_scan CITE, same markers). The page text is one line
+  // here, so the 60 characters around the word are judged: "…| 2. Data center demands, McKinsey, 2025 |…"
+  // off-variant words grammar_scan left in a protected line (customer quote, legal, citation): one pass per occurrence
+  const keptF = `${mapF.replace(/[^\\/]+$/, '')}01-analysis/grammar-candidates.json`;
+  const kept = {}; for (const k of (fs.existsSync(keptF) ? readJSON(keptF).kept : null) || []) kept[`${k.page}|${k.word}`] = (kept[`${k.page}|${k.word}`] || 0) + 1;
+  const isKept = (w) => kept[`${p}|${w.toLowerCase()}`] > 0 && kept[`${p}|${w.toLowerCase()}`]-- > 0;
+  const cite = (i) => /\b(?:sources?|references?)\s*:|,\s*(?:19|20)\d\d\b|https?:\/\/|www\./i.test(t.slice(Math.max(0, i - 60), i + 60));
   for (const [ukw, usw] of US_DOC ? [['centres', 'centers'], ['centre', 'center'], ['organisation', 'organization'], ['organisations', 'organizations'], ['optimise', 'optimize'], ['optimised', 'optimized'], ['optimisation', 'optimization'], ['colour', 'color'], ['fibre', 'fiber'], ['fuelled', 'fueled'], ['signalling', 'signaling'], ['analyse', 'analyze'], ['prioritise', 'prioritize'], ['utilise', 'utilize'], ['realise', 'realize'], ['minimise', 'minimize'], ['maximise', 'maximize'], ['customise', 'customize'], ['modelling', 'modeling'], ['labelled', 'labeled'], ['travelling', 'traveling'], ['travelled', 'traveled'], ['cancelled', 'canceled'], ['catalogue', 'catalog'], ['instil', 'instill'], ['labour', 'labor'], ['behaviour', 'behavior'], ['favour', 'favor']] : []) {
     for (const m of t.matchAll(new RegExp(`\\b${ukw}\\b`, 'gi'))) {
       const ctx = t.slice(Math.max(0, m.index - 25), m.index + ukw.length + 25);
-      if (!protectedText.includes(m[0])) fail('ERROR', 'K5 British spelling left in a US-English document', +p, `"${m[0]}" → ${usw}  …${ctx}…`);
+      if (!protectedText.includes(m[0]) && !cite(m.index) && !isKept(m[0])) fail('ERROR', 'K5 British spelling left in a US-English document', +p, `"${m[0]}" → ${usw}  …${ctx}…`);
     }
   }
-  if (!US_DOC) for (const [us, uk] of [['centers', 'centres'], ['center', 'centre'], ['organization', 'organisation'], ['organizations', 'organisations'], ['optimize', 'optimise'], ['optimized', 'optimised'], ['optimization', 'optimisation'], ['color', 'colour'], ['fiber', 'fibre'], ['fueled', 'fuelled'], ['signaling', 'signalling'], ['analyze', 'analyse'], ['prioritize', 'prioritise'], ['utilize', 'utilise'], ['realize', 'realise'], ['minimize', 'minimise'], ['maximize', 'maximise'], ['customize', 'customise'], ['modeling', 'modelling'], ['labeled', 'labelled'], ['traveling', 'travelling'], ['traveled', 'travelled'], ['canceled', 'cancelled'], ['catalog', 'catalogue']]) {
+  const MIXED = /spelling variant:\s*mixed/i.test(fs.readFileSync(mapF, 'utf8'));   // no majority: source spelling kept
+  if (!US_DOC && !MIXED) for (const [us, uk] of [['centers', 'centres'], ['center', 'centre'], ['organization', 'organisation'], ['organizations', 'organisations'], ['optimize', 'optimise'], ['optimized', 'optimised'], ['optimization', 'optimisation'], ['color', 'colour'], ['fiber', 'fibre'], ['fueled', 'fuelled'], ['signaling', 'signalling'], ['analyze', 'analyse'], ['prioritize', 'prioritise'], ['utilize', 'utilise'], ['realize', 'realise'], ['minimize', 'minimise'], ['maximize', 'maximise'], ['customize', 'customise'], ['modeling', 'modelling'], ['labeled', 'labelled'], ['traveling', 'travelling'], ['traveled', 'travelled'], ['canceled', 'cancelled'], ['catalog', 'catalogue']]) {
     for (const m of t.matchAll(new RegExp(`\\b${us}\\b`, 'gi'))) {
       const ctx = t.slice(Math.max(0, m.index - 25), m.index + us.length + 25);
-      if (!protectedText.includes(m[0])) fail('ERROR', 'K5 US spelling left', +p, `"${m[0]}" → ${uk}  …${ctx}…`);
+      if (!protectedText.includes(m[0]) && !cite(m.index) && !isKept(m[0])) fail('ERROR', 'K5 US spelling left', +p, `"${m[0]}" → ${uk}  …${ctx}…`);
     }
   }
 }

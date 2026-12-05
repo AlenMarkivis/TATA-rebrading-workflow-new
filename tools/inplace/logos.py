@@ -1,4 +1,5 @@
-"""Old izo / izo+ sub-brand logos (rules/decisions.md 2026-12-03: remove them; the product name in the text carries it).
+"""Old izo / izo+ and vayu sub-brand logos (rules/decisions.md 2026-12-03 / 2026-12-04: remove them; the product name
+in the text carries it).
 
   python -P -E tools/inplace/logos.py find <source.pdf>        -> JSON [[page, [x0,y0,x1,y1], "image"|"vector", score]]
 
@@ -39,7 +40,7 @@ def pixels(page, rect, dpi=150):
 
 def references():
     out = []
-    for f in sorted(glob.glob(str(ROOT / 'reference/izo-logos/*.png'))):
+    for f in sorted(glob.glob(str(ROOT / 'reference/*-logos/*.png'))):
         pix = pymupdf.Pixmap(f)
         if pix.alpha: pix = pymupdf.Pixmap(pix, 0)
         m = ink(np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3])
@@ -81,7 +82,47 @@ def find(pdf):
     return out
 
 
+def lockups(pdf):
+    """An old logo that shares one image with the TATA COMMUNICATIONS wordmark (LOTI p3: wordmark above "vayu | Cloud"):
+    the image's opaque rows split into bands; when one band matches a reference logo and another doesn't, the
+    non-matching rows are kept -> {"WxH": [y0, y1]} for design.json image_keep_rows."""
+    refs, out, doc = references(), {}, pymupdf.open(pdf)
+    seen = {}
+    for page in doc:
+        for img in page.get_images(full=True):
+            seen.setdefault(f'{img[2]}x{img[3]}', set()).add(img[0])
+    for key, xrefs in seen.items():
+        if len(xrefs) != 1: continue                       # image_keep_rows addresses an image by size: must be unique
+        x = next(iter(xrefs)); sm = doc.xref_get_key(x, 'SMask')
+        if sm[0] != 'xref': continue                       # keep_rows hides rows through the SMask
+        pix = pymupdf.Pixmap(doc, x)
+        if pix.alpha: pix = pymupdf.Pixmap(pix, 0)
+        if pix.n != 3: pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
+        rgb = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3)
+        m = pymupdf.Pixmap(doc, int(sm[1].split()[0]))
+        alpha = np.frombuffer(m.samples, np.uint8).reshape(m.height, m.width)
+        if alpha.shape != rgb.shape[:2]:   # mask at another resolution (kotak p4: 2x): sample it at the image's pixels
+            alpha = alpha[(np.arange(rgb.shape[0]) * alpha.shape[0] // rgb.shape[0])][:, (np.arange(rgb.shape[1]) * alpha.shape[1] // rgb.shape[1])]
+        on = rgb.astype(float) * (alpha[..., None] / 255) + 255 * (1 - alpha[..., None] / 255)   # over white
+        rows = (alpha > 32).any(axis=1)
+        bands, y = [], 0
+        while y < len(rows):
+            if rows[y]:
+                y0 = y
+                while y < len(rows) and rows[y]: y += 1
+                bands.append((y0, y))
+            y += 1
+        if len(bands) < 2: continue
+        hit = []
+        for y0, y1 in bands:
+            b = ink(on[y0:y1].astype(np.uint8))
+            hit.append(b is not None and max((score(b, r) for r in refs), default=0) >= THRESHOLD)
+        keep = [b for b, h in zip(bands, hit) if not h]
+        if any(hit) and keep: out[key] = [min(b[0] for b in keep), max(b[1] for b in keep)]
+    return out
+
+
 if __name__ == '__main__':
     refs = references()
-    assert refs, 'no reference logos in reference/izo-logos/'
+    assert refs, 'no reference logos in reference/*-logos/'
     print(json.dumps(find(sys.argv[2])))

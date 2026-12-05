@@ -85,9 +85,12 @@ def plan(job):
         d['remove'] = sorted([list(x) for x in rm])
         d['card'] = sorted([c for c in d.get('card', []) + dz.get('card', []) if tuple(c[:2]) not in rm], key=lambda c: c[:2])
         d['card'] = [c for i, c in enumerate(d['card']) if not i or c[:2] != d['card'][i - 1][:2]]
-        for k in ('paper', 'flatten', 'hue_shift'):   # patterned paper -> white; faded cells -> solid; teal artwork -> Cobalt
+        for k in ('paper', 'flatten', 'hue_shift', 'social_tiles', 'white_buttons', 'blend_images', 'remove_images', 'drop_shadows', 'move'):   # patterned paper -> white; faded cells -> solid; teal artwork -> Cobalt; social/contact on dark -> white; navy pictures -> page colour
             if k in dz: d[k] = dz[k]
         if 'remove_logo' in dz: d['remove_logo'] = dz['remove_logo']   # old izo logos: deleted from the page, never covered
+        if dz.get('image_keep_rows'): d['image_keep_rows'] = {**dz['image_keep_rows'], **d.get('image_keep_rows', {})}   # logo in a wordmark lockup
+        if dz.get('feather'): d['feather'] = {**dz['feather'], **d.get('feather', {})}   # soft image edges (user notes)
+        if dz.get('gradient_images'): d['gradient_images'] = {**dz['gradient_images'], **d.get('gradient_images', {})}   # advisor's own ramps win
         df.write_text(json.dumps(d), encoding='utf-8')
     if qs:
         n = next_id(md, 'Q')
