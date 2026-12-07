@@ -106,8 +106,8 @@ export async function renderPage(page, scale, outFile) {
 // Word tokens for diffing. Keeps ™ ® © % + as separate tokens so leftovers are caught.
 export function words(text) {
   return text
-    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-')
-    .replace(/­/g, '').replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—‐‑]/g, '-')
+    .replace(/[­\u0000-\u0008\u000e-\u001f]/g, '').replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')   // control codes (tco p7 U+001F) are no words
     .replace(/([™®©])/g, ' $1 ')
     .split(/\s+/).map((w) => w.replace(/^[("'\[]+|[)"'\],.;:!?]+$/g, '')).filter(Boolean);
 }

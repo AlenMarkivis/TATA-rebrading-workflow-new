@@ -22,7 +22,9 @@ for (const op of O.pages) {
   for (const f of op.fonts) {
     if (f.embedded === false) add('ERROR', 'font not embedded', op.page, f.name);
     // brand font (user 2026-12-04: a whitepaper left in Gotham was "a big miss"); symbol fonts may stay
-    if (!/trebuchet|symbol|dingbat|wingding/i.test(f.name)) add('ERROR', 'non-Trebuchet font', op.page, `${f.name} (tools/inplace/font_swap.py re-sets it)`);
+    // a font left only for icon glyphs (Figma Type3 badges, from-contact p4 2026-12-07: no letter or digit in its text) is artwork
+    const iconOnly = op.lines.filter((l) => (l.fontNames || []).includes(f.name.replace(/^[A-Z]{6}[+]/, ''))).every((l) => !/[\p{L}\p{N}]/u.test((l.text.trim().split(/\s+/)[0] || '').replace(/[À-ÿ\u0000-\u001f]/g, '')));   // shortcut: the badge is the line's first token ("åê Understand your customer"), the words after it are Trebuchet
+    if (!/trebuchet|symbol|dingbat|wingding/i.test(f.name)) add(iconOnly ? 'INFO' : 'ERROR', iconOnly ? 'icon-only font kept' : 'non-Trebuchet font', op.page, `${f.name}${iconOnly ? '' : ' (tools/inplace/font_swap.py re-sets it)'}`);
   }
   if (sp && op.images.length < sp.images.length) add('WARN', 'fewer images than source', op.page, `${sp.images.length} → ${op.images.length} (OK if an image was rebuilt as SVG/HTML; confirm it)`);
   const bigFlat = op.images.find((im) => im.w >= op.widthPt * 0.98 && im.h >= op.heightPt * 0.98);

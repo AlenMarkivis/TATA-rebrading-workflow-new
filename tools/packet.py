@@ -51,6 +51,15 @@ def main(job, pdf, qa=None):
     md += [f"| {r[0]} | {r[1]} | {r[3]} | {r[4]} | {r[6][:60]} | {r[-1]} |" for r in rs if not r[0].startswith('P')]
     qs = [l for l in (job / 'approved-change-map.md').read_text(encoding='utf-8').splitlines() if re.match(r'^\| Q-\d+', l)]
     md += ['', '## Client questions'] + (qs or ['none'])
+    # the user's answers beside the source PDF (evolving 2026-12-07: QA saw "client questions none" and escalated the
+    # oranges the user had answered "keep"): settled decisions, not findings
+    src = (meta.get('source') or {}).get('path', '')
+    af = pathlib.Path(re.sub(r'\.pdf$', '.answers.json', src, flags=re.I)) if src else None
+    ans = json.loads(af.read_text(encoding='utf-8')) if af and af.exists() else {}
+    items = [f'- colour {h}: {v} (user answer: {"keep the source colour, not a finding" if str(v).lower() == "keep" else "map to " + v})' for h, v in (ans.get('colours') or {}).items()]
+    items += [f'- text "{k}" -> "{v}" (user answer)' for k, v in (ans.get('rows') or {}).items()]
+    items += [f'- design {k}: {json.dumps(v)[:120]} (user answer)' for k, v in (ans.get('design') or {}).items()]
+    if items: md += ['', '## User answers (settled: never a finding, never changed)'] + items
     cp = job / '01-analysis/colour-proposal.md'
     if cp.exists(): md += ['', '## Colour proposal'] + cp.read_text(encoding='utf-8').splitlines()[2:]
     g = qa / 'gates.json'

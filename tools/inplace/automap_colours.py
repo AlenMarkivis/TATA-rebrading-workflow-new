@@ -7,8 +7,11 @@ reference PDFs (CLAUDE.md 2026-12-03: Royal #003080, Cobalt #144CA7, Azure #00AA
 Text colours (spans): neutral greys/blacks -> Grey for body, Royal where the colour is mostly heading-size; blues and
 teals -> Royal (dark) / Cobalt (mid); text on a dark background -> white (text_dark). Fill colours (the colours
 recolor.py leaves unchanged): blue/teal family by lightness -> Royal / Cobalt / Azure / white (light panels).
-Never mapped: black/white/greys in fills (masks, photos), the Tata wordmark blue (#3D85C6 family, "keep"), and any
-other hue (orange, green, red...): those are Flagged colours for the advisor / user (legends can carry meaning).
+Other hues (orange, green, red, purple...) map to blues by lightness too (user 2026-12-07: "only blue as the graphic
+colours; other colours only in a company logo, a real photograph or an illustration with human elements"). Kept:
+skin/hair tones (warm, HSV saturation < 0.6: human figures). Flagged for the user: a non-blue colour that looks like a
+logo (one small cluster of shapes on one or two pages). Never mapped: black/white/greys in fills (masks, photos) and
+the Tata wordmark blue (#3D85C6 family, "keep").
 """
 import colorsys, json, pathlib, re, subprocess, sys
 import pymupdf
@@ -33,6 +36,23 @@ def family(h):
     r, g, b = rgb(h)
     if s < 0.18 or max(r, g, b) - min(r, g, b) < 28: return 'neutral'
     return 'blue' if 0.42 <= hue <= 0.72 else 'other'
+
+
+def skin(h):
+    """A skin / hair / wood tone: warm hue, HSV saturation < 0.6 (#E0AC69 0.53, #8D5524 0.75 is not: dark skin is
+    kept by the human-figure check of the advisor, never by colour alone). Orange accents (#FF8536 0.79) are not."""
+    r, g, b = rgb(h); hue = hls(h)[0] * 360
+    return (hue <= 45 or hue >= 345) and max(r, g, b) and (max(r, g, b) - min(r, g, b)) / max(r, g, b) < 0.6
+
+
+def other_fill(h):
+    """A non-blue graphic colour -> the blue of the same weight (skin tones keep)."""
+    l = hls(h)[1]
+    if l >= 0.85: return WHITE          # a pale tint panel (peach, mint): white, as the blue tints
+    if skin(h): return None
+    # by HLS lightness: saturated mid tones (orange #FF8536 0.61, green #4CAF50 0.49) are accents -> Cobalt, as the
+    # user's evolving answer (#FF8536 -> #144CA7); only light tints are Azure
+    return ROYAL if l < 0.3 else COBALT if l < 0.65 else AZURE
 
 
 def is_wordmark(h): return any(all(abs(a - b) <= 8 for a, b in zip(rgb(h), w)) for w in WORDMARK)
@@ -70,9 +90,10 @@ def fill_colours(pdf):
 def text_role(h, d):
     fam = family(h)
     # the wordmark blue keeps only on the wordmark itself; body text in it (Bajaj case study: 3738 chars) is a brand blue
-    if fam == 'other' or is_wordmark(h) and d['chars'] - d.get('mark', 0) <= 20: return None
+    if is_wordmark(h) and d['chars'] - d.get('mark', 0) <= 20: return None
     l = hls(h)[1]
-    if l > 0.85: return None                       # white-ish text: stays (it sits on a dark band)
+    if l > 0.85: return None
+    if fam == 'other': return ROYAL if l < 0.3 else COBALT   # text is never orange/green/red (user 2026-12-07)                       # white-ish text: stays (it sits on a dark band)
     if fam == 'neutral': return ROYAL if d['big'] > d['chars'] / 2 and l < 0.3 else GREY
     return ROYAL if l < 0.3 else COBALT
 
@@ -97,7 +118,9 @@ def quote_marks(pdf, pale):
             if h not in pale: continue
             r = d['rect']
             mark = 6 <= r.width <= 90 and 6 <= r.height <= 90 and any(it[0] == 'c' for it in d['items'])
-            over = mark and any((r & l).get_area() > 0.15 * l.get_area() for l in lines)
+            # against the smaller box: a long quote line over the mark's corner is 14 % of the line (DKSH p4 2026-12-07:
+            # the pale mark went Azure, solid, over the quote's first words)
+            over = mark and any((r & l).get_area() > 0.15 * min(l.get_area(), r.get_area()) for l in lines)
             u = uses.setdefault(h, {'mark': 0, 'over': 0, 'other': 0})
             u['over' if over else 'mark' if mark else 'other'] += 1
             if over: boxes.append([page.number + 1, [round(v, 1) for v in r + (-1, -1, 1, 1)]])
@@ -109,9 +132,21 @@ def quote_marks(pdf, pale):
 def fill_role(h):
     # a pale grey panel (kotak p6 stat card #EDEDEE) is a light panel: white (decisions.md: no tints, no other greys)
     if family(h) == 'neutral' and hls(h)[1] > 0.9 and not is_wordmark(h): return WHITE
+    if family(h) == 'other' and not is_wordmark(h): return other_fill(h)
+    # a near-black charcoal band (gen-ai #424142, l 0.26) is a graphic colour too: Royal (blue only, user 2026-12-07;
+    # visual target "no near-black"). Mid and light greys stay
+    if family(h) == 'neutral' and 0.15 <= hls(h)[1] < 0.3 and not is_wordmark(h): return ROYAL   # black / rich black stay (selftest)
     if family(h) != 'blue' or is_wordmark(h): return None
     l = hls(h)[1]
-    return ROYAL if l < 0.3 else COBALT if l < 0.55 else AZURE if l < 0.85 else WHITE
+    if l < 0.3: return ROYAL
+    if l >= 0.85: return WHITE
+    # a light grey-blue (card shadow / tint, interglobe #9FB3CC s 0.31) is not an accent: Azure made a cyan glow around
+    # every card (2026-12-07); it keeps its source colour like the greys (decisions.md "colours by hue")
+    if l >= 0.6 and hls(h)[2] < 0.4: return None
+    # Cobalt vs Azure by perceived luminance, not HLS lightness: a bright cyan (Ushering cube face #09BDDD, l 0.45) went
+    # Cobalt and vanished into its Cobalt disc (2026-12-07). Y 0.3 keeps #3D86C6 (0.22) Cobalt and #9BB7E0 (0.46) Azure
+    lin = [(c / 255) / 12.92 if c <= 10 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in rgb(h)]
+    return AZURE if 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] >= 0.3 else COBALT
 
 
 def body_regions(pdf, blues):
@@ -165,7 +200,10 @@ def wordmark_boxes(pdf):
         rows = {}
         for d in fs:
             r = d['rect']
-            if r.height <= 16: rows.setdefault((round(r.y0 / 2), round(r.y1 / 2)), []).append(r)
+            if r.height > 16: continue
+            # same row within 1.5 pt, not rounded buckets: 210.9 and 211.1 fell apart ("COMM" left out, retail 2026-12-07)
+            k = next((k for k in rows if abs(k[0] - r.y0) <= 1.5 and abs(k[1] - r.y1) <= 1.5), (r.y0, r.y1))
+            rows.setdefault(k, []).append(r)
         mine = []
         for rs in rows.values():
             rs.sort(key=lambda r: r.x0); run = [rs[0]]
@@ -186,11 +224,32 @@ def wordmark_boxes(pdf):
     return boxes, outside
 
 
+def logo_like(pdf, cols):
+    """Colours of `cols` whose every shape sits in one small area (0.1-2 % of the page) on at most 2 pages."""
+    where = {}
+    for page in pymupdf.open(pdf):
+        area = page.rect.get_area()
+        for d in page.get_drawings():
+            for k in ('fill', 'color'):
+                if not d.get(k) or len(d[k]) != 3: continue
+                h = '#%02X%02X%02X' % tuple(round(c * 255) for c in d[k])
+                if h not in cols: continue
+                w = where.setdefault(h, {}); r = w.get(page.number)
+                w[page.number] = d['rect'] if r is None else r | d['rect']
+        for h, w in where.items():
+            if page.number in w and w[page.number].get_area() > 0.02 * area: w[page.number] = None
+    # a logo is at least ~40x15 pt (0.1 % of A4): a 12 pt orange star in an illustration (evolving p1) is not one
+    return {h for h, w in where.items() if len(w) <= 2 and all(r is not None for r in w.values())
+            and max(r.get_area() for r in w.values()) >= 0.001 * 595 * 842}
+
+
 def propose(pdf):
     tc, fc = text_colours(pdf), fill_colours(pdf)
     text = {h: text_role(h, d) for h, d in tc.items() if h not in PALETTE}
     fill = {h: fill_role(h) for h in fc if h not in PALETTE}
-    flagged = sorted({h for h in list(tc) + list(fc) if family(h) == 'other' and h not in PALETTE})
+    # a non-blue colour drawn only as one small cluster on <= 2 pages may be a company logo: asked, never mapped
+    flagged = sorted(h for h in logo_like(pdf, {h for h in fc if family(h) == 'other' and h not in PALETTE and not skin(h)}) if h not in tc)
+    for h in flagged: fill.pop(h, None)
     keep = sorted({h for h in list(tc) + list(fc) if is_wordmark(h)})
     marks, mark_azure = quote_marks(pdf, {h for h, v in fill.items() if v == WHITE})
     fill.update(mark_azure)
@@ -202,11 +261,17 @@ def propose(pdf):
             for k in used:
                 if d.get(k) and (k == 'fill' or (d.get('width') or 0) <= 1.5): used[k].add('#%02X%02X%02X' % tuple(round(c * 255) for c in d[k]))
     fill.update({h: AZURE for h, v in fill.items() if v == WHITE and 0.42 <= hls(h)[0] <= 0.72 and max(rgb(h)) - min(rgb(h)) >= 8 and h in used['color'] - used['fill']})   # pale blue by hue: family() calls it neutral
+    # a pale grey only ever stroked thin is a table rule (pricing list 2026-12-07: #EBECEC 0.75 pt cell borders went white
+    # and the table lost its grid): rules are Azure (decisions.md palette roles)
+    fill.update({h: AZURE for h, v in fill.items() if v == WHITE and family(h) == 'neutral' and h in used['color'] - used['fill']})
     cmap = {'tolerance': 6,
             'text': {h: v for h, v in text.items() if v},
-            'text_dark': {h: dark_role(h) for h in tc if h not in PALETTE and family(h) != 'other' and not (is_wordmark(h) and not text.get(h))},
+            'text_dark': {h: dark_role(h) for h in tc if h not in PALETTE and not (is_wordmark(h) and not text.get(h))},
             'fill': {h: v for h, v in fill.items() if v}, 'keep': keep}
     cmap['text_dark'].update({h: WHITE for h in tc if h in (AZURE, COBALT, ROYAL)})   # palette blues on a dark band too: white
+    # Azure text on white is never an approved pair (decisions.md contrast): Royal. Before, only the contrast fix caught it,
+    # page by page, and missed one (Unified p6 title 2026-12-07 stayed Azure while p3/p4 went Royal)
+    if AZURE in tc: cmap['text'][AZURE] = ROYAL
     if marks: cmap['keep_boxes'] = marks
     # blue body copy (D10: body text is Grey on white): a line in a blue at the document's own body size, not bold,
     # goes Grey by region; the blue's other uses (intro, quotes, labels, headings) keep their accent role (Bajaj p6)
@@ -227,6 +292,8 @@ def propose(pdf):
 
 
 def selftest():
+    assert fill_role('#FF8536') == COBALT and fill_role('#F09323') == COBALT and fill_role('#FFE0CC') == WHITE and fill_role('#E0AC69') is None and fill_role('#5A1E0A') == ROYAL
+    assert text_role('#FF8536', {'chars': 50, 'big': 0}) == COBALT and skin('#F1C27D') and not skin('#4CAF50')
     assert family('#009E99') == 'blue' and family('#58595B') == 'neutral' and family('#EC9B31') == 'other'
     assert fill_role('#082B51') == ROYAL and fill_role('#0057CA') == COBALT and fill_role('#CCDEF5') == WHITE
     assert text_role('#58595B', {'chars': 100, 'big': 0}) == GREY and text_role('#082B51', {'chars': 10, 'big': 9}) == ROYAL
@@ -265,6 +332,7 @@ if __name__ == '__main__':
     for h in sorted(set(tc) | set(fc), key=lambda h: -(tc.get(h, {}).get('chars', 0) + fc.get(h, 0))):
         md.append(f"| {h} | text {tc.get(h, {}).get('chars', 0)} chars, paint {fc.get(h, 0)} | {family(h)}{' (wordmark)' if is_wordmark(h) else ''} "
                   f"| {cmap['text'].get(h, '-')} | {cmap['fill'].get(h, '-')} |")
-    md += ['', '**Flagged colours (outside the brand family: ask, never map):** ' + (', '.join(flagged) or 'none')]
+    md += ['', '**Flagged colours (outside the brand family: ask, never map):** ' + (', '.join(flagged) or 'none'),
+           '', 'Kept as skin/hair tones (human figures): ' + (', '.join(sorted(h for h in set(tc) | set(fc) if family(h) == 'other' and skin(h) and h not in cmap['text'] and h not in cmap['fill'])) or 'none')]
     (job / '01-analysis/colour-proposal.md').write_text('\n'.join(md) + '\n', encoding='utf-8')
     print(f"automap_colours: text {len(cmap['text'])}, fill {len(cmap['fill'])}, flagged {len(flagged)} -> {out}")

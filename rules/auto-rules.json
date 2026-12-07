@@ -2,11 +2,25 @@
  "_note": "Standing decisions as rules for tools/inplace/automap.py. Ordered: the first rule that matches a piece of a line wins. Python regex, case-insensitive; text_edit.py keeps the source capitals. Add a rule here when the user makes a standing naming/language decision (and the decision in CLAUDE.md).",
  "rules": [
   {
+   "find": "\\(\\s*formerly\\s+known\\s+as\\s+[^)]{2,60}\\)",
+   "replace": "(drop this note: both names are now the new name)",
+   "type": "FLAG",
+   "source": "rules/decisions.md 2026-12-07",
+   "why": "a 'formerly known as <old name>' note: renaming the old name makes it nonsense; the user decides (burjeel p2)"
+  },
+  {
    "find": "(?:managed|cloud)\\s+hosting\\s+services",
    "replace": "\\g<0>",
    "type": "KEEP",
    "source": "rules/decisions.md 2026-11-27",
    "why": "generic service label, not the Hosting Services product: kept"
+  },
+  {
+   "find": "Cloud\\s+Platform\\s+Services\\s+for\\s+Kubernetes(?:®|\\(R\\))?\\s+Solutions",
+   "replace": "Tata Communications Kubernetes as a Service",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-07",
+   "why": "user 2026-12-07 (ushering p3 cloud label by the Governance paragraph); 'Cloud Platform for Kubernetes Solutions' (no Services) is not covered"
   },
   {
    "find": "(?:Tata\\s+Communications[’']?\\s+)?Commotion(?:™|TM)?(?:\\s+platform\\b)?(?!\\w|\\s+(?:CXP|Voice\\s+AI|AI\\s+Workers))",
@@ -49,6 +63,34 @@
    "type": "PRODUCT-NAME",
    "source": "rules/decisions.md 2026-12-03 (FINAL-PLAN §7)",
    "why": "drop Vayu"
+  },
+  {
+   "find": "(?<=Communications[\\s ])Vayu\\s+Edge(?!\\s+Cloud)",
+   "replace": "Edge Cloud",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-07",
+   "why": "after Tata Communications (same line or the line above): only Vayu goes; the prefix is never part of the match (cover caps title broke when it was: 'EDGE CLOUDTHROUGH')"
+  },
+  {
+   "find": "(?<=TC[\\s ])Vayu\\s+Edge(?!\\s+Cloud)",
+   "replace": "Edge Cloud",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-07",
+   "why": "the diagram's short label keeps its TC"
+  },
+  {
+   "find": "(?<!Communications[\\s ])(?<!TC[\\s ])Vayu\\s+Edge(?!\\s+Cloud)",
+   "replace": "Tata Communications Edge Cloud",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-07",
+   "why": "bare Vayu Edge -> Tata Communications Edge Cloud (user 2026-12-07: \"Vayu Edge will be Tata Communications Edge Cloud\"); a second mention in the sentence reads \"our Edge Cloud\""
+  },
+  {
+   "find": "(?<!Vayu )(?<!Vayu )CloudLyte",
+   "replace": "Edge Cloud",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-12-07",
+   "why": "bare CloudLyte -> Edge Cloud (user); Vayu CloudLyte keeps its name-map row"
   },
   {
    "find": "Vayu SD[-‑ ]?WAN",
@@ -105,6 +147,13 @@
    "type": "LANGUAGE",
    "source": "CLAUDE.md decision 2026-11-29",
    "why": "category term spelling"
+  },
+  {
+   "find": "International\\s+Toll-Free\\s+Service",
+   "replace": "International Toll Free Service",
+   "type": "LANGUAGE",
+   "source": "name map (approved spelling) 2026-12-07",
+   "why": "approved name is 'International Toll Free Service' (no hyphen); sbcaas p4. Lower-case 'international toll-free numbers' is plain prose and stays"
   }
  ]
 }

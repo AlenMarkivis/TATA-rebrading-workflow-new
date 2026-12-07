@@ -29,9 +29,18 @@ for (const r of approved) {
   if (r.original === r.proposed || /^\((added|image text)\)$/i.test(r.original)) continue;
   if (/^(STYLE|DESIGN|LOGO|COLOUR|LAYOUT)/i.test(r.type)) continue; // non-text rows
   const t = expected[r.page] ?? '';
-  const orig = r.original.replace(/\s+/g, ' ');
-  if (!t.includes(orig)) { fail('ERROR', 'change-map row does not match source', r.page, `${r.id}: "${r.original}" not found on page ${r.page}`); continue; }
-  expected[r.page] = t.replace(orig, r.proposed === '(removed)' ? '' : r.proposed.replace(/\s+/g, ' '));
+  const lig = (x) => x.replace(/[ﬀ-ﬆ]/g, (c) => c.normalize('NFKC'));   // 'oﬀerings' in a row, 'offerings' in the page text
+  const orig = lig(r.original).replace(/\s+/g, ' ');
+  if (!t.includes(orig) && !t.includes(r.original.replace(/\s+/g, ' '))) { fail('ERROR', 'change-map row does not match source', r.page, `${r.id}: "${r.original}" not found on page ${r.page}`); continue; }
+  // the first whole-word match, as text_edit.py edits (tco p16: "license" -> "licence" is not the "license" in "licenses")
+  const sub = (o, n) => {
+    const w = (c) => /[\p{L}\p{N}]/u.test(c || '');
+    let i = t.indexOf(o);
+    for (let k = i; k >= 0; k = t.indexOf(o, k + 1)) if (!(w(o[0]) && w(t[k - 1])) && !(w(o.at(-1)) && w(t[k + o.length]))) { i = k; break; }
+    return t.slice(0, i) + n + t.slice(i + o.length);
+  };
+  expected[r.page] = t.includes(orig) ? sub(orig, r.proposed === '(removed)' ? '' : lig(r.proposed).replace(/\s+/g, ' '))
+    : sub(r.original.replace(/\s+/g, ' '), r.proposed === '(removed)' ? '' : r.proposed.replace(/\s+/g, ' '));
 }
 
 // 1b. Text at the page edge. The client portal reports text whose box touches or leaves the page as a MAJOR
@@ -39,6 +48,8 @@ for (const r of approved) {
 // any output line within 2 pt of an edge, even if hidden behind an image). Found 2026-11-27 on the "Internal" label.
 for (const op of O.pages) for (const l of op.lines) {
   const x1 = l.x + l.w, top = l.y - l.size, bot = l.y + l.size * 0.3;
+  // rotated text runs along y, so its width is not an x extent (AI-first p3 2026-12-07: vertical "VALUE CREATION")
+  if (l.rot) { if (l.x < 2 || l.x + l.size > op.widthPt - 2 || l.y < 2 || l.y > op.heightPt - 2) fail('ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `rotated "${l.text.slice(0, 60)}" at x ${l.x}, y ${l.y}: move it inside the margin`); continue; }
   if (l.x < 2 || x1 > op.widthPt - 2 || top < 2 || bot > op.heightPt - 2) fail('ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `"${l.text.slice(0, 60)}" x ${l.x}–${x1.toFixed(1)}, baseline y ${l.y} on a ${op.widthPt}×${op.heightPt} pt page: move it inside the margin`);
 }
 
@@ -50,11 +61,27 @@ for (const sp of S.pages) {
   if (sp.orientation !== op.orientation) fail('ERROR', 'orientation', sp.page, `${sp.orientation} → ${op.orientation}`);
 }
 
+// a number drawn as two touching spans ("0" + "1" in the source, "01" in the rebuild: evolving p3 2026-12-07) is the same
+// number: a missing pair that joins (either order) into an extra token cancels out
+function joinSplitNumbers(d) {
+  for (const x of [...d.extra]) {
+    if (!/^\d{2,}$/.test(x)) continue;
+    const m = d.missing;
+    hit: for (let i = 0; i < m.length; i++) for (let j = 0; j < m.length; j++) {
+      if (i !== j && /^\d+$/.test(m[i]) && /^\d+$/.test(m[j]) && m[i] + m[j] === x) {
+        for (const k of [i, j].sort((a, b) => b - a)) m.splice(k, 1);
+        d.extra.splice(d.extra.indexOf(x), 1); break hit;
+      }
+    }
+  }
+  return d;
+}
+
 // 3. Words: expected vs output PDF (per page, multiset = order-independent, then sequence for context)
 const hunksOut = {};
 for (const pg of S.pages) {
   const ew = words(expected[pg.page] || ''), ow = words(outTxt[pg.page] || '');
-  const d = multisetDiff(ew, ow);
+  const d = joinSplitNumbers(multisetDiff(ew, ow));
   // capitals are the source's (an all-caps line keeps its edit in caps): a word missing in one case and extra in another is the same word
   for (const w of [...d.missing]) { const i = d.extra.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i >= 0) { d.extra.splice(i, 1); d.missing.splice(d.missing.indexOf(w), 1); } }
   if (d.missing.length) fail('ERROR', 'MISSING words (in source, not in PDF)', pg.page, d.missing.join(', '));
@@ -64,7 +91,7 @@ for (const pg of S.pages) {
 
 // 4. Numbers (document level and per page)
 for (const pg of S.pages) {
-  const d = multisetDiff(numbers(expected[pg.page] || ''), numbers(outTxt[pg.page] || ''));
+  const d = joinSplitNumbers(multisetDiff(numbers(expected[pg.page] || ''), numbers(outTxt[pg.page] || '')));
   if (d.missing.length || d.extra.length) fail('ERROR', 'NUMBERS differ', pg.page, `missing: ${d.missing.join(', ') || '-'} | extra: ${d.extra.join(', ') || '-'}`);
 }
 
@@ -81,10 +108,13 @@ for (const r of notApproved.filter((r) => /^(flagged|rejected)$/i.test(r.status)
 }
 
 // 6. Nomenclature in output
+// kept on purpose: protected / flagged rows, and approved rows that keep the source words (the user's answer "keep the old
+// name in it", Burjeel "(formerly known as Tata Communications InstaCC™)" 2026-12-07)
+const kept = (r) => /^(protected|flagged)$/i.test(r.status) || (/^approved$/i.test(r.status) && r.original === r.proposed);
 const allOut = Object.entries(outTxt);
 for (const [p, t] of allOut) {
   for (const b of nm.legacyBrands) if (new RegExp(`(^|[^A-Za-z])${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`).test(t)) {
-    const inSrcProtected = rows.some((r) => /^(protected|flagged)$/i.test(r.status) && r.original.includes(b));
+    const inSrcProtected = rows.some((r) => kept(r) && r.original.includes(b));
     fail(inSrcProtected ? 'INFO' : 'ERROR', 'legacy brand token in output', +p, `${b}${inSrcProtected ? ' (covered by a protected/flagged row)' : ''}`);
   }
   for (const m of t.matchAll(/Tata Communications((?:\s+(?:[A-Z][\w®&/.-]*|for|with|as|a|and|-|&))+)/g)) {
@@ -100,10 +130,11 @@ for (const [p, t] of allOut) {
   }
   // an approved product name that starts with the category term ("Tata Communications DDoS Protection") is not a branded term
   for (const c of nm.categoryTerms) for (const m of t.matchAll(new RegExp(`Tata Communications ${c}\\b`, 'g')))
-    if (!nm.approvedNames.some((n) => n.name === `Tata Communications ${c}` || (n.name.startsWith(m[0] + ' ') && t.startsWith(n.name, m.index)))) {
+    if (!nm.approvedNames.some((n) => n.name === `Tata Communications ${c}` || (n.name.startsWith(m[0] + ' ') && t.startsWith(n.name, m.index)))
+        && countOf(t, m[0]) > countOf(sourceTxt[p] || '', m[0])) {   // already in the source (Yinson p3 title 2026-12-07): the source's wording
       fail('ERROR', 'category term branded', +p, `Tata Communications ${c}`); break;
     }
-  for (const bad of [/™\s*\+/, /\(\s*\)/, /\bformerly known as\b/i, /\b(MCC|DCDC|GIW)\b/]) if (bad.test(t) && !rows.some((r) => /^(protected|flagged)$/i.test(r.status) && r.original.includes(t.match(bad)[0]))) fail('ERROR', 'leftover / forbidden pattern', +p, `${bad} in "${t.match(bad)?.[0]}"`);
+  for (const bad of [/™\s*\+/, /\(\s*\)/, /\bformerly known as\b/i, /\b(MCC|DCDC|GIW)\b/]) if (bad.test(t) && countOf(t, t.match(bad)[0]) > countOf(sourceTxt[p] || '', t.match(bad)[0]) && !rows.some((r) => /^(protected|flagged)$/i.test(r.status) && r.original.includes(t.match(bad)[0]))) fail('ERROR', 'leftover / forbidden pattern', +p, `${bad} in "${t.match(bad)?.[0]}"`);
   if (/\ba (?=[aeiouAEIOU])(?!uni|use|Euro|one)/.test(t)) { const m = t.match(/.{0,30}\ba [aeiouAEIOU]\w+.{0,10}/); if (m) fail('WARN', 'a/an check', +p, m[0]); }
 }
 // K8: "Tata Communications" or an approved product name broken over two lines (CLAUDE.md decision 2026-12-01).
@@ -124,7 +155,7 @@ function reE0(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 // ---- KNOWN-ERROR GUARDS (from earlier QC cycles, see rules/02). These check the OUTPUT regardless of the source.
 const reE = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const fuzzy = (name) => name.split(/\s+/).map((w) => reE(w).replace(/-/g, '[-\\s]?')).join('[-\\s]*');
-const protectedText = rows.filter((r) => /^(protected|flagged)$/i.test(r.status)).map((r) => r.original).join(' \u0000 ');
+const protectedText = rows.filter(kept).map((r) => r.original).join(' \u0000 ');
 for (const [p, t] of allOut) {
   // ignore old-name hits that sit inside a correct new client name ("Media Video Connect" contains "Video Connect")
   // case-insensitive, so ALL-CAPS headings with the approved name ("TATA COMMUNICATIONS GLOBAL VPN") count as correct
@@ -135,7 +166,9 @@ for (const [p, t] of allOut) {
   for (const n of nm.approvedNames) {
     const core = n.name.replace(/^Tata Communications\s+/, ''); if (core.length < 6 || !/\s/.test(core)) continue;
     for (const m of t.matchAll(new RegExp(`\\b${fuzzy(core)}\\b`, 'gi'))) {
-      if (m[0] === core || m[0].toUpperCase() === m[0]) continue;
+      if (m[0] === core || m[0].toUpperCase() === m[0] || m[0].toLowerCase() === m[0]) continue;   // all-lower = plain prose
+      const cw = core.split(/\s+/), mw = m[0].split(/\s+/);   // "for MICROSOFT TEAMS": caps styling, not a misspelling
+      if (cw.length === mw.length && mw.every((w, i) => w === cw[i] || w === w.toUpperCase())) continue;
       const spacingDiff = m[0].toLowerCase() !== core.toLowerCase();               // hyphen/space variant
       const brandedCaseDiff = /Tata Communications\s+$/.test(t.slice(Math.max(0, m.index - 22), m.index)); // wrong caps after the brand
       if (spacingDiff || brandedCaseDiff) fail('ERROR', 'K1 approved name misspelt', +p, `"${m[0]}" → must be "${core}"`);
@@ -145,7 +178,10 @@ for (const [p, t] of allOut) {
   for (const m of nm.mappings.filter((m) => m.status === 'CHANGE')) for (const a of m.aliases) {
     if (a.length < 5 || /^Tata Communications/i.test(a)) continue;
     const hit = tNoNew.match(new RegExp(`(^|[^\\w])${reE(a).replace(/™/g, '™?').replace(/\\\+/g, '\\+?')}(?![\\w])`, 'i'));
-    if (hit && !protectedText.toLowerCase().includes(a.toLowerCase())) fail('ERROR', 'K2 old product name left (any case)', +p, `"${hit[0].trim()}" → ${m.clientName} (${m.ref})`);
+    if (!hit || protectedText.toLowerCase().includes(a.toLowerCase())) continue;
+    // a capitalised name found only in lower case is plain prose ("edge infrastructure" in vayu-edge-brief 2026-12-07), not the product
+    const prose = a !== a.toLowerCase() && hit[0] === hit[0].toLowerCase();
+    fail(prose ? 'WARN' : 'ERROR', `K2 old product name left (any case)${prose ? ': lower-case prose, check' : ''}`, +p, `"${hit[0].trim()}" → ${m.clientName} (${m.ref})`);
   }
   { const mv = t.match(/\bMOVE\s*(™|TM\b)/); if (mv && !protectedText.includes('MOVE')) fail('ERROR', 'K3 sub-brand left', +p, `"${mv[0]}"`); }
   for (const b of ['IZO', 'Vayu', 'Kaleyra', 'Commotion', 'InstaCC', 'GlobalRapide']) { const hit = t.match(new RegExp(`\\b${b}\\b`, 'i')); if (hit && !protectedText.toLowerCase().includes(b.toLowerCase())) fail('ERROR', 'K3 sub-brand left (any case)', +p, `"${hit[0]}" in "${t.slice(Math.max(0, hit.index - 30), hit.index + 40)}"`); }
@@ -207,9 +243,12 @@ if (H) {
 }
 
 // 8. Duplicate lines in PDF text layer (text-shadow / double layers)
+// a line the source itself draws twice (faux bold: Practo p6 footer CTA 2026-12-07) is the source's, not a defect
+const dupes = pages => { const out = new Set(); for (const pg of pages) { const seen = new Map(); for (const l of pg.lines) { const prev = seen.get(l.text); if (prev && Math.abs(prev.y - l.y) < 4 && Math.abs(prev.x - l.x) < 4) out.add(pg.page + '|' + l.text); seen.set(l.text, l); } } return out; };
+const srcDupes = dupes(S.pages);
 for (const pg of O.pages) {
   const seen = new Map();
-  for (const l of pg.lines) { if (l.text.length < 8) continue; const k = l.text; const prev = seen.get(k); if (prev && Math.abs(prev.y - l.y) < 4 && Math.abs(prev.x - l.x) < 4) fail('ERROR', 'duplicated text in PDF', pg.page, l.text.slice(0, 70)); seen.set(k, l); }
+  for (const l of pg.lines) { if (l.text.length < 8) continue; const k = l.text; const prev = seen.get(k); if (prev && Math.abs(prev.y - l.y) < 4 && Math.abs(prev.x - l.x) < 4 && !srcDupes.has(pg.page + '|' + k)) fail('ERROR', 'duplicated text in PDF', pg.page, l.text.slice(0, 70)); seen.set(k, l); }
 }
 
 // 9. Change-map completeness

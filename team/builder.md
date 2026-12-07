@@ -5,7 +5,7 @@ Settings you edit:
 - `02-inplace/colour-map.json`: `text` / `text_dark` / `fill` maps, `keep` (approved non-palette colours), optional
   `regions`, `mesh`, `forms`, `implicit_black`. Format: `.claude/skills/rebrand-inplace/SKILL.md` § Step 2 (read only that).
 - `02-inplace/design.json`: remove / card / solid / gradient_images / whiten / screen / dedupe_links / trim_links.
-  List layers: `python -P -E tools/inplace/design.py list jobs/<slug>/02-inplace/<version>-text.pdf`.
+  List layers: `python -P -E tools/inplace/design.py list jobs/<slug>/02-inplace/<version>-text.pdf <page>...` (give the pages of your findings: the whole PDF takes minutes).
 - Old izo logos: `remove_logo` in design.json (pre-filled by `design.py propose`) deletes the image or paths. Never cover a logo with `solid`, `whiten`, a white or colour box, or a screen: the QA gate "old izo logos removed" fails on a patch.
 - `approved-change-map.md`: you may add Protected `P-` rows (e.g. a cited title the content check flags) and the fit
   options the plan approved. Never add or change N-/F- rows; never answer client questions.

@@ -23,14 +23,19 @@ def ink(rgb):
     # logo ink = strongly coloured pixels (izo teal); photos, washes and textures behind a logo are greyish or pale.
     # Run on the SOURCE (before recolouring) so the logo still has its own colour.
     c = rgb.astype(int)
+    if min(c.shape[:2]) < 3: return None      # empty crop at the page edge (pitti)
     m = c.max(axis=2) - c.min(axis=2) > 70
+    # on a saturated band (vayu-edge-brief cover: navy) the band itself is not ink: only what differs from the border colour
+    edge = np.concatenate([c[0], c[-1], c[:, 0], c[:, -1]])
+    m &= np.abs(c - np.median(edge, axis=0)).sum(axis=2) > 120
     m[m.mean(axis=1) > 0.9] = False          # a band edge running through the box (dc p4: the footer band) is not ink
     if m.sum() < 30: return None
     ys, xs = np.where(m)
     m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    yi = (np.arange(SIZE[0]) * m.shape[0] / SIZE[0]).astype(int)
-    xi = (np.arange(SIZE[1]) * m.shape[1] / SIZE[1]).astype(int)
-    return m[yi][:, xi]
+    # any ink in a cell, not nearest pixel: thin strokes (the "|" divider) are kept whatever the render size (2026-12-07)
+    yi = np.minimum((np.arange(SIZE[0]) * m.shape[0] / SIZE[0]).astype(int), m.shape[0] - 1)
+    xi = np.minimum((np.arange(SIZE[1]) * m.shape[1] / SIZE[1]).astype(int), m.shape[1] - 1)
+    return np.logical_or.reduceat(np.logical_or.reduceat(m, yi, axis=0), xi, axis=1)
 
 
 def pixels(page, rect, dpi=150):
@@ -52,21 +57,42 @@ def score(a, b): return float((a & b).sum() / max(1, (a | b).sum()))
 
 
 def candidates(page):
-    area = page.rect.get_area()
-    ok = lambda r: 0.002 * area <= r.get_area() <= 0.05 * area and 1.5 <= r.width / max(r.height, 1) <= 6
+    # a long scroll page counts as one A4-shaped screen (retail 600x2407 2026-12-07: the footer logo was "too small")
+    area = min(page.rect.get_area(), page.rect.width ** 2 * 1.42)
+    ok = lambda r: 0.001 * area <= r.get_area() <= 0.05 * area and 1.5 <= r.width / max(r.height, 1) <= 7   # small: diagram cloud "vayu | Cloud" (vayu-edge-brief p4 2026-12-07)
     for img in page.get_images(full=True):
         for r in page.get_image_rects(img[0]):
             if ok(r): yield 'image', r
     # vector clusters: paths with one fill colour, close together (a logo is drawn as a few glyph outlines)
-    groups = []
-    for d in page.get_drawings():
-        r, c = d['rect'], d.get('fill')
-        if not c or r.get_area() > 0.05 * area: continue
+    # second pass without big shapes: glyphs in the same colour as the shape around them (retail cloud outline 2026-12-07)
+    seen, draws = [], page.get_drawings()
+    for big, pad in ((0.05, 12), (0.005, 12)):
+        groups = []
+        for d in draws:
+            r, c = d['rect'], d.get('fill')
+            if not c or r.get_area() > big * area: continue
+            for g in groups:
+                if g['fill'] == c and (g['rect'] + (-pad, -pad, pad, pad)).intersects(r): g['rect'] |= r; g['n'] += 1; break
+            else: groups.append(dict(fill=c, rect=pymupdf.Rect(r), n=1))
         for g in groups:
-            if g['fill'] == c and (g['rect'] + (-12, -12, 12, 12)).intersects(r): g['rect'] |= r; g['n'] += 1; break
-        else: groups.append(dict(fill=c, rect=pymupdf.Rect(r), n=1))
-    for g in groups:
-        if g['n'] >= 3 and ok(g['rect']): yield 'vector', g['rect']
+            if g['n'] >= 3 and ok(g['rect']) and g['rect'] not in seen: seen.append(g['rect']); yield 'vector', g['rect']
+
+
+def lockup_extent(page, r, gap=30):
+    """A found vector logo grown sideways over the rest of its lockup: paths (fill or stroke) in the logo's own colours,
+    inside its height band, within `gap` pt (evolving cover 2026-12-07: "vayu | Cloud", the divider and "Cloud" were
+    23 pt from "vayu" and stayed on the page)."""
+    draws = page.get_drawings()
+    cols = {tuple(d['fill']) for d in draws if d.get('fill') and r.contains(d['rect'])}
+    r = pymupdf.Rect(r); grow = True
+    while grow:
+        grow = False
+        for d in draws:
+            c, dr = d.get('fill') or d.get('color'), d['rect']
+            if not c or tuple(c) not in cols or r.contains(dr): continue
+            if dr.y0 >= r.y0 - 3 and dr.y1 <= r.y1 + 3 and dr.x0 - r.x1 < gap and r.x0 - dr.x1 < gap:
+                r = pymupdf.Rect(min(r.x0, dr.x0), min(r.y0, dr.y0), max(r.x1, dr.x1), max(r.y1, dr.y1)); grow = True
+    return r
 
 
 def find(pdf):
@@ -78,7 +104,9 @@ def find(pdf):
             k = DPI / 72; c = (r + (-2, -2, 2, 2)) & page.rect
             m = ink(full[int(c.y0 * k):int(c.y1 * k) + 1, int(c.x0 * k):int(c.x1 * k) + 1])
             s = max((score(m, ref) for ref in refs), default=0) if m is not None else 0
-            if s >= THRESHOLD: out.append([page.number + 1, [round(v, 1) for v in r], kind, round(s, 2)])
+            if s >= THRESHOLD:
+                if kind == 'vector': r = lockup_extent(page, r)
+                out.append([page.number + 1, [round(v, 1) for v in r], kind, round(s, 2)])
     return out
 
 

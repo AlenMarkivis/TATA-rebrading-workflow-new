@@ -41,7 +41,7 @@ def visible(page, r):
     return bool(page.get_text('text', clip=r).strip()) or any(pymupdf.Rect(i['bbox']).intersects(r) for i in page.get_image_info())         or any(d['rect'].intersects(r) for d in page.get_drawings())
 
 
-def links_ok(src, out, pages_t2):
+def links_ok(src, out, pages_t2, moves=()):
     """Every source link: same destination on the same page, and its area covers visible content on the output page.
     On T0 pages the area must overlap the source area; on T2 pages (reflowed) any area with that destination counts."""
     missing = []
@@ -51,13 +51,20 @@ def links_ok(src, out, pages_t2):
         for l in slinks:
             uri = l.get('uri')
             if not uri: continue
+            # design.json "move" (a footer CTA put on the margin, pricing list 2026-12-07): the link is expected where it went
+            for mp, box, dx, dy in moves:
+                if mp == pno + 1 and l['from'] in pymupdf.Rect(box) + (-2, -2, 2, 2): l = dict(l, **{'from': l['from'] + (dx, dy, dx, dy)}); break
             same = [h for h in have if h['uri'] == uri]
             # D12: a hidden duplicate (overlaps another source link > 30%, as design.py dedupe_links groups them) may be
             # dropped when the item keeps one link
             dup = any(m is not l and (m['from'] & l['from']).get_area() > 0.3 * min(m['from'].get_area(), l['from'].get_area()) for m in slinks)
             if not same and dup and any((h['from'] & l['from']).get_area() > 0 for h in have): continue
             if not same: missing.append(f'p{pno + 1} {uri}: no link with this destination'); continue
-            if pno + 1 not in pages_t2 and not any((h['from'] & l['from']).get_area() > 0 for h in same):
+            # moved with its words (design.py realign_underlines: a longer rename earlier in the line) is still on its item
+            words = lambda pg, r: ' '.join(pg.get_textbox(r).split())
+            if pno + 1 not in pages_t2 and not any((h['from'] & l['from']).get_area() > 0 for h in same) \
+                    and not any((ws := words(src[pno], l['from'])) and (wo := words(out[pno], h['from'])) and (wo in ws or ws in wo)
+                                for h in same):   # source box may take a letter of the next word ('click here o')
                 missing.append(f'p{pno + 1} {uri}: link area moved off its item')
             # a link that covers nothing in the source either (k8sgpt p3: areas off the page) is the source's, not ours
             elif not any(visible(out[pno], h['from']) for h in same) and visible(src[pno], l['from']):
@@ -99,7 +106,10 @@ def main(job, pdf, qa=None):
 
     levels = meta.get('features', {}).get('levels', {'links': 'required'})
     if levels.get('links', 'required') == 'required':
-        miss = links_ok(src, out, t2)
+        dj = os.path.join(job, '02-inplace', 'design.json')
+        dj_cfg = json.load(open(dj, encoding='utf-8')) if os.path.exists(dj) else {}
+        moves = dj_cfg.get('move', []) + [[p, mb, dx, 0] for p, *_, mb, dx in dj_cfg.get('clean_footer_band', []) if mb and dx]
+        miss = links_ok(src, out, t2, moves)
         add('links preserved', not miss, 'every source link present' if not miss else f'{len(miss)}: ' + '; '.join(miss[:6]))
 
     pj = os.path.join(qa, 'portal.json')

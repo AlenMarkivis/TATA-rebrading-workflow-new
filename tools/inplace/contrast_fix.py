@@ -8,7 +8,7 @@ kerning and ligatures stay byte-identical (a redraw split kerned words, "T ata",
 
   python -P -E tools/inplace/contrast_fix.py <in.pdf> <out.pdf>
 """
-import json, os, sys, tempfile
+import colorsys, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
 import numpy as np
 import pymupdf
@@ -46,9 +46,18 @@ def fix_page(page, bg):
                 if not chars or foreign(s): continue
                 x0, y0, x1, y1 = (int(round(v)) for v in s['bbox'])
                 patch = arr[max(0, y0):max(y0 + 1, y1), max(0, x0):max(x0 + 1, x1)].reshape(-1, 3)
-                if not len(patch) or lum(patch).std() > 0.12: continue   # photo / busy art under it: not ours to judge
+                # photo / busy art under it: not ours to judge. Busy = over 25 % of the pixels away from the median: a
+                # spread test skipped small text on a plain bubble with an icon edge in its box (voice-apis p10 2026-12-07)
+                if not len(patch): continue
+                lp = lum(patch)
+                if (np.abs(lp - np.median(lp)) > 0.15).mean() > 0.25: continue
+                patch = patch[np.abs(lp - np.median(lp)) <= 0.15]   # judge the plain background, not the icon edge
                 col = [(s['color'] >> k) & 255 for k in (16, 8, 0)]
                 if '#%02X%02X%02X' % tuple(col) not in PALETTE: continue   # kept/Flagged colour: stays as in the source
+                # ...and on a kept off-palette background (evolving 2026-12-07: white callouts on orange #FF8536 panels the
+                # user kept became Royal, an unapproved pair): the text keeps the source's pairing
+                med = np.median(patch, axis=0); hue = colorsys.rgb_to_hsv(*(med / 255))[0]
+                if med.max() - med.min() > 60 and not 0.42 <= hue <= 0.72: continue
                 large = s['size'] >= 18 or (s['size'] >= 14 and (s['flags'] & 16 or 'bold' in s['font'].lower()))
                 need = 3.0 if large else 4.5
                 now = worst(col, patch)

@@ -14,6 +14,15 @@ if (fs.existsSync(J)) { console.error(`Job already exists: ${J}`); process.exit(
 // a folder only where a file is written now (user 2026-12-04: no empty folders); each step makes its own when it writes
 fs.mkdirSync(path.join(J, '00-source'), { recursive: true });
 fs.copyFileSync(srcPdf, path.join(J, '00-source/source.pdf'));
+// a source with unreadable objects (vayu-edge-brief 2026-12-07: "cannot find object in xref (861 0 R)") crashed every
+// whole-file scan in recolor.py/design.py: rewritten once without the dead objects; a clean source stays byte-identical
+const fix = execFileSync('python', ['-P', '-E', '-c', `import sys, pymupdf
+d = pymupdf.open(sys.argv[1]); bad = 0
+for x in range(1, d.xref_length()):
+    try: d.xref_object(x)
+    except Exception: bad += 1
+if bad: d.save(sys.argv[1] + '.tmp', garbage=3, deflate=True); print(bad)`, path.join(J, '00-source/source.pdf')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+if (fix) { fs.renameSync(path.join(J, '00-source/source.pdf.tmp'), path.join(J, '00-source/source.pdf')); console.log(`source: ${fix} unreadable object(s) dropped (garbage-collected save)`); }
 fs.writeFileSync(path.join(J, '00-source/ORIGINAL-NAME.txt'), path.basename(srcPdf) + '\n');
 for (const t of ['approved-change-map.md', 'CHANGE-LOG.md']) fs.copyFileSync(path.join(ROOT, 'templates', t), path.join(J, t));
 const run = (s, args) => execFileSync('node', [path.join(ROOT, 'tools', s), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

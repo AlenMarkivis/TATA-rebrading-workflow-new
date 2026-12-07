@@ -20,9 +20,15 @@ CARRIED = {'links', 'bookmarks'}  # what assemble.py re-creates on a swapped pag
 
 
 def _run_edits(job, cmap):
-    tmp = job / '01-analysis' / '_dryrun.pdf'
-    r = subprocess.run([sys.executable, '-P', '-E', str(ROOT / 'tools/inplace/text_edit.py'), str(job / '00-source/source.pdf'), str(tmp), str(cmap)],
-                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    tmp, src = job / '01-analysis' / '_dryrun.pdf', job / '00-source/source.pdf'
+    run = lambda pdf: subprocess.run([sys.executable, '-P', '-E', str(ROOT / 'tools/inplace/text_edit.py'), str(pdf), str(tmp), str(cmap)],
+                                     capture_output=True, text=True, encoding='utf-8', errors='replace')
+    r = run(src)
+    if 'UNSUPPORTED FONT' in r.stdout:   # as run.sh: re-set in Trebuchet first (vayu-edge-brief p4 2026-12-07: Gotham-Bold)
+        sw = job / '01-analysis' / '_swapped.pdf'
+        pg = ','.join(sorted({m for m in re.findall(r'NOT DONE\s+\S+ p(\d+):.*UNSUPPORTED FONT', r.stdout)}))   # those pages only
+        subprocess.run([sys.executable, '-P', '-E', str(ROOT / 'tools/inplace/font_swap.py'), str(src), str(sw), pg], capture_output=True)
+        if sw.exists(): r = run(sw); sw.unlink(missing_ok=True)
     tmp.unlink(missing_ok=True)
     return {m[1]: (int(m[2]), m[4].strip()) for m in re.finditer(r'NOT DONE\s+(\S+) p(\d+): (.*?)\s{2}(.+)', r.stdout)}
 
@@ -42,7 +48,11 @@ def dry_run(job):
     if not cmap.exists(): return {}, {}
     fails, fixes = _run_edits(job, cmap), {}
     text = cmap.read_text(encoding='utf-8')
-    for opt in ('[fit:extra-lines]', '[fit:shrink]', '[fit:shrink] [fit:extra-lines]', '[fit:cell]', '[fit:cell] [fit:shrink]'):
+    # the user's "shrink to fit" for this PDF (<pdf>.answers.json "fit_shrink_more": true): down to 70 % before any rebuild
+    src = json.loads((job / 'job.json').read_text(encoding='utf-8')).get('source', {}).get('path', '') if (job / 'job.json').exists() else ''
+    ans = pathlib.Path(re.sub(r'\.pdf$', '.answers.json', src, flags=re.I))
+    more = ('[fit:shrink-more]',) if src and ans.exists() and json.loads(ans.read_text(encoding='utf-8')).get('fit_shrink_more') else ()
+    for opt in ('[fit:extra-lines]', '[fit:shrink]', '[fit:shrink] [fit:extra-lines]', '[fit:cell]', '[fit:cell] [fit:shrink]') + more:
         todo = [rid for rid, (_, why) in fails.items() if why.startswith('overflow') and rid not in fixes]
         if not todo: break
         still = _run_edits(job, _fit_map(job, text, {**fixes, **{r: opt for r in todo}}))

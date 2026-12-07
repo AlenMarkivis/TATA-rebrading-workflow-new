@@ -12,7 +12,15 @@ if [ -f "$I/outline-edits.json" ]; then   # outlined (vector) text: rows marked 
   $PY tools/inplace/outline_text.py apply "$I/$V-colours.pdf" "$I/$V-outlined.pdf" "$J/approved-change-map.md" "$I/outline-edits.json"
   mv "$I/$V-outlined.pdf" "$I/$V-colours.pdf"
 fi
-$PY tools/inplace/text_edit.py "$I/$V-colours.pdf" "$I/$V-text.pdf" "$J/approved-change-map.md"
+$PY tools/inplace/text_edit.py "$I/$V-colours.pdf" "$I/$V-text.pdf" "$J/approved-change-map.md" | tee "$I/$V-edits.log"
+# a line in a font with no installed file (retail-vayu-edge 2026-12-07: Gotham-Bold) cannot be edited; re-set in Trebuchet
+# first, then edit (both rows applied in the test); the usual order stays for every other PDF
+if grep -q "UNSUPPORTED FONT" "$I/$V-edits.log"; then
+  pg=$(grep "UNSUPPORTED FONT" "$I/$V-edits.log" | sed -n 's/.* p\([0-9]*\):.*/\1/p' | sort -u | paste -sd, -)   # those pages only
+  $PY tools/inplace/font_swap.py "$I/$V-colours.pdf" "$I/$V-swapped.pdf" "$pg"
+  $PY tools/inplace/text_edit.py "$I/$V-swapped.pdf" "$I/$V-text.pdf" "$J/approved-change-map.md"; rm -f "$I/$V-swapped.pdf"
+fi
+rm -f "$I/$V-edits.log"
 $PY tools/inplace/font_swap.py "$I/$V-text.pdf" "$I/$V-fonts.pdf"; mv "$I/$V-fonts.pdf" "$I/$V-text.pdf"   # brand font: Trebuchet MS (a crash stops the build: set -e)
 $PY tools/inplace/design.py apply "$I/$V-text.pdf" "$I/$V-design.pdf" "$I/design.json"
 $PY tools/inplace/contrast_fix.py "$I/$V-design.pdf" "$I/$V-contrast.pdf"; mv "$I/$V-contrast.pdf" "$I/$V-design.pdf"   # AA on the final backgrounds

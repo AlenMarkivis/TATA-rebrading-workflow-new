@@ -51,6 +51,8 @@ exactly as written.
    - `remove`: faded textures and washes (large area, small brightness change, makes the page lighter when removed),
      faded photos behind content, drop shadows, decorative squares/blocks in heroes, icon-tile shadows, dark pictures
      behind diagrams.
+   - `grid_paths`: proposed automatically (`[[page, [n, ...]]]`, path paint numbers): grid / mosaic tiles drawn as their own
+     pattern or translucent path layers, which `list` does not show. Unpainted at the start of `apply`; `[]` keeps them.
    - `card`: pale filled cards/boxes → white with Azure outline (give `[page, op, [x0,y0,x1,y1]]` when the fill fades out).
    - `solid`: a faded/masked bar or tile that must become one solid palette colour (e.g. label tiles).
    - `screen` + `crush_black`: a photo with a black/dark backdrop on a blue hero (no visible rectangle).
@@ -58,6 +60,9 @@ exactly as written.
    - `whiten`: icon parts in Cobalt (or other non-white) on Royal discs/bands → white.
    - `white_icons` (NOT for the current social rule: it turns white tiles into band-colour tiles with white glyphs, the opposite of rules/decisions.md "Social icons"; use only for non-social knocked-out icons): `[[page, [x0,y0,x1,y1], "#144CA7", 1.4]]`: white social tiles with a knocked-out glyph (D1) → tile painted in the band colour, glyph placed as a pure-white image with its alpha as a separate mask (no dark edge fringe, D6), scaled about its centre; drop the tiles' shadow ops with `remove`. Band behind must be solid.
    - `text_layer`: invisible searchable text over outlined (vector) text the change map lists as image text.
+   - `overlay`: `[page, op, "#003080", 0.55, [x0,y0,x1,y1]]` a translucent palette panel right after a background photo
+     op, under the text (text hard to read on a busy photo). Use it instead of an HTML page rebuild.
+   - `remove_logo`: `[page, [x0,y0,x1,y1], "image|vector|pixels"]` old izo/vayu logos (scripts find image and vector ones). `pixels`: the logo is part of a bigger page picture; its box in the picture is filled from the picture around it (a vector entry that removes no paths falls back to this).
    - `dedupe_links: true` and `trim_links: true` always (trim cuts neighbouring link areas that overlap, D12).
    - A `solid` whose clip touches a page edge (or is the whole page) bleeds 2 pt past each edge it touches (no light hairline).
    - `white_icons` runs after the layer edits, so tiles on a band made `solid` are measured against the final colour.

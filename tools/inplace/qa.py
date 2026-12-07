@@ -103,6 +103,8 @@ def main(job, out_pdf, qa=None):
     doc = pymupdf.open(out_pdf)
     low, low_src, offpal, clash, linkov = [], [], {}, [], []
     src_ratio = source_ratios(os.path.join(job, '00-source', 'source.pdf'))
+    src_doc = pymupdf.open(os.path.join(job, '00-source', 'source.pdf')) if os.path.exists(os.path.join(job, '00-source', 'source.pdf')) else None
+    src_bg = {}
     for page in doc:
         bg, k = background(doc, page.number)
         ss = list(spans(page))
@@ -119,6 +121,14 @@ def main(job, out_pdf, qa=None):
             need = 3.0 if large else 4.5
             if r < need:
                 was = src_ratio.get((page.number, s['text'].strip()))
+                if was is None and src_doc is not None and page.number < len(src_doc):
+                    # renamed/re-wrapped line (europe 2026-12-07): the same colour on the source's background in the same box
+                    if page.number not in src_bg: src_bg[page.number] = background(src_doc, page.number)
+                    sb, sk = src_bg[page.number]
+                    sp = sb[max(0, int(s['bbox'][1] * sk)):max(int(s['bbox'][1] * sk) + 1, int(s['bbox'][3] * sk)),
+                            max(0, int(s['bbox'][0] * sk)):max(int(s['bbox'][0] * sk) + 1, int(s['bbox'][2] * sk))].reshape(-1, 3)
+                    if len(sp):
+                        sl = lum(sp); was = ratio(float(lum(col)), float(np.percentile(sl, 20) if lum(col) < np.median(sl) else np.percentile(sl, 80)))
                 item = f"p{page.number + 1} {r:.1f}:1 (needs {need}) '{s['text'].strip()[:40]}'"
                 # same text, no worse than in the source: not caused by the rebrand (e.g. white page numbers on a photo)
                 if was is not None and r >= was - 0.2: low_src.append(item + f' (source {was:.1f}:1)')

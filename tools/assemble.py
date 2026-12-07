@@ -15,6 +15,17 @@ def anchor(page, rect):
     return page.get_text('text', clip=rect).strip()
 
 
+def folios(page):
+    """Printed page numbers: digit-only lines in the top or bottom 8 % of the page -> [(text, origin, size, colour)]."""
+    h = page.rect.height; out = []
+    for b in page.get_text('dict')['blocks']:
+        for ln in b.get('lines', []):
+            t = ''.join(sp['text'] for sp in ln['spans']).strip()
+            if t.isdigit() and (ln['bbox'][1] < 0.08 * h or ln['bbox'][3] > 0.92 * h):
+                sp = ln['spans'][0]; out.append((t, sp['origin'], sp['size'], sp['color'], pymupdf.Rect(ln['bbox'])))
+    return out
+
+
 def main(job, t0, t2, pages, out):
     job = pathlib.Path(job); pages = sorted(pages)
     src, doc, new = pymupdf.open(job / '00-source/source.pdf'), pymupdf.open(t0), pymupdf.open(t2)
@@ -26,10 +37,17 @@ def main(job, t0, t2, pages, out):
         s, n = src[i], new[k]
         if abs(s.rect.width - n.rect.width) > 0.5 or abs(s.rect.height - n.rect.height) > 0.5:
             raise SystemExit(f'assemble: T2 page {pno} is {n.rect.width:.0f}x{n.rect.height:.0f}, source {s.rect.width:.0f}x{s.rect.height:.0f}')
+        nums = folios(doc[i])   # from the in-place page: already in the output colours and font
         doc.delete_page(i)
         doc.insert_pdf(new, from_page=k, to_page=k, start_at=i)
         p = doc[i]
         if s.rotation: p.set_rotation(s.rotation)
+        # an HTML rebuild that dropped the printed page number (unified p7 2026-12-07 "source shows 6, output none"): put it back
+        for t, o, size, col, r in nums:
+            if p.get_text('text', clip=r + (-4, -4, 4, 4)).strip() != t:
+                p.insert_text(o, t, fontsize=size, fontfile='C:/Windows/Fonts/trebuc.ttf', fontname='TrebPN',
+                              color=tuple(((col >> sh) & 255) / 255 for sh in (16, 8, 0)))
+                moved.append(f'p{pno} page number {t} restored')
         for l in p.get_links(): p.delete_link(l)  # links come from the source, not the HTML export
         for l in s.get_links():
             if not l.get('uri'): continue

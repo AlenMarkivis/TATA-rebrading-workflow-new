@@ -1,4 +1,4 @@
-# TATA Communications PDF rebrand (new system; current fixes: FIX-PLAN.md)
+# TATA Communications PDF rebrand (new system; current plan: SYSTEM-PLAN.md)
 
 Rebrand a Tata Communications PDF without changing its content: new names, the 5-colour palette, designer clean-up,
 minor grammar. A script runs each job (`node tools/job.mjs`); agents get one role prompt from `team/` and a packet.
@@ -19,9 +19,12 @@ node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4]   # w
     [--fresh]          # start these jobs again from intake (the only way to reset a job)
     [--scripts-only]   # scripts trial: no agent call, 0 tokens, nothing written to output/
 node tools/job.mjs status                                                     # jobs/STATUS.md: state, outcomes, tokens, time
+node tools/job.mjs learn <job...>      # what was changed after the system's build (build in jobs/ vs the file in output/), 0 tokens
+node tools/job.mjs regress [job...] [--accept]   # scripts-only builds of finished PDFs vs their targets -> jobs/REGRESS.md;
+                                       # run before and after every tool change; exit 1 = a PDF got worse; --accept saves the baseline
 bash tools/inplace/run.sh <slug> vN        # in-place build + automated checks (exit 1 = a check failed)
 python -P -E tools/gates.py jobs/<slug> <pdf>   # delivery gate: portal / internal / visual, one exit code
-python -P -E tools/inplace/design.py list <pdf>  # paint layers per page, to fill design.json
+python -P -E tools/inplace/design.py list <pdf> [page...]  # paint layers per page, to fill design.json
 python -P -E tools/zoom.py jobs/<slug> <out.pdf> <page> <x0> <y0> <x1> <y1>   # source | output crop at 3x
 ```
 Job endings: `delivered` (final file), `needs_answer` (file "- WAITING FOR ANSWERS": client questions go in `<pdf>.answers.json`,
@@ -37,5 +40,8 @@ Python is always `python -P -E`. Never read `extract.json`, raw PDFs, workbooks 
 - `jobs/<slug>/`: working files only. Layout: `00-source 01-analysis 02-inplace 05-qa logs` (+ `02-build 03-build
   04-assembly` only for HTML-rebuilt pages), `approved-change-map.md CHANGE-LOG.md job.json`. A folder exists only
   when a file is in it; the pipeline removes step files and empty folders when a job ends.
+- The user edits files in `output/` (Acrobat, other tools) and files folders into sub-folders (`output/Cloud/<slug>`).
+  Those files are the targets (SYSTEM-PLAN.md). `job.mjs` never replaces a file it did not write: a new build is
+  written beside it as "<name> (system vN).pdf". Targets can be overridden in `tests/targets.json` {slug: path}.
 - Never copy, reset, move or delete job or output folders by hand: rerun the pipeline (`--fresh` to start over).
 - Live agent logs while a job runs: `jobs/<slug>/logs/<role>.log`.

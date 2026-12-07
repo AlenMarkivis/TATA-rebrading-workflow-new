@@ -24,6 +24,10 @@ assert not IZO.search('Horizontal scaling') and IZO.search('IZO™ WAN') and IZO
 LEGACY = re.compile(r'\b(?:Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE)\b', re.I)
 LEGAL = re.compile(r'©|copyright|all rights reserved|trademark|registered', re.I)
 CO = 'Tata Communications '
+# once per document (user 2026-12-07): these lines keep "Tata Communications <product>" in full
+CTA = re.compile(r'\s*(?:Explore|Discover|Learn|Contact|Get|Start|Try|Visit|Request|Book|Sign|Talk|Schedule|Download|Find out|Know more|Read more)\b')
+TITLE = re.compile(r'\b(?:Manager|Director|Head|Officer|President|VP|Architect|Engineer|Lead|Specialist|Consultant|Analyst|CEO|CTO|CIO|COO|CFO)\b')
+DET = re.compile(r"(?:\b(?:the|this|that|these|those)\s+[\w-]+|\b(?:the|this|that|these|those|each|every|any|its|their|your|our|first|second|third|new|latest))\s+$", re.I)
 DROP_IZO = dict(type='PRODUCT-NAME', why='bare IZO sub-brand with no mapping: removed', source='CLAUDE.md decision 2026-11-26')
 
 
@@ -47,6 +51,8 @@ def load_rules():
     for n in names:
         pat = re.escape(n['alias'])
         pat = re.sub(r'IZO(?:™)?(?:\\\+)?(?:™)?', lambda m: IZO_PAT, pat) if 'IZO' in pat else pat.replace('™', '(?:™|TM)?')
+        # a mark after the brand word: "Kaleyra™ CCaaS" is the alias "Kaleyra CCaaS" (batch 07c case studies 2026-12-07)
+        if '™' not in n['alias']: pat = re.sub(r'^([\w.]+)(\\ )', r'\1(?:™|®)?\2', pat)
         n['rx'] = re.compile(r'(?<!\w)' + pat + r'(?!\w)')
         n['rx_caps'] = re.compile(n['rx'].pattern, re.I)
     return rules, names
@@ -63,7 +69,14 @@ def hits(text, rules, names, prev='', same_block=False):
         for m in r['rx'].finditer(text):
             if free(*m.span()):
                 used.append(m.span())  # KEEP: a generic label no name-map row may rename (rules/decisions.md)
-                if r['type'] != 'KEEP': out.append((*m.span(), m.expand(r['replace']), 'rule', r))
+                if r['type'] == 'KEEP': continue
+                if r['type'] == 'FLAG':   # a client question, never an automatic change (rules/auto-rules.json)
+                    out.append((*m.span(), r['replace'], 'FLAG', dict(new=r['replace'], ref=r['source']))); continue
+                new = m.expand(r['replace'])
+                # company name already just before it (this line or the line above, any case): never twice, as for names
+                # (vayu-edge-brief 2026-12-07: "TATA COMMUNICATIONS" / "VAYU EDGE" on the cover; p4/p7 split lines)
+                if new.startswith(CO) and re.search(r"Tata\s+Communications\s*$", pre + text[:m.start()], re.I): new = new[len(CO):]
+                out.append((*m.span(), new, 'rule', r))
     for n in names:
         for m in (n['rx_caps'] if caps else n['rx']).finditer(text):
             new, (a, b) = n['new'], m.span()
@@ -102,7 +115,8 @@ def hits(text, rules, names, prev='', same_block=False):
             s = max(full.rfind(p) for p in ('. ', '! ', '? ', ': '))
             s = 0 if s < 0 else s + 2
             before = full[s:] + ' '.join(e[2] for e in res if e[0] >= s - len(ctx))
-            if CO.strip() in before: h = (a, h[1], ('OUR ' if caps else 'our ') + new[len(CO):], *h[3:])
+            if CO.strip() in before:   # after its / the / this: just the product (cars24 p3 "its our CPaaS")
+                h = (a, h[1], (new[len(CO):] if DET.search(text[:a]) else ('OUR ' if caps else 'our ') + new[len(CO):]), *h[3:])
         res.append(h)
     return res
 
@@ -123,20 +137,29 @@ def shrink(text, a, b, new, count=None):
 
 
 def quote_block(lines):
-    """A testimonial block: ends with a "-Name, Title" line, or has quote marks. (Italic lines count as quotes too.)"""
-    return bool(re.match(r'\s*[-–—]\s*\S', lines[-1])) and len(lines) > 1 or any(c in ''.join(lines) for c in '“”"')
+    """A testimonial block: ends with a "-Name, Title" line, or quotes a passage. (Italic lines count as quotes too.)
+    A short quoted term (pricing list 2026-12-07: SLA heading (“Service Availability Target” or “SLT”)) is a definition, not a quote."""
+    if re.match(r'\s*[-–—]\s*\S', lines[-1]) and len(lines) > 1: return True
+    text = ' '.join(lines)
+    spans = re.findall(r'[“"]([^“”"]*)[”"]', text)
+    unclosed = text.count('“') != text.count('”') or text.count('"') % 2
+    return bool(unclosed) or any(len(s.split()) > 5 for s in spans)
 
 
-def line_edits(text, nxt, rules, names, count=None, prev='', same_block=False):
+def line_edits(text, nxt, rules, names, count=None, prev='', same_block=False, repeat=None):
     """Edits for one line given the next line of its block: [(a, b, new, kind, info, old_full, head)].
-    head = the start of the next line that the edit also removes ('' when the edit stays in this line)."""
+    head = the start of the next line that the edit also removes ('' when the edit stays in this line).
+    repeat(text, a, b, new, kind) -> (a, b, new): build()'s once-per-document check, on the whole name before shrink."""
     own = hits(text, rules, names, prev, same_block)
     cut = len(text.rstrip()); joined = text[:cut] + ' ' + nxt.lstrip()
     cross = [h for h in hits(joined, rules, names, prev, same_block) if h[0] < cut < h[1] and h[3] != 'leftover'
-             and all(h[1] <= o[0] or h[0] >= o[1] for o in own if o[3] != 'leftover' and o[4] is not DROP_IZO)] if nxt.strip() else []
+             # a longer name over the line break wins over a shorter one inside it (yinson p2 2026-12-07: "GlobalRapide for" /
+             # "Microsoft Teams" is R99, not the bare "GlobalRapide" of R16)
+             and all(h[1] <= o[0] or h[0] >= o[1] or h[0] <= o[0] and o[1] <= h[1] for o in own if o[3] != 'leftover' and o[4] is not DROP_IZO)] if nxt.strip() else []
     own = [o for o in own if not any(c[0] <= o[0] < c[1] for c in cross)]
     out = []
     for a, b, new, kind, info in sorted(own + cross, key=lambda h: h[0]):
+        if repeat and kind in ('rule', 'CHANGE'): a, b, new = repeat(joined, a, b, new, kind)
         old_full = joined[a:b]
         a2, b2, new2 = shrink(joined, a, b, new, count)
         if b2 <= cut: out.append((a2, b2, new2, kind, info, old_full, ''))
@@ -152,51 +175,158 @@ def build(pdf, rules, names):
         if not suffix: n[prefix] += 1
         rid = f'{prefix}-{n[prefix]:03d}{suffix}'; rows.append((rid,) + cells); return rid
     doc = pymupdf.open(pdf)
+    # "Tata Communications <product>" in full once per document (user 2026-12-07): the first mention, headings, calls to
+    # action and job titles keep it; a later renamed mention reads "our <product>" (after the / this / first...: the bare
+    # product). shortcut: only renamed mentions change; a source line that already reads "Tata Communications X" stays.
+    prods = sorted({x[len(CO):] for x in [m['new'] for m in names] + [r['replace'] for r in rules] if x.startswith(CO)}, key=len, reverse=True)
+    sz = [round(sp['size']) for pg in doc for b in pg.get_text('dict')['blocks'] for l in b.get('lines', []) for sp in l['spans'] for _ in sp['text'].strip()]
+    body, named, turned = (max(set(sz), key=sz.count) if sz else 10), set(), set()
+    def keep_full(text, size, first, bold_head=False):
+        return bool(bold_head or size >= 1.25 * body or (text.upper() == text and len(re.findall(r'[A-Z]{2,}', text)) >= 2) or CTA.match(first)
+                    or (TITLE.search(text) and not text.rstrip().endswith('.')))
+    def our(text, a, prev, caps):
+        """'our' / 'Our' / 'OUR', or '' after a determiner ("The first AI Studio Hackathon"); None = keep the full name."""
+        if re.search(r'\b(?:a|an)\s+$', text[:a], re.I): return None  # shortcut: a/an before a vowel product, full name kept
+        # "the" may end the line above (GlobalRapide p5/p6 2026-12-07: "including the / GlobalRapide" -> "the our")
+        if DET.search(text[:a]) or not text[:a].strip() and DET.search(prev.rstrip() + ' '): return ''
+        lead = text[:a].rstrip() or prev.rstrip()
+        return 'OUR' if caps else 'Our' if not lead or lead[-1] in '.!?:•▪●◦·' else 'our'  # a bullet starts one (brief p6)
+    def repeat_fn(keep, prev, lead, pend):
+        def f(text, a, b, new, kind):
+            # "Tata" ends the line above, "Communications’ Vayu AI" starts this one (hackathon p4): the "Tata" row is build()'s
+            if new.startswith('Communications ') and not text[:a].strip() and re.search(r'\bTata\s*$', prev):
+                prod = new[len('Communications '):]
+                if prod.lower() in named and not keep: pend.append(prod); return a, b, prod
+                named.add(prod.lower()); return a, b, new
+            m = re.search(r'Tata\s+Communications\s+$', text[:a])
+            full = new if new.startswith(CO) else (CO + new if m and new.strip() else None)
+            if not full: return a, b, new
+            prod = full[len(CO):]
+            # shortcut: product variants are a fixed list (brief p6 Edge Cloud Private / Prime ...); add new ones here
+            var = re.match(r'\s+(?:Prime|Proximate|Private|Metal)\b', text[b:])
+            seen_as = (prod + (var[0] if var else '')).lower()
+            if seen_as not in named or keep: named.update({prod.lower(), seen_as}); return a, b, new
+            # "Tata Communications for Microsoft Teams" has no product noun: "our for ..." can't be said, the full name stays (yinson)
+            if re.match(r'(?:for|with|on|by|in)\b', prod, re.I): return a, b, new
+            a2 = a if new.startswith(CO) else m.start()
+            w = our(text, a2, lead, text.upper() == text)
+            if w is None: return a, b, new
+            turned.add(text[a2:b]); return a2, b, (w + ' ' + prod).strip()
+        return f
     for pno, page in enumerate(doc, 1):
-        blocks, li, seen, prev, prev_loc = list(blocks_of(page)), 0, set(), '', ''
+        blocks, li, seen, prev, prev_loc, pprev, prev_key = list(blocks_of(page)), 0, set(), '', '', '', None
+        size = {(t, round(ln['spans'][0]['origin'][0]), round(ln['spans'][0]['origin'][1])):
+                (max(sp['size'] for sp in ln['spans']), all(sp['flags'] & 16 or 'Bold' in sp['font'] for sp in ln['spans'] if sp['text'].strip()))
+                for b in page.get_text('dict')['blocks'] for ln in b.get('lines', []) if ln['spans'] for t in [''.join(sp['text'] for sp in ln['spans'])]}
         texts = list({k: k[0] for bl in blocks for _, _, k in bl}.values())  # one copy of a duplicate text layer
         count = lambda s: sum(t.count(s) for t in texts)
+        # a quote open across blocks (interglobe p6 2026-12-07: one-line blocks inside Singh's quote had no marks): it goes
+        # on in the next block of the same column right below (x within 6 pt, next baseline within 30 pt), else it ends
+        depth, last = 0, None
+        flat = [k for bl in blocks for _, _, k in bl]  # index + 1 = text_edit line number
+        skips = {}  # line key -> chars already edited as the second line of a split edit
+        def below(lines, i):
+            """The line that continues this one: the next line of the block when it is in the same column, else the line
+            right below at about the same x anywhere on the page (ushering p3 2026-12-07: a centred two-line cloud label
+            sat inside a block that interleaves two text columns, so its second line was in another block)."""
+            k = lines[i][2]
+            if i + 1 < len(lines) and abs(lines[i + 1][2][1] - k[1]) <= 40: return lines[i + 1][2]
+            # one-line blocks (hackathon p3 centred lines) keep the old in-block behaviour: their split names have rows already
+            # ...unless the line leaves a bracket open: it goes on in the line just below, centred lines included
+            # (burjeel p2: "(formerly known" / "as Tata Communications InstaCC™)", x 609 and 686)
+            if i + 1 >= len(lines) and k[0].count('(') > k[0].count(')'):
+                near = [c for c in flat if abs(c[1] - k[1]) <= 150 and 0 < c[2] - k[2] <= 20]
+                if near: return min(near, key=lambda c: (c[2] - k[2], abs(c[1] - k[1])))
+            if all(abs(l[2][1] - k[1]) <= 40 for l in lines): return lines[i + 1][2] if i + 1 < len(lines) else None
+            near = [c for c in flat if abs(c[1] - k[1]) <= 40 and 0 < c[2] - k[2] <= 20]
+            return min(near, key=lambda c: (c[2] - k[2], abs(c[1] - k[1]))) if near else None
         for lines in blocks:
-            quoted, skip = quote_block([t for t, _, _ in lines]), 0
+            bt = ' '.join(t for t, _, _ in lines)
+            x, y = lines[0][2][1], lines[0][2][2]
+            if depth and not (last and abs(x - last[0]) <= 6 and 0 < y - last[1] <= 30): depth = 0
+            quoted = quote_block([t for t, _, _ in lines]) or depth > 0
+            depth = max(0, depth + bt.count('“') - bt.count('”'))
+            if depth: last = (x, lines[-1][2][2])
             for i, (text, italic, key) in enumerate(lines):
                 li += 1; loc = f'P{pno}.L{li}'
                 if key in seen or not text.strip(): continue  # hidden duplicate layer: the edit of the first copy redacts this one too
                 seen.add(key)
-                protected = quoted or italic
-                nxt = lines[i + 1][0] if i + 1 < len(lines) else ''
-                next_skip = 0
+                # italic is a quote only when it speaks in the first person (cars24 / dksh testimonials, no marks); an italic
+                # subtitle or narrative is renamed (user 2026-12-04 kotak; burjeel p1 subtitle 2026-12-07)
+                protected = quoted or (italic and bool(re.search(r"\b(?:we|our|us|I|my|me)\b", bt)))
+                skip, nkey = skips.pop(key, 0), below(lines, i)
+                nxt, nloc = (nkey[0], f'P{pno}.L{flat.index(nkey) + 1}') if nkey else ('', '')
                 # shortcut: the second-line part of a split edit (head) is not widened to be page-unique; fine while split names are rare
-                edits = line_edits(text, nxt, rules, names, count, prev, i > 0)
+                sz_, bold = size.get(key, (body, False))
+                # a bold block that is no sentence (dc-dynamic p3 table header "IZO DC Dynamic / Connectivity") is a heading
+                keep = keep_full(text, sz_, lines[0][0], bold and not lines[-1][0].rstrip().endswith(('.', '!', '?')))
+                # sentence start: the line above counts only when it continues into this line (same column, next baseline)
+                # (and has the same font: a heading above starts a new sentence, brief p7 "End-to-end managed services")
+                lead = prev if prev_key and size.get(prev_key) == size.get(key) and (
+                    i > 0 or abs(prev_key[1] - key[1]) <= 40 and 0 < key[2] - prev_key[2] <= 20) else ''
+                pend = []
+                edits = line_edits(text, nxt, rules, names, count, prev, i > 0, repeat_fn(keep, prev, lead, pend))
+                for prod in ([] if skip else pend[:1]):   # skip: the line above's split edit already took "Tata" (kotak p6)
+                    tm = re.search(r'\bTata\s*$', prev); w = our(prev, tm.start(), pprev, prev.upper() == prev) or ''
+                    add('N', (pno, prev_loc, 'Tata', w, 'PRODUCT-NAME', f'"{prod}" named earlier in the document: "{w or "the"} {prod}" '
+                              '(Tata Communications once per document, user 2026-12-07)', 'rules/decisions.md', 'Approved'))
                 # "Tata Communications’" ends the previous line and this line's name became a bare product name: drop the ’
                 pm = re.search(r"Communications[’']\s*$", prev)
-                if pm and any(e[3] == 'CHANGE' and e[4]['new'].startswith(CO) and not e[2].strip().startswith(('Tata', 'Communications', 'our'))
-                              and not text[:e[0]].strip() and e[0] >= skip for e in edits) and not (protected or LEGAL.search(prev)):
-                    add('N', (pno, prev_loc, pm[0].strip(), 'Communications', 'PRODUCT-NAME',
-                              'possessive before a renamed product on the next line (user 2026-12-04)', 'rules/decisions.md', 'Approved'))
-                prev, prev_loc = text, loc
+                e = next((e for e in edits if e[3] == 'CHANGE' and e[4]['new'].startswith(CO) and not e[2].strip().startswith(('Tata', 'Communications', 'our'))
+                          and not text[:e[0]].strip() and e[0] >= skip), None)
+                if pm and e and not (protected or LEGAL.search(prev)):
+                    prod, tm = e[4]['new'][len(CO):], re.search(r"Tata\s+Communications[’']\s*$", prev)
+                    w = our(prev, tm.start(), pprev, prev.upper() == prev) if tm and prod.lower() in named and not keep else None
+                    if w is not None:  # a repeat split over lines: "It used our" / "AI Studio workspaces"
+                        add('N', (pno, prev_loc, tm[0].strip(), w, 'PRODUCT-NAME', f'"{prod}" named earlier in the document: "{w or "the"} {prod}" '
+                                  '(Tata Communications once per document, user 2026-12-07)', 'rules/decisions.md', 'Approved'))
+                    else:
+                        add('N', (pno, prev_loc, pm[0].strip(), 'Communications', 'PRODUCT-NAME',
+                                  'possessive before a renamed product on the next line (user 2026-12-04)', 'rules/decisions.md', 'Approved'))
+                    named.add(prod.lower())
+                pprev, prev, prev_loc, prev_key = prev, text, loc, key
+                named.update(p.lower() for p in prods if re.search(r'Tata\s+Communications\s+' + re.escape(p) + r'(?!\w)', text, re.I))
                 for a, b, new, kind, info, old_full, head in edits:
                     if a < skip: continue  # already handled as the second line of a split edit
                     if protected or LEGAL.search(text):
                         add('P', (pno, loc, old_full, old_full, 'PROTECTED', 'customer quote or legal text: kept as source', 'rules/01', 'Protected')); continue
+                    # a name inside a link (secure-cloud-backup 2026-12-07: ".../vayu-cloud-for-enterprise/...") is a URL: protected
+                    # by golden rule 2, never a client question; a renamed path would break the link
+                    if any(u.start() < b and a < u.end() for u in re.finditer(r'(?:https?://|www\.)\S+|\S*/\S*/\S*', text)):
+                        add('P', (pno, loc, old_full, old_full, 'PROTECTED', 'inside a URL: kept as source', 'CLAUDE.md golden rule 2', 'Protected')); continue
                     if kind in ('rule', 'CHANGE'):
                         rule = kind == 'rule'
                         pre = 'L' if rule and info['type'] in ('LANGUAGE', 'CLASSIFICATION') else 'N'
                         cells = (info['type'] if rule else 'PRODUCT-NAME',
-                                 info['why'] if rule else 'name map CHANGE' + (f" ({info['why']})" if info['why'] else ''),
+                                 (info['why'] if rule else 'name map CHANGE' + (f" ({info['why']})" if info['why'] else ''))
+                                 + ('; named earlier in the document: Tata Communications once per document (user 2026-12-07)' if old_full in turned else ''),
                                  info['source'] if rule else info['ref'], 'Approved')
                         # this line's part stays as it is ("Tata" / "Communications’ Vayu Cloud"): edit the next line only,
                         # or the first line grows into the photo and the second keeps a stray word (kotak p1 title)
                         if head and new.startswith(text[a:b] + ' '):
-                            add(pre, (pno, f'P{pno}.L{li + 1}', head, new[b - a + 1:]) + cells)
-                            next_skip = len(head); continue
+                            add(pre, (pno, nloc, head, new[b - a + 1:]) + cells)
+                            skips[nkey] = len(head); continue
+                        # "Tata Communications Kaleyra™" / "CPaaS" -> the next line already reads the end of the new name: only
+                        # this line's part changes (cars24 cover 2026-12-07: "CPaaS" moved up, line 2 left empty)
+                        if head and (new == head.strip() or new.endswith(' ' + head.strip())):
+                            add(pre, (pno, loc, text[a:b], new[:len(new) - len(head.strip())].rstrip()) + cells); continue
+                        # the name fills both lines (a two-line label, ushering p3 cloud): the new name goes over the same two
+                        # lines, split at the word break nearest the old split, so line 1 does not grow out of its shape
+                        if head and text[a:b] == text.strip() and head == nxt.strip() and ' ' in new:
+                            cut = len(text[a:b]) * len(new) / len(old_full)
+                            sp = min((m.start() for m in re.finditer(' ', new)), key=lambda s: abs(s - cut))
+                            add(pre, (pno, loc, text[a:b], new[:sp]) + cells)
+                            add(pre, (pno, nloc, head, new[sp + 1:]) + cells)
+                            skips[nkey] = len(head); continue
                         rid = add(pre, (pno, loc, text[a:b], new) + cells)
                         if head:
-                            add(pre, (pno, f'P{pno}.L{li + 1}', head, '', cells[0], f'rest of {rid}: "{old_full}" runs over two lines') + cells[2:], 'b')
-                            next_skip = len(head)
+                            add(pre, (pno, nloc, head, '', cells[0], f'rest of {rid}: "{old_full}" runs over two lines') + cells[2:], 'b')
+                            skips[nkey] = len(head)
                     else:
                         rid = add('F', (pno, loc, old_full, old_full, 'PRODUCT-NAME',
                                         f'name map FLAG, proposed "{new}"' if kind == 'FLAG' else 'legacy sub-brand, no rule',
                                         info['ref'] if info else 'rules/01', 'Flagged'))
+                        if head: skips[nkey] = len(head)
                         questions.append((rid, f'Rename "{old_full}" (p{pno}: "{text.strip()[:80]}")' +
                                           (f' to "{info["new"]}"?' if kind == 'FLAG' else '? No rule covers it.')))
                 # portal R-3.2 abbreviations with no rule: ask once instead of letting every build fail on them
@@ -204,7 +334,6 @@ def build(pdf, rules, names):
                     if any(r[1] == pno and m[1] in r[3] for r in rows): continue
                     rid = add('F', (pno, loc, m[1], m[1], 'PRODUCT-NAME', 'abbreviation the portal forbids (R-3.2), no rule', 'portal R-3.2', 'Flagged'))
                     questions.append((rid, f'The portal forbids the abbreviation "{m[1]}" (p{pno}: "{text.strip()[:80]}"). Remove it, spell it out, or keep it?'))
-                skip = next_skip
     return doc, rows, questions
 
 
@@ -242,6 +371,8 @@ def selftest():
     assert ed('transitioned to IZO™-WAN, a cloud') == [('IZO™', 'IZO™', '')] or True  # hyphen-attached: Flagged, no rule
     assert quote_block(['Tata Communications MPLS and', 'happy to say.', '-Ivan Moronta, Manager, Archroma'])
     assert not quote_block(['A purpose-built multi-layer architecture', 'single platform.'])
+    assert not quote_block(['Tata Communications Vayu Cloud Service Availability Target (“Service', 'Availability Target” or “SLT”)'])
+    assert quote_block(['“Tata Communications helped us scale our platform quickly and safely.”'])
 
 
 if __name__ == '__main__':

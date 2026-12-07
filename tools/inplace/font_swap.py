@@ -5,12 +5,12 @@ each line keeps its alignment (left: same start; centred: same centre; right: sa
 spare width goes into the word gaps). Words the source set apart (tab-like gaps) keep their own start.
 Old glyphs are removed with thin per-span redaction strips (text only: graphics and images untouched), then redrawn.
 
-  python -P -E tools/inplace/font_swap.py <in.pdf> <out.pdf>
+  python -P -E tools/inplace/font_swap.py <in.pdf> <out.pdf> [pages, e.g. 4,7]
 """
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
 import pymupdf
-from text_edit import FILES, band, fix_hyphens, redact_keep_links
+from text_edit import FILES, LINK_KEYS, band, fix_hyphens, redact_keep_links
 from recolor import TOK
 
 SYMBOL = ('symbol', 'dingbat', 'wingding')
@@ -21,14 +21,145 @@ _F = {}
 def treb(span):
     """(fontfile, resource name, Font) of the Trebuchet style that replaces this span's font."""
     n = span['font'].split('+')[-1].lower()
-    bold = bool(span['flags'] & 16) or any(w in n for w in ('bold', 'black', 'heavy', 'medium', 'semibold', 'demi'))
+    bold = span.get('_bold', False) or bool(span['flags'] & 16) or any(w in n for w in ('bold', 'black', 'heavy', 'medium', 'semibold', 'demi'))
     italic = bool(span['flags'] & 2) or 'italic' in n or 'oblique' in n
     stem = {(0, 0): 'trebuc', (1, 0): 'trebucbd', (0, 1): 'trebucit', (1, 1): 'trebucbi'}[(bold, italic)]
     if stem not in _F: _F[stem] = (FILES[stem], 'S' + stem, pymupdf.Font(fontfile=FILES[stem]))   # own name: text_edit's 'F..' is subset
     return _F[stem]
 
 
-def keep(span): return any(k in span['font'].lower() for k in KEEP)
+READABLE = set(map(chr, range(32, 127))) | set('’‘“”–—•…®™©°€£₹·×  \n\t')
+
+
+def type3(span): return span['font'].startswith('Type3')
+
+
+def icon(span):
+    """A Type3 span with a code that is no letter (from-contact p4: the numbered-heading badges read "åê"): an icon
+    glyph, drawn as the source draws it."""
+    return type3(span) and any(c['c'] not in READABLE for c in span['chars'])
+
+
+def keep(span):
+    # Type3 text (Figma exports, user 2026-12-07 "the font needs to be trebuchet") is re-set like any other font: its
+    # ToUnicode is clean, only icon glyphs stay. MuPDF can't redact Type3 text: strip_type3 takes it out of the streams
+    return icon(span) or (not type3(span) and any(k in span['font'].lower() for k in KEEP))
+
+
+def to_unicode(doc, fx):
+    """{code: str} from a simple font's ToUnicode CMap (bfchar and bfrange)."""
+    t, v = doc.xref_get_key(fx, 'ToUnicode')
+    if t != 'xref': return {}
+    cm = doc.xref_stream(int(v.split()[0])).decode('latin-1'); out = {}
+    u = lambda h: bytes.fromhex(h).decode('utf-16-be', 'replace')
+    for blk in re.findall(r'beginbfchar(.*?)endbfchar', cm, re.S):
+        for a, b in re.findall(r'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>', blk): out[int(a, 16)] = u(b)
+    for blk in re.findall(r'beginbfrange(.*?)endbfrange', cm, re.S):
+        for a, b, c in re.findall(r'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]+>|\[[^\]]*\])', blk):
+            lo, hi = int(a, 16), int(b, 16)
+            if c.startswith('<'):
+                base = int(c[1:-1], 16)
+                for k in range(lo, hi + 1): out[k] = chr(base + k - lo)
+            else:
+                for k, h in zip(range(lo, hi + 1), re.findall(r'<([0-9A-Fa-f]+)>', c)): out[k] = u(h)
+    return out
+
+
+def pdf_string(tok):
+    """Bytes of a PDF literal (...) or hex <...> string token."""
+    if tok.startswith(b'<'):
+        h = re.sub(rb'\s', b'', tok[1:-1]); return bytes.fromhex((h + b'0' * (len(h) % 2)).decode())
+    out, i, t = bytearray(), 0, tok[1:-1]
+    esc = {ord('n'): 10, ord('r'): 13, ord('t'): 9, ord('b'): 8, ord('f'): 12}
+    while i < len(t):
+        c = t[i]
+        if c == 92 and i + 1 < len(t):
+            n = t[i + 1]
+            if 48 <= n <= 55:
+                j = i + 1
+                while j < len(t) and j < i + 4 and 48 <= t[j] <= 55: j += 1
+                out.append(int(t[i + 1:j], 8) & 255); i = j; continue
+            if n in (10, 13): i += 2; continue
+            out.append(esc.get(n, n)); i += 2; continue
+        out.append(c); i += 1
+    return bytes(out)
+
+
+def strip_type3(doc, page):
+    """Remove the text shown in Type3 fonts from the page and its forms, except runs with an icon code. -> runs removed."""
+    owners = [(page.xref, page.get_contents())]
+    owners += [(x[0], [x[0]]) for x in page.get_xobjects() if doc.xref_get_key(x[0], 'Subtype')[1] == '/Form']
+    n = 0
+    for owner, streams in owners:
+        t, v = doc.xref_get_key(owner, 'Resources/Font')
+        src = doc.xref_object(int(v.split()[0])) if t == 'xref' else v if t == 'dict' else ''
+        t3 = {}
+        for name, fx in re.findall(r'/([^\s/<>\[\]]+)\s+(\d+)\s+0\s+R', src or ''):
+            if doc.xref_get_key(int(fx), 'Subtype')[1] == '/Type3':
+                tu = to_unicode(doc, int(fx))   # a code with no ToUnicode entry is an icon too (from-contact p4 badges)
+                t3[name.encode()] = {k for k in range(256) if k not in tu or any(c not in READABLE for c in tu[k])}
+        if not t3: continue
+        for x in streams:
+            data = doc.xref_stream(x); out, ops, font, stack, k = [], [], None, [], 0
+            for m in TOK.finditer(data):
+                kind, tok = m.lastgroup, m.group()
+                if kind in ('ws', 'com'): (ops if ops else out).append(tok); continue
+                if kind != 'op': ops.append(tok); continue
+                if tok == b'BI': out += ops + [tok, data[m.end():]]; ops = []; break
+                if tok == b'q': stack.append(font)
+                elif tok == b'Q': font = stack.pop() if stack else None
+                elif tok == b'Tf': font = next((t_[1:] for t_ in ops if t_.startswith(b'/')), font)
+                if tok in (b'Tj', b'TJ', b"'", b'"') and font in t3 and \
+                        not any(c in t3[font] for t_ in ops if t_[:1] in (b'(', b'<') for c in pdf_string(t_)):
+                    k += 1; out.append(b' T* ' if tok in (b"'", b'"') else b' ')
+                else: out += ops + [tok]
+                ops = []
+            if k: doc.update_stream(x, b''.join(out + ops)); n += k
+    return n
+
+
+def outline_boxes(raw):
+    """Redaction boxes for Type3 text blocks. Figma exports draw the visible text twice: Type3 text plus the same words
+    as vector outlines (from-contact p4: one #717171 path of 7317 segments per paragraph), so the outlines must go too.
+    A box per block (no icon in it) and per line (its non-icon spans, starting after an icon badge): redaction with
+    LINE_ART_REMOVE_IF_COVERED removes only paths wholly inside a box, so bands, cards and photos stay."""
+    out = []
+    for b in raw:
+        lines = b.get('lines', [])
+        if not any(type3(sp) and sp['chars'] and not icon(sp) for l in lines for sp in l['spans']): continue
+        ic = [pymupdf.Rect(sp['bbox']) for l in lines for sp in l['spans'] if sp['chars'] and icon(sp)]
+        if not ic: out.append(pymupdf.Rect(b['bbox']) + (-3, -2, 2, 2))
+        for l in lines:
+            sp = [x for x in l['spans'] if x['chars'] and not icon(x)]
+            if not sp: continue
+            r = pymupdf.Rect(sp[0]['bbox'])
+            for x in sp[1:]: r |= x['bbox']
+            r += (-3, -2, 2, 2)
+            for i in ic:   # never into the badge left of the words: its outline is the badge itself
+                if i.y0 < r.y1 and r.y0 < i.y1 and i.x1 <= sp[0]['bbox'][0] + 0.5: r.x0 = max(r.x0, i.x1 + 0.2)
+            out.append(r)
+    return out
+
+
+def weigh(page, spans):
+    """Type3 names carry no weight and Type3 text no real colour (the visible words are the outline copy): bold = mean
+    stroke thickness >= 0.085 em (from-contact p4: body 0.067, headings 0.10); colour = the most common ink colour
+    (exact: the recoloured outline fill). Sets span['_bold'] and span['color']."""
+    import numpy as np
+    if not spans: return
+    z = 4; pix = page.get_pixmap(dpi=72 * z)
+    rgb = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[..., :3]
+    a = rgb.astype(np.int32) @ np.array([299, 587, 114]) // 1000
+    for sp in spans:
+        x0, y0, x1, y1 = (int(v * z) for v in sp['bbox']); c = a[max(0, y0):y1, max(0, x0):x1]
+        if c.size == 0: sp['_bold'] = False; continue
+        m = (np.abs(c - np.median(c)) > 80)
+        per = np.abs(np.diff(m.astype(np.int8), axis=0)).sum() + np.abs(np.diff(m.astype(np.int8), axis=1)).sum()
+        sp['_bold'] = bool(2 * m.sum() / max(per, 1) / (sp['size'] * z) >= 0.08)
+        if m.any():
+            px = rgb[max(0, y0):y1, max(0, x0):x1][m].astype(np.int64)
+            k, n = np.unique(px[:, 0] << 16 | px[:, 1] << 8 | px[:, 2], return_counts=True)
+            sp['color'] = int(k[n.argmax()])
 
 
 def symbol(span): return any(k in span['font'].lower() for k in SYMBOL)
@@ -47,8 +178,9 @@ def alignment(lines, i, shapes):
         if max(a) - min(a) < 1.5:
             # justified: word gaps differ from line to line (ragged text has the natural gap everywhere; line ends
             # that happen to line up in a narrow column are not justification: whitepaper p3)
-            g = [sum(x) / len(x) for x in map(gaps, lines[:-1]) if x]
-            if i < len(lines) - 1 and abs(x1 - max(b)) < 1.5 and len(g) >= 2 and max(g) > 1.15 * min(g) + 0.1:
+            # in ems: a 30 pt title above a 24 pt subtitle has wider gaps in points, not justification (gen-ai p1)
+            g = [sum(x) / len(x) / max(sp['size'] for sp in l['spans']) for l in lines[:-1] for x in [gaps(l)] if x]
+            if i < len(lines) - 1 and abs(x1 - max(b)) < 1.5 and len(g) >= 2 and max(g) > 1.15 * min(g) + 0.01:
                 return 'justify'
             return 'left'
         c = [(p + q) / 2 for p, q in zip(a, b)]
@@ -88,7 +220,12 @@ def words_of(line):
     return out, pre
 
 
-def wlen(w): return sum(glyph_font(s, ch)[2].text_length(ch, s['size']) for ch, _, s in w)
+# characters Trebuchet (and the Segoe fallback) has no glyph for -> the same-looking one (Cavell 2026-12-07: the
+# non-breaking hyphen U+2011 came out as '.', "in.depth")
+SUB = str.maketrans({'‑': '-', '‐': '-'})
+
+
+def wlen(w): return sum(glyph_font(s, ch.translate(SUB))[2].text_length(ch.translate(SUB), s['size']) for ch, _, s in w)
 
 
 def plan_line(line, how):
@@ -143,7 +280,7 @@ def draw_word(page, x, w):
                          fill_opacity=rs.get('alpha', 255) / 255)
         return x + fo.text_length(run, rs['size'])
     for ch, o, s in w:   # one insert per run of same style and font (a superscript keeps its own raised baseline)
-        f = glyph_font(s, ch)
+        ch = ch.translate(SUB); f = glyph_font(s, ch)
         if s is not rs or f is not rf:
             x = flush(x); run, rs, rf, ry = '', s, f, o[1]
         run += ch
@@ -152,10 +289,18 @@ def draw_word(page, x, w):
 
 def swap_page(page):
     shapes = [d['rect'] for d in page.get_drawings() if d['rect'].get_area() < 0.25 * page.rect.get_area()]
-    todo, strips, frags = [], [], []
-    for b in page.get_text('rawdict')['blocks']:
+    todo, strips, frags, vert = [], [], [], []
+    raw = page.get_text('rawdict')['blocks']
+    weigh(page, [sp for b in raw for l in b.get('lines', []) for sp in l['spans'] if type3(sp) and sp['chars']])
+    t3boxes = outline_boxes(raw)   # before icon spans are dropped from the lines below
+    for b in raw:
         lines = [l for l in b.get('lines', []) if l['spans'] and any(s['chars'] for s in l['spans'])]
+        # icon glyphs of a Type3 line stay where they are: the line is planned without them (their gap is kept)
+        for l in lines:
+            if any(icon(sp) for sp in l['spans']): l['spans'] = [sp for sp in l['spans'] if not icon(sp)] or l['spans']
         frags += [(lines, i, dict(ln)) for i, ln in enumerate(lines) if abs(ln['dir'][1]) <= 0.01]
+        # vertical labels (build-vs-partner p3 "AGENT LAYER" 2026-12-07 stayed Gotham): re-set along their own direction
+        vert += [ln for ln in lines if abs(ln['dir'][0]) <= 0.01 and not any(keep(sp) or foreign(sp) for sp in ln['spans'] if sp['chars'])]
     # one visual line split over blocks (an earlier text edit redrew its tail): join it, or the swapped head
     # shrinks and leaves a gap before the tail (whitepaper p5 "backbone,      Core Connectivity")
     frags0 = list(frags)
@@ -178,13 +323,34 @@ def swap_page(page):
             continue   # shortcut: lines mixing a symbol font are left as they are; split them when a PDF has one
         todo.append(plan_line(ln, alignment(lines, i, shapes)))
         strips += [band(s['bbox'][0] - 0.2, s['bbox'][2] + 0.2, s) for s in ln['spans'] if s['chars']]
-    if not todo: return 0, 0
+    strips += [pymupdf.Rect(sp['bbox']) + (-0.2, -0.2, 0.2, 0.2) for ln in vert for sp in ln['spans'] if sp['chars']]
+    if not todo and not vert: return 0, 0
+    if t3boxes:   # Type3 text and its outline copy: a pass of its own (thin strips must never remove line art)
+        for r in t3boxes: page.add_redact_annot(r, fill=False)
+        redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
+                          text=pymupdf.PDF_REDACT_TEXT_REMOVE)
     for r in strips: page.add_redact_annot(r, fill=False)
     redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
            text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    if any(type3(sp) for ws in todo for _, w in ws for _c, _o, sp in w) or any(type3(sp) for ln in vert for sp in ln['spans']):
+        print(f'  p{page.number + 1}: {strip_type3(page.parent, page)} Type3 text run(s) removed')
     tried = {(round(o[0]), round(o[1]), ch) for words in todo for _, w in words for ch, o, _s in w}
     left = {(round(o[0]), round(o[1]), c) for c, o in old_chars(page)} & tried
     n = 0
+    for ln in vert:
+        up = ln['dir'][1] < 0; o = None
+        # Trebuchet runs shorter: keep the label's centre (a label on a column edge is centred on it)
+        W = sum(glyph_font(sp, 'a')[2].text_length(''.join(c['c'] for c in sp['chars']), sp['size']) for sp in ln['spans'])
+        shift = (pymupdf.Rect(ln['bbox']).height - W) / 2
+        for sp in ln['spans']:
+            t = ''.join(c['c'] for c in sp['chars']).translate(SUB)
+            if not t: continue
+            if o is None: o0 = sp['chars'][0]['origin']; o = (o0[0], o0[1] - shift) if up else (o0[0], o0[1] + shift)
+            ff, fname, fo = glyph_font(sp, t.strip()[:1] or ' ')
+            col = tuple(((sp['color'] >> sh) & 255) / 255 for sh in (16, 8, 0))
+            page.insert_text(o, t, fontsize=sp['size'], fontfile=ff, fontname=fname, color=col, rotate=90 if up else 270)
+            w = fo.text_length(t, sp['size']); o = (o[0], o[1] - w) if up else (o[0], o[1] + w)
+        n += 1
     for words in todo:
         if any((round(o[0]), round(o[1]), ch) in left for _, w in words for ch, o, _s in w):
             continue   # its glyphs are still there (e.g. inside a form the redaction did not reach): never draw twice
@@ -223,16 +389,30 @@ def drop_undefined(data, have):
     return b''.join(out + ops), n
 
 
-def main(src, dst):
+def main(src, dst, pages=None):
+    """pages: "4,7" = only those pages (run.sh/triage: the pages whose edits hit a font with no installed file; a
+    full early swap re-wrapped paragraphs elsewhere, vayu-edge-brief p6 2026-12-07)"""
     doc = pymupdf.open(src)
     tot, left = 0, 0
+    only = {int(p) for p in pages.split(',') if p} if pages else None
+    saved = {page.number: page.get_links() for page in doc}
     for page in doc:
+        if only and page.number + 1 not in only: continue
         have = {f[4].encode() for f in page.get_fonts()}
         for x in page.get_contents():
             new, k = drop_undefined(doc.xref_stream(x), have)
             if k: doc.update_stream(x, new); print(f'  p{page.number + 1}: {k} text run(s) in an undefined font removed')
         n, l = swap_page(page); tot += n; left += l
         if l: print(f'  p{page.number + 1}: {l} glyph(s) in a non-brand font could not be removed: left as they are')
+    # links back on fresh Page objects: two redaction passes on one page (Type3 boxes, then strips) lost the second
+    # pass's links on the stale page (banca-widiba p11 2026-12-07: both tatacommunications.com links)
+    page = None
+    key = lambda l: (l.get('uri'), l.get('page'), tuple(round(v, 1) for v in l['from']))
+    for pno, links in saved.items():
+        pg = doc[pno]; have = {key(l) for l in pg.get_links()}
+        for l in links:
+            if key(l) not in have: pg.insert_link({k: v for k, v in l.items() if k in LINK_KEYS}); have.add(key(l))
+        pg = None
     doc.subset_fonts(); fix_hyphens(doc)
     doc.save(dst, garbage=3, deflate=True)
     print(f'font swap: {tot} line(s) re-set in Trebuchet MS -> {dst}')
@@ -241,12 +421,14 @@ def main(src, dst):
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     L = lambda xs: {'bbox': (xs[0], 0, xs[1], 10)}
-    C = lambda x0, g: {'chars': [{'c': 'a', 'origin': (x0, 0), 'bbox': (x0, 0, x0 + 5, 9)}, {'c': ' '},
+    C = lambda x0, g: {'size': 10, 'chars': [{'c': 'a', 'origin': (x0, 0), 'bbox': (x0, 0, x0 + 5, 9)}, {'c': ' '},
                                  {'c': 'b', 'origin': (x0 + 5 + g, 0), 'bbox': (0, 0, 0, 0)}]}
     J = lambda xs, g: {'bbox': (xs[0], 0, xs[1], 10), 'spans': [C(xs[0], g)]}
     assert alignment([J((10, 100), 3), J((10, 100), 3), J((10, 60), 3)], 0, []) == 'left'      # ends line up by chance
     assert alignment([J((10, 100), 3), J((10, 100), 5), J((10, 60), 3)], 0, []) == 'justify'
     assert alignment([L((20, 80)), L((30, 70))], 0, []) == 'center'
+    T = lambda xs, g, sz: {'bbox': (xs[0], 0, xs[1], 10), 'spans': [dict(C(xs[0], g), size=sz)]}
+    assert alignment([T((10, 100), 7.5, 30), T((10, 100), 6, 24), T((10, 60), 6, 24)], 1, []) == 'left'   # gen-ai p1 title + subtitle
     assert drop_undefined(b'BT /F1 9 Tf (a) Tj /T1_0 1 Tf [(..)] TJ (b) Tj ET', {b'F1'}) == (b'BT /F1 9 Tf (a) Tj /T1_0 1 Tf     ET', 2)
     assert drop_undefined(b'q /F1 9 Tf Q (a) Tj', {b'F1'})[1] == 0   # no font set: left alone
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])

@@ -20,6 +20,7 @@ Optional keys (absent = old behaviour):
         content drawn before any colour operator (PDF default black) counts as #000000 for the maps on those pages
         (the page streams are merged first; forms inherit the page's colour where they set none).
   "keep_boxes": [[page, [x0,y0,x1,y1]], ...]
+  "fill_boxes": [[page, [x0,y0,x1,y1], {"#FF8536": "#144CA7"}], ...]   # a fill mapped only for paths starting in the box
         a filled path whose first point lies in a box (page points, y down) keeps its source fill colour: a logo that
         shares its colour with artwork that is recoloured (Vayu logo in the old orange; user: logos keep their colours).
 Colours not in a map stay as they are (logos: just leave their colours out of the map).
@@ -52,6 +53,7 @@ class Mapper:
         self.hits, self.unmapped = {}, {}
         self.implicit = cfg.get('implicit_black', False)
         self.keep_boxes = [(p, pymupdf.Rect(b)) for p, b in cfg.get('keep_boxes', [])]
+        self.fill_boxes = [(p, pymupdf.Rect(b), {tuple(hexrgb(k)): v.upper() for k, v in m.items()}) for p, b, m in cfg.get('fill_boxes', [])]
         self.regions = [dict(r, maps={k: [(hexrgb(a), b.upper()) for a, b in r.get(k, {}).items()]
                                       for k in ('text', 'text_dark')}) for r in cfg.get('regions', [])]
 
@@ -153,7 +155,11 @@ def label_overrides(data, M):
         if n < 3: continue
         ma, mb = (hexrgb(M.look('fill', hexrgb(h), quiet=True) or h) for h in (a, b))
         if contrast(hexrgb(a), hexrgb(b)) >= 3 and contrast(ma, mb) < 3:
-            out[a], out[b] = '#FFFFFF', '#003080'
+            # white letters (red box -> Azure): the box goes Cobalt; white stays white. Turning white Royal turned every
+            # white shape of the stream Royal (enhancing p15 2026-12-07: a speech bubble went navy under black text)
+            if sum(hexrgb(b)) >= 3 * 242: out[a] = "#144CA7"
+            elif sum(hexrgb(a)) >= 3 * 242: out[b] = "#144CA7"
+            else: out[a], out[b] = '#FFFFFF', '#003080'
     return out
 
 
@@ -244,7 +250,12 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
                 fdata = ctx.doc.xref_stream(fx)
                 ffonts = (res_names(ctx.doc, fx, 'Font') or fonts) if M.regions else None
                 FM = Mapper({**M0.cfg, 'fill': {**M0.forms[str(fx)], **{k: v for k, v in M0.cfg.get('fill', {}).items() if k not in M0.forms[str(fx)]}}}) if str(fx) in M0.forms else M0   # form entries first (tolerance)
-                fnew = rewrite(fdata, FM, ctx, mul(fmat, ctm), done, ffonts, fill_src if M.implicit else None)
+                # names in the form's own resources: a form inside a form (design.py move: the moved box is a page
+                # snapshot wrapped twice) was otherwise recoloured unplaced, without its position (Burjeel p5 2026-12-07:
+                # contrast_fix's region for the moved "Transform Now" never matched)
+                outer = ctx.forms; ctx.forms = {**outer, **form_names(ctx.doc, fx)}
+                try: fnew = rewrite(fdata, FM, ctx, mul(fmat, ctm), done, ffonts, fill_src if M.implicit else None)
+                finally: ctx.forms = outer
                 if fnew != fdata: ctx.doc.update_stream(fx, fnew)
         rgb = rgb_of(tok, nums) if all(k == 'num' for k, _ in operands) else None
         if tok in (b'sc', b'scn', b'SC', b'SCN') and len(nums) == 1 and ctx and cspace[tok in (b'SC', b'SCN')] in getattr(ctx, 'reg', ()):
@@ -280,6 +291,15 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
                 glue(out)
                 # the source operator itself: CMYK rounded to bytes and back drifts a step (#3D85C6 -> old #3D86C6, pitti logo)
                 out.append((fill_raw + b' ' if fill_raw else b'%.4f %.4f %.4f rg ' % tuple(v / 255 for v in fill_src)) + tok + (b' ' + op_for(cur, False) if cur else b''))
+                operands = []; continue
+            # a fill mapped inside a box only (evolving p7 2026-12-07: orange bullets; the same orange stays in the art)
+            hit = pt and ctx and M.fill_boxes and fill_src is not None and tok != b'n' and next((m for p, r, m in M.fill_boxes
+                  if p == ctx.pno and r.contains(pymupdf.Point(ctx.point(pt)))), None)
+            new = hit and next((v for k, v in hit.items() if all(abs(x - y) <= M.tol for x, y in zip(k, fill_src))), None)
+            if new:
+                cur = M.look('fill', fill_src, quiet=True)
+                glue(out)
+                out.append(op_for(new, False) + b' ' + tok + b' ' + (op_for(cur, False) if cur else b'%.4f %.4f %.4f rg' % tuple(v / 255 for v in fill_src)))
                 operands = []; continue
         if emitted: glue(out)
         out.append((emitted if emitted else (raw_operands + b' ' + tok if raw_operands else tok)))
@@ -430,8 +450,8 @@ def recolour(doc, M, bgs, cfg):
     done = set()
     for page in doc:
         ctx = Ctx(page, bgs[page.number], form_names(doc, page.xref)); ctx.doc = doc
-        # nested forms: let every form also resolve its own XObjects
-        for x in list(ctx.forms.values()): ctx.forms.update(form_names(doc, x))
+        # nested forms resolve their own XObjects in rewrite (a flat merge here let a nested /Fm1 replace the page's /Fm1:
+        # Burjeel p5 2026-12-07, design.py move snapshots are all /Fm1 /Fm2)
         imp = M.implicit is True or page.number + 1 in (M.implicit or ())
         # one stream: the default black is known where each part starts, and a q/cm/BT in one stream still holds in
         # the next (split streams cut mid-path: a cm lost there put the dark-background sample 30pt off, secure-ai p1)

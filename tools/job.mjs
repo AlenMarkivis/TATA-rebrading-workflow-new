@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
 // caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
 // was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, minPerPage: 3, builderTurns: 10, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -62,7 +62,7 @@ async function agent(job, role, task, { model, tools, turns }) {
   if (LIMIT) throw Object.assign(new Error(LIMIT), { pause: true });
   const used = job.meta.tokens_total || 0;
   if (used >= CFG.tokenCap) throw Object.assign(new Error(`token cap ${CFG.tokenCap / 1e6}M reached (${(used / 1e6).toFixed(2)}M)`), { escalate: true });
-  const mins = (Date.now() - Date.parse(job.meta.started || job.meta.created)) / 60000, budget = CFG.minPerPage * Math.max(1, job.meta.pages.length);
+  const mins = (Date.now() - Date.parse(job.meta.started || job.meta.created)) / 60000, budget = Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length);
   if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
   // the user's notes for this PDF (<pdf>.notes.md beside the source), given to every role
   const notes = read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md'));
@@ -111,20 +111,30 @@ async function stage(job, name, fn) {
 }
 
 // ---------- intake (scripts only)
+const FINISHED = ['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'];
 async function intake(pdf, opts) {
-  const slug = path.basename(pdf, '.pdf').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(pdf)).digest('hex');
+  const rules = crypto.createHash('sha256').update(read(path.join(ROOT, 'rules/auto-rules.json'))).digest('hex').slice(0, 12);
+  let slug = (opts.regress ? 'regress-' : '') + path.basename(pdf, '.pdf').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  let old = readJ(path.join(JOBS, slug, 'job.json'));
+  const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+  // another PDF whose name shares the first 60 letters gets its own folder (review 2026-12-07: --fresh deleted the other's files)
+  if (old?.source && old.source.sha256 !== sha && !same(old.source.path, pdf)) { slug = `${slug.slice(0, 51)}-${sha.slice(0, 8)}`; old = readJ(path.join(JOBS, slug, 'job.json')); }
   const dir = path.join(JOBS, slug);
-  let old = readJ(path.join(dir, 'job.json'));
+  // an unfinished job resumes only on the source and rules it started with: its finished stages describe that input
+  const stale = old && !FINISHED.includes(old.state) && old.state !== 'scripts-only' && (old.source?.sha256 !== sha || old.rule_set !== rules);
+  if (stale) console.log(`${slug}: the source PDF or the rules changed since this job started; it starts again from intake`);
+  const changed = !!old && old.source?.sha256 !== sha;
   // a fresh start is the pipeline's job, never a hand reset (FIX-PLAN item 11): --fresh, or a scripts-only trial
   // followed by a full run (its stages skipped the agents, so they must run again)
-  if (fs.existsSync(dir) && (opts.fresh || (old?.scripts_only && !opts.scriptsOnly))) { fs.rmSync(dir, { recursive: true, force: true }); old = null; }
-  const job = { slug, dir, meta: old };
+  if (fs.existsSync(dir) && (opts.fresh || opts.regress || stale || (old?.scripts_only && !opts.scriptsOnly))) { fs.rmSync(dir, { recursive: true, force: true }); old = null; }
+  const job = { slug, dir, meta: old, changed: changed && !!old };
   if (!job.meta) {
     const t0 = Date.now();
     if (!fs.existsSync(dir)) { const r = await sh('node', ['tools/new-job.mjs', pdf, slug]); if (r.code) throw new Error(`new-job failed: ${r.err || r.out}`); }
     for (const d of ['02-inplace', '05-qa', 'logs']) fs.mkdirSync(path.join(dir, d), { recursive: true });
-    job.meta = { slug, source: { path: pdf, sha256: crypto.createHash('sha256').update(fs.readFileSync(pdf)).digest('hex') }, created: new Date().toISOString(),
-      colour_scope: opts.colourScope, redesign: opts.redesign, features: { levels: {} }, rule_set: crypto.createHash('sha256').update(read(path.join(ROOT, 'rules/auto-rules.json'))).digest('hex').slice(0, 12),
+    job.meta = { slug, source: { path: pdf, sha256: sha }, created: new Date().toISOString(),
+      colour_scope: opts.colourScope, redesign: opts.redesign, features: { levels: {} }, rule_set: rules,
       state: 'running', stages: {}, repairs: { gate: 0, qa: 0 }, calls: [], tokens_total: 0, version: null, pages: [], scripts_only: !!opts.scriptsOnly };
     save(job);
     const steps = [['tools/inplace/automap.py', dir, '--force'], ['tools/inplace/grammar_scan.py', dir], ['tools/inplace/automap_colours.py', dir],
@@ -154,6 +164,9 @@ async function finalPdf(job, v) {
 }
 async function check(job, v) {
   const { pdf, qa } = await finalPdf(job, v);
+  // a crashed build leaves no PDF: stop here, so the stale gates of the last build are not read as this one's and the
+  // last good build stays the final one (Cavell/retail 2026-12-07: tidy then deleted v1 and nothing was delivered)
+  if (!fs.existsSync(pdf)) throw Object.assign(new Error(`${v}: the build made no PDF (a script crashed: see logs/coordinator.log)`), { escalate: true });
   if (pdf.includes('04-assembly')) await py('tools/inplace/qa.py', job.dir, pdf, qa);
   await py('tools/gates.py', job.dir, pdf, qa);
   await py('tools/packet.py', job.dir, pdf, qa);
@@ -218,8 +231,20 @@ async function runJob(job) {
       } else log(job, 'advisor skipped: no open decisions');
       // the user's answers (<pdf>.answers.json beside the source) win over the advisor's plan
       const ans = readJ(job.meta.source.path.replace(/\.pdf$/i, '.answers.json'), {});
+      {   // standing user rules found by the scripts, not the advisor's call (user 2026-12-05: Bajaj grey boxes came back
+          // when the advisor emptied drop_shadows): shadows, grid textures, blended photos; answers.json can still override
+        const p = readJ(planF); p.design = p.design || {};
+        for (const k of ['drop_shadows', 'remove_images', 'remove_logo', 'grid_paths']) p.design[k] = [...new Map([...(p.design[k] || []), ...(design[k] || [])].map((v) => [JSON.stringify(v), v])).values()];
+        p.design.remove = [...new Map([...(p.design.remove || []), ...(design.icon_tiles || [])].map((v) => [JSON.stringify(v), v])).values()];   // icon tiles: removed whole
+        if (!(p.design.move || []).length && (design.move || []).length) p.design.move = design.move;   // bullets + button on the paragraph edge
+        if (design.unblend_photos) p.design.unblend_photos = true;
+        writeJ(planF, p);
+      }
       if (ans.colours || ans.design) {   // design: the user's layout settings (Bajaj 2026-12-04 "align the CTA left": move)
-        const p = readJ(planF); p.colours = { ...p.colours, ...(ans.colours || {}) }; p.design = { ...(p.design || {}), ...(ans.design || {}) }; writeJ(planF, p);
+        const p = readJ(planF); p.colours = { ...p.colours, ...(ans.colours || {}) }; p.design = p.design || {};
+        // a list is added to the scripts' finds, not instead (a "remove" answer must not drop the scripts' icon tiles)
+        for (const [k, v] of Object.entries(ans.design || {})) p.design[k] = Array.isArray(v) && Array.isArray(p.design[k]) ? [...new Map([...p.design[k], ...v].map((x) => [JSON.stringify(x), x])).values()] : v;
+        writeJ(planF, p);
       }
       const a = await py('tools/plan_apply.py', 'plan', J); log(job, a.out.trim() || a.err.trim());
       if (ans.colours || ans.rows) {   // answered: Flagged rows become Approved, their questions (and colour questions) are closed
@@ -227,7 +252,8 @@ async function runJob(job) {
         const md = read(cf).split('\n').map((l) => {   // F- rows come before the Q- rows that point at them
           const c = l.split('|').map((x) => x.trim());
           // a Protected row the user says is not a quote (kotak 2026-12-04: italic narrative auto-protected) is answered the same way
-          if (/^[FP]-\d+$/.test(c[1]) && ['Flagged', 'Protected'].includes(c[9]) && ans.rows?.[c[4]] != null) {
+          // an auto N- row the user overrides (bajaj 2026-12-05: "IZO™ SDWAN" -> "SD-WAN", not the doubled possessive) too
+          if (/^[FPN]-\d+$/.test(c[1]) && ['Flagged', 'Protected', 'Approved'].includes(c[9]) && ans.rows?.[c[4]] != null) {
             // [fit:shrink]: answered after v1, so the plan never fitted it; full size is tried first
             done.set(c[1], ans.rows[c[4]]); c[5] = ans.rows[c[4]]; c[7] = `${c[7]}; ${by} [fit:shrink]`; c[9] = 'Approved'; return c.join(' | ').trim();
           }
@@ -254,6 +280,20 @@ async function runJob(job) {
     const build = async (v, task, serious = false) => {
       if (serious) log(job, `${v}: serious design issues: builder on ${CFG.models.design}`);
       await agent(job, 'builder', `Version to build: ${v} (bash tools/inplace/run.sh ${job.slug} ${v}).\n${task}`, { model: serious ? 'design' : 'sonnet', tools: ['Read', 'Edit', 'Write', 'Glob', `Bash(bash tools/inplace/run.sh ${job.slug} *)`, 'Bash(python -P -E tools/*)'], turns: CFG.builderTurns });
+      // the user's colour answers win over the builder (evolving 2026-12-07: the v4 builder emptied `keep` and mapped the
+      // oranges the user had answered "keep"): put them back and rebuild when it changed them
+      const cmF = path.join(J, '02-inplace/colour-map.json'), cm = readJ(cmF, null);
+      const answered = readJ(job.meta.source.path.replace(/\.pdf$/i, '.answers.json'), {}).colours || {};
+      if (cm && Object.keys(answered).length) {
+        const before = JSON.stringify(cm);
+        for (const [h, a] of Object.entries(answered)) {
+          const H = h.toUpperCase();
+          if (/^keep$/i.test(a)) { cm.keep = [...new Set([...(cm.keep || []), H])]; for (const k of ['text', 'text_dark', 'fill']) if (cm[k]) delete cm[k][H]; }
+          else if (/^#[0-9A-F]{6}$/i.test(a)) { cm.fill = { ...(cm.fill || {}), [H]: a.toUpperCase() }; cm.keep = (cm.keep || []).filter((x) => x !== H); }
+        else if (/^text:\s*#[0-9A-F]{6}$/i.test(a)) { const t = a.slice(5).trim().toUpperCase(); cm.text = { ...(cm.text || {}), [H]: t }; cm.text_dark = { ...(cm.text_dark || {}), [H]: '#FFFFFF' }; if (cm.fill) delete cm.fill[H]; cm.keep = [...new Set([...(cm.keep || []), H])]; }
+        }
+        if (JSON.stringify(cm) !== before) { writeJ(cmF, cm); log(job, `${v}: user colour answers restored in colour-map.json (the builder changed them); rebuilt`); await sh('bash', ['tools/inplace/run.sh', job.slug, v], { ok: [0, 1] }); }   // exit 1 = a check failed: check() reads it
+      }
       if (!fs.existsSync(path.join(J, `02-inplace/${v}.pdf`))) await sh('bash', ['tools/inplace/run.sh', job.slug, v]); // the builder must not skip the build
       return check(job, v);
     };
@@ -375,13 +415,32 @@ function finish(job, state, why = '') {
 // the one output place (FIX-PLAN items 9 and 11): output/<slug>/ holds the final file and its notes, written only here.
 // delivered -> "<name>.pdf"; waiting for client answers or stopped -> "<name> - WAITING FOR ANSWERS.pdf" /
 // "<name> - NOT FINAL.pdf" plus OPEN-ITEMS.md (the safety net: never a final file, never nothing)
+const WROTE = path.join(JOBS, '.delivered.json');   // what deliver() wrote, per job: file name -> md5 (outside the job folder: survives --fresh)
+const md5 = (f) => crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex');
+// the user files output folders into sub-folders (output/Cloud/<slug>, 2026-12-07): a job's output stays where its folder is
+function outDir(slug) {
+  const flat = path.join(OUT, slug); if (fs.existsSync(flat) || !fs.existsSync(OUT)) return flat;
+  return fs.readdirSync(OUT, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(OUT, e.name, slug)).find((q) => fs.existsSync(q)) || flat;
+}
+// the file a build is measured against: tests/targets.json {slug: path} if listed, else the newest PDF in the job's output folder
+function target(slug) {
+  const t = readJ(path.join(ROOT, 'tests/targets.json'), {})[slug]; if (t) return path.resolve(ROOT, t);
+  const d = outDir(slug); if (!fs.existsSync(d)) return null;
+  return fs.readdirSync(d).filter((f) => /\.pdf$/i.test(f) && !/\(system v\d+(-\d+)?\)\.pdf$/.test(f)).map((f) => path.join(d, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || null;
+}
 function deliver(job, state, why) {
   // emptied, not removed: Windows refuses to delete a folder open in Explorer (Bajaj 2026-12-04, EPERM)
-  const d = path.join(OUT, job.slug); fs.mkdirSync(d, { recursive: true });
-  for (const f of fs.readdirSync(d)) fs.rmSync(path.join(d, f), { recursive: true, force: true });
+  const d = outDir(job.slug); fs.mkdirSync(d, { recursive: true });
+  // only files this pipeline wrote, and nobody changed since, are replaced. Any other file is the user's (edited in
+  // Acrobat or by another tool, user 2026-12-07) and stays; a new build with the same name is written beside it.
+  const all = readJ(WROTE, {}), mine = all[job.slug] || {}, kept = [];
+  for (const f of fs.readdirSync(d)) { const q = path.join(d, f); if (!fs.statSync(q).isFile()) continue; if (mine[f] === md5(q) || (/^(CHANGE-LOG|QA|OPEN-ITEMS)\.md$/.test(f))) fs.rmSync(q, { force: true }); else kept.push(f); }
   const name = (read(path.join(job.dir, '00-source/ORIGINAL-NAME.txt'), `${job.slug}.pdf`).trim()).replace(/\.pdf$/i, '');
   const tag = state === 'delivered' ? '' : state === 'needs_answer' ? ' - WAITING FOR ANSWERS' : ' - NOT FINAL';
-  fs.copyFileSync(path.join(ROOT, job.meta.final_pdf), path.join(d, `${name}${tag}.pdf`));
+  let file = `${name}${tag}.pdf`;
+  for (let n = 0; fs.existsSync(path.join(d, file)); n++) file = `${name}${tag} (system ${job.meta.version}${n ? `-${n}` : ''}).pdf`;
+  fs.copyFileSync(path.join(ROOT, job.meta.final_pdf), path.join(d, file));
+  if (kept.length) log(job, `output: kept ${kept.length} file(s) the pipeline did not write (${kept.slice(0, 3).join(', ')}); new build: ${file}`);
   const qa = path.join(path.dirname(path.join(ROOT, job.meta.final_pdf)), 'qa');
   const findings = readJ(path.join(job.dir, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || [];
   const minor = findings.filter((f) => f.status === 'open' && !['critical', 'major'].includes(f.severity));
@@ -396,6 +455,8 @@ function deliver(job, state, why) {
       '## Open QA findings (critical / major)', ...(findings.filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity)).map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (fix via ${f.fix_via})`)), '',
       'Client questions: answer in `<pdf>.answers.json` beside the source PDF. Design decisions: write your choice in `<pdf>.notes.md` beside the source PDF. Then rerun the same command with `--fresh`.'].join('\n') + '\n');
   }
+  all[job.slug] = Object.fromEntries(fs.readdirSync(d).filter((f) => f === file || /^(CHANGE-LOG|QA|OPEN-ITEMS)\.md$/.test(f)).map((f) => [f, md5(path.join(d, f))]));
+  writeJ(WROTE, all);
   log(job, `output: ${rel(d)}`);
 }
 
@@ -428,7 +489,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, (
 });
 
 function status() {
-  const rows = fs.readdirSync(JOBS).filter((s) => fs.existsSync(path.join(JOBS, s, 'job.json'))).map((s) => readJ(path.join(JOBS, s, 'job.json')));
+  const rows = fs.readdirSync(JOBS).filter((s) => !s.startsWith('regress-') && fs.existsSync(path.join(JOBS, s, 'job.json'))).map((s) => readJ(path.join(JOBS, s, 'job.json')));
   for (const m of rows) if (m.state === 'running' && !alive(m.pid)) {
     markStopped(m, 'coordinator process ended'); writeJ(path.join(JOBS, m.slug, 'job.json'), m);
   }
@@ -439,7 +500,22 @@ function status() {
   fs.writeFileSync(path.join(JOBS, 'STATUS.md'), md.join('\n') + '\n'); console.log(md.join('\n'));
 }
 
-const [cmd, ...rest] = process.argv.slice(2);
+let [cmd, ...rest] = process.argv.slice(2);
+const real = () => fs.readdirSync(JOBS).filter((s) => !s.startsWith('regress-')).map((s) => readJ(path.join(JOBS, s, 'job.json'))).filter(Boolean);
+if (cmd === 'learn') {
+  // what was changed after the system's build: jobs/<slug>'s build against the file now in output/ (0 tokens)
+  for (const m of real().filter((m) => rest.some((a) => m.slug.includes(a)))) {
+    const t = target(m.slug), b = m.final_pdf && path.join(ROOT, m.final_pdf);
+    console.log(`\n## ${m.slug}\n${!t ? 'no file in output/' : !b || !fs.existsSync(b) ? 'the system build is gone (job restarted)' : (await py('tools/pagediff.py', b, t)).out.trim()}`);
+  }
+}
+let regress = null;
+if (cmd === 'regress') {
+  // scripts only (0 tokens) on finished PDFs, each build measured against its target; args: parts of job names (default: all), --accept
+  regress = real().filter((m) => m.source?.path && fs.existsSync(m.source.path) && target(m.slug) && (!rest.some((a) => !a.startsWith('--')) || rest.some((a) => !a.startsWith('--') && m.slug.includes(a))));
+  console.log(`regress: ${regress.length} PDF(s) with a source and a target`);
+  rest = [...regress.map((m) => m.source.path), '--scripts-only', '--regress', ...rest.filter((a) => a === '--accept')]; cmd = 'run';
+}
 if (cmd === 'status') status();
 else if (cmd === 'run') {
   const flag = (k, d) => (rest.includes(k) ? rest[rest.indexOf(k) + 1] : d);
@@ -448,14 +524,14 @@ else if (cmd === 'run') {
   if (fs.existsSync(QCF)) fs.renameSync(QCF, QCF.replace('.json', `-${Date.now()}.json`));
   qcRuns = 0;
   const opts = { colourScope: flag('--colour-scope', 'all'), redesign: (flag('--redesign', '') || '').split(',').filter(Boolean).map(Number),
-    fresh: rest.includes('--fresh'), scriptsOnly: rest.includes('--scripts-only') };
+    fresh: rest.includes('--fresh'), scriptsOnly: rest.includes('--scripts-only'), regress: rest.includes('--regress') };
   const pdfs = rest.filter((a, i) => a.toLowerCase().endsWith('.pdf') && !['--colour-scope', '--redesign', '--qc-limit'].includes(rest[i - 1]));
   fs.mkdirSync(JOBS, { recursive: true }); writeJ(NOMCP, { mcpServers: {} });
   const jobs = [];
   await pool(pdfs, CFG.wide, async (p) => {
     const j = await intake(path.resolve(p), opts);
     // a PDF already finished is never redone (user 2026-12-04: "dont redo old pdf"); --fresh is the only way back in
-    if (!opts.fresh && ['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'].includes(j.meta.state)) { console.log(`skipped (already ${j.meta.state}): ${j.slug}`); return; }
+    if (!opts.fresh && ['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'].includes(j.meta.state)) { console.log(`skipped (already ${j.meta.state}${j.changed ? '; NOTE: the source PDF has changed since, use --fresh to redo it' : ''}): ${j.slug}`); return; }
     jobs.push(j); log(j, `intake done (${j.meta.stages.intake.seconds}s)`);
   });
   const heavy = (j) => j.meta.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low');
@@ -473,4 +549,18 @@ else if (cmd === 'run') {
   running = jobs;
   await Promise.all([pool(lanes.wide, CFG.wide, runJob), pool(lanes.narrow, CFG.narrow, runJob)]);
   status();
-} else console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] [--fresh] [--scripts-only] | status');
+  if (regress) {
+    const BASE = path.join(ROOT, 'tests/regress-baseline.json'), base = readJ(BASE, {}), now = {};
+    const md = ['# Regression: scripts-only builds against their targets', '', 'score = mean % of each page that differs from the target (0 = same pictures). Lower is better.', '', '| job | score | baseline | change | worst pages |', '|---|---|---|---|---|'];
+    for (const j of jobs) {
+      const slug = j.slug.replace(/^regress-/, ''), b = j.meta.final_pdf && path.join(ROOT, j.meta.final_pdf);
+      if (!b || !fs.existsSync(b)) { md.push(`| ${slug} | no build | ${base[slug] ?? ''} | WORSE | ${(j.meta.reason || '').slice(0, 120)} |`); now[slug] = 100; continue; }
+      const out = path.join(j.dir, 'pagediff.json'); await py('tools/pagediff.py', b, target(slug), out);
+      const r = readJ(out); now[slug] = r.score; const d = base[slug] == null ? null : +(r.score - base[slug]).toFixed(2);
+      md.push(`| ${slug} | ${r.score} | ${base[slug] ?? 'new'} | ${d == null ? '' : d > 0.3 ? `WORSE +${d}` : d < -0.3 ? `better ${d}` : 'same'} | ${[...r.pages].sort((x, y) => y.changed - x.changed).slice(0, 3).filter((x) => x.changed >= 0.5).map((x) => `p${x.page} ${x.changed}%`).join(', ')} |`);
+    }
+    fs.writeFileSync(path.join(JOBS, 'REGRESS.md'), md.join('\n') + '\n'); console.log(md.join('\n'));
+    if (rest.includes('--accept')) { fs.mkdirSync(path.dirname(BASE), { recursive: true }); writeJ(BASE, { ...base, ...now }); console.log(`baseline saved: ${rel(BASE)}`); }
+    else if (md.some((l) => l.includes('WORSE'))) process.exitCode = 1;
+  }
+} else if (cmd !== 'learn') console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] [--fresh] [--scripts-only] | status | learn <job...> | regress [job...] [--accept]');

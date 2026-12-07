@@ -39,7 +39,8 @@ def main(src, dst):
         d.xref_set_key(fdx, 'FontFile2', f'{cache[path]} 0 R'); done.append(base.lstrip('/'))
     left = sorted({f[3] for p in range(len(d)) for f in d.get_page_fonts(p) if f[1] == 'n/a'})
     title = d.metadata.get('title') or ''
-    if re.search(r'\b(?:IZO|Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE)\b', title, re.I):
+    # letter boundaries, not \b: the underscore in 'TC_CloudLyte Infographics' is a word character (retail 2026-12-07)
+    if re.search(r'(?<![A-Za-z])(?:IZO|Vayu|CloudLyte|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE)(?![A-Za-z])', title, re.I):
         # K6: no old name in the title. The cover's largest text (already rebranded) is the title; nothing invented
         spans = [s for b in d[0].get_text('dict')['blocks'] for l in b.get('lines', []) for s in l['spans'] if s['text'].strip()]
         top = max((s['size'] for s in spans), default=0)

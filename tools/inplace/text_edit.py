@@ -12,7 +12,7 @@ L-002b) are each a one-line edit. Image-text rows ("(image text)") are reported 
 Capitals: the source's are kept (keep_case). A row with "[exact-case]" in any cell (JSON: "exact_case": true) applies
 the Proposed capitals exactly: product names with the name map's official capitals (CLAUDE.md 2026-12-03).
 """
-import json, re, sys
+import json, pathlib, re, sys
 import pymupdf
 
 import os
@@ -216,7 +216,8 @@ def area_free(page, r, text_only=False):
 def free_right(page, spans):
     """Right edge a one-line label can grow to: the next text on its band, else the page margin (mirror of its left)."""
     b = pymupdf.Rect(spans[0]['bbox'][0], spans[0]['bbox'][1], spans[-1]['bbox'][2], spans[-1]['bbox'][3])
-    edge = page.rect.width - max(b.x0, 20)
+    # the page's left text margin mirrored (unified p7: a right-column heading at x 442 mirrored its own x to 400)
+    edge = page.rect.width - max(min([r.x0 for r, t in cached(page)['lines'] if t.strip()] + [b.x0]), 20)
     for r, t in cached(page)['lines']:
         if r.x0 >= b.x1 - 1 and r.y0 < b.y1 and r.y1 > b.y0 and t.strip(): edge = min(edge, r.x0 - 6)
     return edge
@@ -270,17 +271,28 @@ def anchor(doc, edits):
         if k < len(ls) and e['old'] in ''.join(s['text'] for s in ls[k]): e['at'] = ls[k][0]['origin']
 
 
+_ORIG = {}   # (doc, page) -> its lines before the first edit: a re-centred neighbour no longer shows the label's shape
+
+
 def apply_edit(page, e):
     lines = lines_of(page)
+    orig = _ORIG.setdefault((id(page.parent), page.number), lines)   # first edit on the page: still the source
     order = exact_first(lines, e['old'])
     if e.get('at'):   # the anchored line first; others only when it is gone (e.g. a second-line part already redrawn)
         d = lambda l: abs(l[0]['origin'][0] - e['at'][0]) + abs(l[0]['origin'][1] - e['at'][1])
         near = [l for l in order if d(l) < 3]
-        order = near + [l for l in order if d(l) >= 3] if near else order
+        # nearest first when the anchored line moved (interglobe p6 2026-12-07: N-002's re-wrap pushed the "SDWAN" line
+        # 12 pt down and N-002b deleted the first "SDWAN" on the page, inside N-003's line)
+        order = near + sorted([l for l in order if d(l) >= 3], key=d)
     for spans in order:
         text = ''.join(s['text'] for s in spans)
         i = text.find(e['old'])
         if i < 0: continue
+        # a deletion at the line start takes the space after it (interglobe p5 N-001b: "SDWAN expansion" -> " expansion"
+        # started the line with a space); at the line end, the space before it
+        if not e['new'] and i == 0 and text[len(e['old']):len(e['old']) + 1] == ' ': e = dict(e, old=e['old'] + ' ')
+        elif not e['new'] and i > 0 and text[i - 1] == ' ' and not text[i + len(e['old']):].strip(): e = dict(e, old=' ' + e['old']); i -= 1
+        elif not e['new'] and i > 0 and text[i - 1] == ' ' and text[i + len(e['old']):i + len(e['old']) + 1] == ' ': e = dict(e, old=e['old'] + ' ')   # mid-line: one space stays
         if not e.get('exact_case'):
             e = dict(e, new=keep_case(e['old'], e['new'], any(c.isalpha() for c in text) and text.upper() == text))
         if e['old'] == e['new']: return 'unchanged (case-only change, source capitals kept)'
@@ -295,15 +307,28 @@ def apply_edit(page, e):
         # new tail, each character keeping the style of the source character it replaces
         old_tail = chars[i:]
         new_tail = []
+        MARK = lambda sp: sp['text'].strip() in ('®', '™', '©', '℠')   # a raised small mark: its style is not the word's
         for k, ch in enumerate(e['new']):
-            src = old_tail[min(k, len(e['old']) - 1)][1]
-            new_tail.append((ch, src))
+            j = min(k, len(e['old']) - 1)
+            while j > 0 and MARK(old_tail[j][1]) and not (ch in '®™©℠'): j -= 1   # ushering p3: the space after "Kubernetes" took the ® size
+            new_tail.append((ch, old_tail[j][1]))
         new_tail += old_tail[len(e['old']):]
         measure = max([spans[-1]['bbox'][2]] + [l[-1]['bbox'][2] for l in rest]) + 0.5
         right = spans[-1]['bbox'][2]
         if not rest or spans[0]['size'] >= 12:  # a label or heading may grow into free space (never a body column)
             measure = max(measure, min(free_right(page, l) for l in [spans] + rest))
         redact = [band(x0 - 0.2, right + 0.5, spans[0])] + [band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in rest]
+        # a whole line of a stacked centred label (ushering p3 cloud: "Cloud Platform Services for" / "Kubernetes® Solutions",
+        # both centred): the new line is centred on the old line's centre, not drawn from its left edge
+        c = (spans[0]['bbox'][0] + right) / 2; sz = spans[0]['size']
+        if text.strip() == e['old'].strip() and any(
+                0.5 < abs(l[0]['origin'][1] - y) < 2.2 * sz and abs((l[0]['bbox'][0] + l[-1]['bbox'][2]) / 2 - c) < 2
+                and abs(l[0]['bbox'][0] - spans[0]['bbox'][0]) > 3 for l in orig):
+            w = width(new_tail) + tc * len(new_tail); nx = c - w / 2
+            if nx >= 0 and nx + w <= page.rect.width:
+                page.add_redact_annot(band(min(x0, nx) - 0.2, max(right, nx + w) + 0.5, spans[0])); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
+                draw(page, nx, y, new_tail, tc)
+                return 'applied (centred label line re-centred)'
         if x0 + width(new_tail) + tc * len(new_tail) <= measure:  # fits on its own line: only that line changes
             page.add_redact_annot(redact[0]); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
             draw(page, x0, y, new_tail, tc)
@@ -324,7 +349,10 @@ def apply_edit(page, e):
         para_x = rest[0][0]['origin'][0] if rest else spans[0]['origin'][0]
         lead = (rest[0][0]['origin'][1] - y) if rest else 1.2 * spans[0]['size']
         stream = list(new_tail)
-        for l in rest: stream.append((' ', l[0])); stream += [(ch, s) for s in l for ch in s['text']]
+        for l in rest:   # a line ending in a hyphen joins the next with none (unified p8 "cutting-" / "edge": not "cutting- edge")
+            while stream and stream[-1][0] == ' ': stream.pop()
+            if not (stream and stream[-1][0] in '-‐'): stream.append((' ', l[0]))
+            stream += [(ch, s) for s in l for ch in s['text']]
         fit = e.get('fit', '')
         # Laid out first; nothing is removed unless the result fits (an edit that doesn't fit is NOT DONE, no text lost).
         # fit options (change-map Reason cell, chosen by the advisor): [fit:shrink] scales the paragraph down to 85 %;
@@ -341,7 +369,8 @@ def apply_edit(page, e):
             whole += chars[:i] + stream
             wx, wy = above[0][0]['origin'][0], above[0][0]['origin'][1]
             wmeasure = max([measure] + [l[-1]['bbox'][2] + 0.5 for l in above])
-        for k in ([1.0] + [round(1 - 0.03 * j, 2) for j in range(1, 6)] if 'shrink' in fit else [1.0]):
+        # [fit:shrink-more] (user-chosen only, Power p12 2026-12-05: long name in a narrow cell) goes on down to 70 %
+        for k in ([1.0] + [round(1 - 0.03 * j, 2) for j in range(1, 11 if 'shrink-more' in fit else 6)] if 'shrink' in fit else [1.0]):
             if k < 1 and above:
                 lines_out, why = layout(whole, wx, wx, wmeasure, tc, k)
                 if why: continue
@@ -396,6 +425,19 @@ def main(src, dst, spec):
     for e in edits:
         if 'skip' in e: skipped.append(f"{e['id']}: {e['skip']}"); continue
         r = apply_edit(doc[e['page'] - 1], e)
+        # a heading with the full name that doesn't fit (GlobalRapide p3 2026-12-07 "Tata Communications Managed UCaaS to
+        # the Rescue: ...", no room for a 2nd line): when an earlier row already gave the full name, the short name is
+        # used ("once per document", user 2026-12-07) and the change map row says so
+        CO = 'Tata Communications '
+        if r and r.startswith('overflow') and e['id'].startswith('N') and e['new'].startswith(CO) and spec.endswith('.md')                 and any(x is not e and x.get('new', '').startswith(e['new']) and (x['page'], x['id']) < (e['page'], e['id']) for x in edits):
+            short = dict(e, new=e['new'][len(CO):], fit=e.get('fit', '') + ' shrink')
+            r2 = apply_edit(doc[e['page'] - 1], short)
+            if r2 and not r2.startswith(('UNSUPPORTED', 'overflow')):
+                md = pathlib.Path(spec); t = md.read_text(encoding='utf-8')
+                row = next(l for l in t.splitlines() if l.startswith(f"| {e['id']} |"))
+                c = row.split('|'); c[5] = f" {short['new']} "; c[7] = c[7].rstrip() + ' [short: the full name did not fit; given in full earlier]' + ('' if '[fit:shrink' in c[7] else ' [fit:shrink]') + ' '
+                md.write_text(t.replace(row, '|'.join(c)), encoding='utf-8')
+                e, r = short, r2 + ' (short name: full name did not fit)'
         bad = not r or r.startswith(('UNSUPPORTED', 'overflow'))
         (missing if bad else done).append(f"{e['id']} p{e['page']}: {e['old']!r} -> {e['new']!r}  {r or 'not found'}")
     doc.subset_fonts()
@@ -411,4 +453,5 @@ if __name__ == '__main__':
     L = lambda t: [{'text': t}]
     assert exact_first([L('and business continuity disciplines'), L('business continuity ')], 'business continuity')[0] == L('business continuity ')
     assert exact_first([L('a b'), L('b')], 'x') == [L('a b'), L('b')]
+    sys.stdout.reconfigure(encoding='utf-8')   # piped through tee (run.sh) the console code page can't print 'ﬀ' (vayu-edge-brief)
     main(*sys.argv[1:4])

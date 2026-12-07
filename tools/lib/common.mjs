@@ -11,7 +11,8 @@ export const readJSON = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 export function pageText(lines) {
   let s = '';
   for (const l of lines) {
-    if (/[A-Za-z]-$/.test(s) && /^[a-z]/.test(l.text)) s = s + l.text; // keep the hyphen: "pre-" + "inserted" → "pre-inserted"
+    if (/[A-Za-z][-‐‑]$/.test(s) && /^[a-z]/.test(l.text)) s = s + l.text;   // U+2011: Cavell 2026-12-07 // keep the hyphen: "pre-" + "inserted" → "pre-inserted"
+    else if (/^\s*[®™©℠]\s*$/.test(l.text)) s += l.text.trim(); // a superscript mark is its own line: "Kubernetes" + "®" → "Kubernetes®" (ushering p3 2026-12-07)
     else s += (s ? ' ' : '') + l.text;
   }
   return s.replace(/\s+/g, ' ').trim();

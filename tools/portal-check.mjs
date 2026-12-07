@@ -32,14 +32,16 @@ const verdict = rules.qcVerdict(findings, res.ownership);
 const counts = rules.severityCounts(findings);
 
 // What we decided on purpose (helps the QC pass explain REVIEW items to the client).
-const expected = new Set();
+const expected = new Set(), flagged = new Set();
 if (mapFile && fs.existsSync(mapFile)) {
   for (const r of readChangeMap(mapFile)) {
     if (/approved/i.test(r.status) && r.proposed) expected.add(r.proposed.toLowerCase());
-    if (/flag/i.test(r.status) && r.original) expected.add(r.original.toLowerCase());
+    if (/flag/i.test(r.status) && r.original) { expected.add(r.original.toLowerCase()); flagged.add(r.original.toLowerCase()); }
   }
 }
-const isExpected = (f) => f.match && [...expected].some((e) => e.includes(f.match.toLowerCase()));
+// a flagged name inside a longer match is the flagged item too (practo 2026-12-07: Flagged "Kaleyra", portal "Tata Communications Kaleyra")
+const isExpected = (f) => f.match && ([...expected].some((e) => e.includes(f.match.toLowerCase()))
+  || [...flagged].some((e) => ` ${f.match.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${e.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `)));
 
 const s = res.summary;
 let md = `# Portal rulebook check (rulebook ${rules.RULEBOOK_VERSION}, name map ${names.NAME_MAP_VERSION})\n\n`;

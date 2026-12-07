@@ -20,6 +20,7 @@ Work order: build → walk this list page by page on `visual/compare-pNN.png` (o
 - **No washed-out, faded or low-contrast texture, photo or pattern behind text, cards or diagrams.** If the source's decorative texture would only work as a pale tint, drop it: the background is plain white, or one solid or gradient palette band.
 - Photos stay only where the source uses them as photos (hero, content image). Don't add a translucent layer over them to "fade" them behind text.
 - Leave no stray fragments: half-cut images, grey rectangles, leftover shadow images, or decorative squares peeking from under cards.
+- **No grid or mosaic pattern in a background** (user 2026-12-07), whether baked into an image or drawn as separate vector tiles. Tiles left in the output are a major finding: the fix is `grid_paths` (vector) or `remove_images` (raster), never a recolour.
 
 ## D3. Containers are whole, not cropped
 - Every box, card, pill, quote container and rounded panel has **all four edges and corners intact**. Nothing is clipped by the page edge, a neighbouring element or an overflowing image.
