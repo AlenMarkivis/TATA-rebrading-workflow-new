@@ -25,6 +25,7 @@ const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
 const CLAUDE = process.platform === 'win32' ? path.join(process.env.APPDATA || '', 'npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe') : 'claude';
 const NOMCP = path.join(JOBS, '.nomcp.json');
+const mdCell = (t) => String(t ?? '').replace(/\|/g, '/').replace(/\n/g, ' ');
 const rel = (p) => path.relative(ROOT, p).replaceAll('\\', '/');
 const read = (f, d = null) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : d);
 const readJ = (f, d = null) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : d);
@@ -538,7 +539,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, (
 });
 
 function status() {
-  const rows = fs.readdirSync(JOBS).filter((s) => !s.startsWith('regress-') && fs.existsSync(path.join(JOBS, s, 'job.json'))).map((s) => readJ(path.join(JOBS, s, 'job.json')));
+  const rows = fs.readdirSync(JOBS).filter((s) => !/^(regress|look)-/.test(s) && fs.existsSync(path.join(JOBS, s, 'job.json'))).map((s) => readJ(path.join(JOBS, s, 'job.json')));
   for (const m of rows) if (m.state === 'running' && !alive(m.pid)) {
     markStopped(m, 'coordinator process ended'); writeJ(path.join(JOBS, m.slug, 'job.json'), m);
   }
@@ -550,7 +551,7 @@ function status() {
 }
 
 let [cmd, ...rest] = process.argv.slice(2);
-const real = () => fs.readdirSync(JOBS).filter((s) => !s.startsWith('regress-')).map((s) => readJ(path.join(JOBS, s, 'job.json'))).filter(Boolean);
+const real = () => fs.readdirSync(JOBS).filter((s) => !/^(regress|look)-/.test(s)).map((s) => readJ(path.join(JOBS, s, 'job.json'))).filter(Boolean);
 if (cmd === 'learn') {
   // what was changed after the system's build (build in jobs/ vs the file now in output/), and what became of each source
   // object in that file (kept / removed / recoloured / changed): the examples the Look step is shown. 0 tokens.
@@ -570,6 +571,45 @@ if (cmd === 'learn') {
   console.log('\n| object role | kept | removed | recoloured | changed |\n|---|---|---|---|---|');
   for (const [k, v] of Object.entries(tab).sort()) console.log(`| ${k} | ${v.kept || 0} | ${v.removed || 0} | ${v.recoloured || 0} | ${v.changed || 0} |`);
   if (!rest.length) { fs.mkdirSync(path.join(ROOT, 'tests'), { recursive: true }); writeJ(path.join(ROOT, 'tests/examples.json'), all); console.log(`\n${all.length} examples from ${todo.length} PDFs -> tests/examples.json`); }
+}
+if (cmd === 'look') {
+  // Pilot of the Look step (SYSTEM-PLAN step 2): numbered sheets + candidate strips of the SOURCE -> one Sonnet call picks
+  // an action per doubtful object; its picks are scored against what was done in the corrected file in output/.
+  // args: parts of job names. Result: jobs/look-<slug>/LOOK.json and SCORE.md
+  fs.mkdirSync(JOBS, { recursive: true }); writeJ(NOMCP, { mcpServers: {} });
+  const todo = real().filter((m) => m.source?.path && rest.some((a) => m.slug.includes(a))), total = { n: 0, ok: 0, tok: 0 };
+  await pool(todo, 5, async (m) => {
+    const dir = path.join(JOBS, `look-${m.slug}`); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'logs'), { recursive: true });
+    const src = path.join(JOBS, m.slug, '00-source/source.pdf'), t = target(m.slug), truthF = path.join(os.tmpdir(), `truth-${m.slug}.json`);
+    await py('tools/inplace/design.py', 'objects', src, truthF, path.join(dir, 'sheets'), ...(t ? [t] : []));
+    const truth = readJ(truthF, []); fs.rmSync(truthF, { force: true });
+    writeJ(path.join(dir, 'objects.json'), truth.map(({ outcome, final_colour, ...o }) => o));   // the agent never sees what was done
+    await py('tools/inplace/design.py', 'candidates', src, path.join(dir, 'objects.json'), path.join(dir, 'cand'));
+    const cands = readJ(path.join(dir, 'cand/candidates.json'), []);
+    const now = new Date().toISOString();
+    const job = { slug: `look-${m.slug}`, dir, meta: { slug: `look-${m.slug}`, source: { path: src } /* not the batch copy: the pilot tests the eye, without the PDF's notes file */, pages: m.pages, created: now, started: now, calls: [], tokens_total: 0, stages: {}, state: 'running' } };
+    save(job);
+    if (!cands.length) { log(job, 'no doubtful object: no call'); return; }
+    try { await agent(job, 'look', `Folder: ${rel(dir)} (${cands.length} decision(s), ${m.pages.length} page(s)). Write ${rel(dir)}/LOOK.json.`, { model: 'sonnet', tools: ['Read', 'Write'], turns: 16 }); }
+    catch (e) { log(job, `look stopped: ${e.message}`); }
+    const look = readJ(path.join(dir, 'LOOK.json'), null);
+    const want = { keep: ['kept'], remove: ['removed'], blue: ['recoloured', 'changed'], royal: ['recoloured', 'changed'] };
+    const md = [`# Look pilot: ${m.slug}`, '', `tokens ${(job.meta.tokens_total / 1000).toFixed(0)}k, target ${t ? rel(t) : 'none'}`, '', '| decision | role | members | Look | in the corrected file | match | why |', '|---|---|---|---|---|---|---|'];
+    let n = 0, ok = 0;
+    for (const c of cands) {
+      const d = (look?.decisions || []).find((x) => x.id === c.id || (c.group && x.id === c.group));
+      const outs = c.members.map((id) => truth.find((o) => o.id === id)?.outcome).filter(Boolean), cnt = {};
+      for (const o of outs) cnt[o] = (cnt[o] || 0) + 1;
+      const maj = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const hit = d && maj && d.action !== 'ask' ? (d.action === 'remove') === (maj === 'removed') : null;   // removed or still there: 'recoloured' in the truth also covers the system's own colour mapping
+      if (hit != null) { n++; ok += hit; }
+      md.push(`| ${c.id} | ${c.role} | ${c.members.length} | ${d ? d.action + (d.confident === false ? ' (unsure)' : '') : 'NO ANSWER'} | ${maj ? `${maj} (${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ')})` : 'n/a'} | ${hit == null ? '' : hit ? 'yes' : 'NO'} | ${mdCell(d?.why)} |`);
+    }
+    md.push('', `Agreement (removed or still there): ${ok} of ${n}`, '', '## Missed by the object list (Look)', ...((look?.missed || []).map((x) => `- p${x.page}: ${x.what}`)));
+    fs.writeFileSync(path.join(dir, 'SCORE.md'), md.join('\n') + '\n'); console.log(md.join('\n'));
+    total.n += n; total.ok += ok; total.tok += job.meta.tokens_total;
+  });
+  console.log(`\nLook pilot: agreement ${total.ok} of ${total.n} decisions over ${todo.length} PDF(s), ${(total.tok / 1000).toFixed(0)}k tokens`);
 }
 let regress = null;
 if (cmd === 'regress') {
@@ -633,4 +673,4 @@ else if (cmd === 'run') {
     if (rest.includes('--accept')) { fs.mkdirSync(path.dirname(BASE), { recursive: true }); writeJ(BASE, { ...base, ...now }); console.log(`baseline saved: ${rel(BASE)}`); }
     else if (md.some((l) => l.includes('WORSE'))) process.exitCode = 1;
   }
-} else if (cmd !== 'learn') console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] [--fresh] [--scripts-only] | status | learn <job...> | regress [job...] [--accept]');
+} else if (!['learn', 'look'].includes(cmd)) console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] [--fresh] [--scripts-only] | status | learn <job...> | regress [job...] [--accept]');

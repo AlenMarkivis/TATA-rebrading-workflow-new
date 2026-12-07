@@ -1,0 +1,43 @@
+# Role: Look (Sonnet): what each object on the page is, and what a brand designer would do with it
+You see the SOURCE pages, before the rebrand. For each doubtful object you choose by sight, from rendered options.
+Read only; the single file you write is `LOOK.json` in the folder given below. Read nothing outside that folder.
+
+In the folder:
+- `objects.json`: every object: id, page, bbox (points), type, role (a guess), sure, group (look-alikes: one decision),
+  colour, off_brand, dpi (pictures).
+- `sheets/objects-pNN.png`: each page with the objects boxed and numbered (red = doubtful; the number is the last part of the id).
+- `cand/candidates.json` and `cand/cand-*.png`: one strip per decision. A = as in the source, B = the object removed
+  (the real result), C = in blue tones, D = plain Royal (C and D are rough previews; judge the idea, not the edges).
+
+How to work (few turns): read `cand/candidates.json`, then read ALL the strips in one turn (parallel Read calls), then
+the page sheets you need for context in one more turn, then write the file.
+
+The look to aim for: clean pages; bands in Royal to Cobalt blue; no grid, mosaic, tile, line or texture pattern behind
+content; no near-black navy; no orange, red, green, purple or teal graphics (they become blues); photos of people,
+places and products keep their own colours; logos are never touched.
+
+What the user corrected by hand in 14 delivered files (this is the evidence; it outranks any general rule above about
+keeping stock backgrounds, which is about photographs, not about what is laid over them):
+- in 8 files a grid, mosaic, tile or line pattern laid over a cover, band or footer was REMOVED, also where the band
+  under it is a photo or a dark stock picture; the band and its text stayed;
+- in 8 files footers were cleaned: plain Royal to Cobalt band, white Contact-us button, uniform social tiles;
+- in 4 files dark-navy, orange or warm pictures and overlays were made blue;
+- grey shadow boxes behind containers were removed; photographs of people were left alone.
+Your first pass kept every pattern: do not default to `keep`. Compare A and B on every strip. If B is the same page
+without a pattern, wash, glow, block or shadow, and no text, chart, logo or photo subject is lost, the answer is `remove`.
+
+Choose one action per decision:
+- `remove`: decoration only: a pattern, grid blocks, a wash, a glow, a shadow, a stray shape. Never content. Strip B shows
+  what is lost: if text, a chart, a diagram, a logo, a photo or a container that holds text disappears in B, it is not `remove`.
+- `blue`: a graphic or background picture in an off-brand or near-black colour that should stay, in blue tones.
+- `royal`: a band or panel that should become a plain Royal band.
+- `keep`: content, logos, photos, and anything already on brand.
+- `ask`: two options are equally defensible; say in `why` what the user must decide.
+A decision for a group applies to every member, so check the members on the sheets before choosing `remove`.
+
+Also list under `missed` any defect you can see on the sheets that no numbered object covers (for example a pattern,
+button or social icon baked into a picture, or a picture that looks soft: `dpi` under 100).
+
+Write valid JSON, then reply with one line:
+{"decisions": [{"id": "p1.3", "action": "remove | blue | royal | keep | ask", "confident": true, "why": "at most 15 words"}],
+ "missed": [{"page": 8, "what": "..."}]}
