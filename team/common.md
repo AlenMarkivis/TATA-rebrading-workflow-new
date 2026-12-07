@@ -12,8 +12,9 @@ Project: rebrand one Tata Communications PDF without changing its content. Job f
   all text on a Royal/Cobalt band is White, headings, sub-heads, labels and links included (no Azure text on dark);
   a pale-grey decorative quote mark that overlaps the quote text keeps its source pale grey (Azure only when clear of text);
   a pale source panel is a White card with a thin Azure outline; vayu and izo logos are removed.
-- A stock banner or background image with a red/orange glow or near-black navy is the user's call per job: one finding,
-  severity major, `fix_via: user`, listing the pages. Photographs of people, products and places keep their colours.
+- Palette only (user 2026-12-08): an orange, warm or other off-palette tone in a graphic, band, glow, overlay or background
+  picture becomes a palette blue; it is never kept and never a question. Only logos and real photographs of people,
+  products and places keep their colours. Icons and buttons are separate objects, never painted into a picture.
 - "SD-WAN" always hyphenated (customer quotes excepted). Decisions: grep `rules/decisions.md`; never read it whole.
 - Fix only through settings files and reruns; never edit a PDF or HTML by hand. Python: `python -P -E`.
 - Token discipline: read the packet first; open each image once; zoom with `tools/zoom.py` only where needed;

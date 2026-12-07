@@ -183,6 +183,23 @@ def main(job, out_pdf, qa=None):
     rows.append(('old izo logos removed', 'fail' if left else 'pass',
                  '; '.join(f'p{p} {k} at {b}' for p, b, k, _ in left) if left else 'none left', None))
 
+    # palette only (user 2026-12-08: "we can't have any other colour than the accepted palette"): red/orange/yellow ink
+    # left outside photographs and small marks (logos). shortcut: a warning for the Check step, not a fail, until the
+    # photo/logo exclusion has proved itself on live jobs; then make it a fail.
+    from design import objects
+    obs = objects(doc) if scope != 'none' else []; warm = []
+    for page in (doc if scope != 'none' else []):
+        px = page.get_pixmap(dpi=50, alpha=False); a = np.frombuffer(px.samples, np.uint8).reshape(px.height, px.width, 3).astype(np.float32) / 255
+        mx, mn = a.max(2), a.min(2); m = ((mx - mn) / np.maximum(mx, 1e-6) > 0.45) & (mx > 0.35) & (a[..., 0] > a[..., 2] + 0.15) & (a[..., 0] >= a[..., 1] * 0.9)
+        k = 50 / 72
+        for o in obs:
+            if o['page'] == page.number + 1 and (o.get('photo') or o['role'] == 'small mark'):
+                m[max(0, int(o['bbox'][1] * k)):int(o['bbox'][3] * k) + 1, max(0, int(o['bbox'][0] * k)):int(o['bbox'][2] * k) + 1] = False
+        if m.mean() > 0.0015:
+            ys, xs = np.nonzero(m); warm.append(f'p{page.number + 1} {100 * m.mean():.1f}% of the page at {[round(v / k) for v in (xs.min(), ys.min(), xs.max(), ys.max())]}')
+    rows.append(('graphics palette', 'not_applicable' if scope == 'none' else 'warning' if warm else 'pass',
+                 'warm (red/orange/yellow) ink outside photos and logos: ' + '; '.join(warm) if warm else 'no warm ink outside photos and logos', None))
+
     src = pymupdf.open(os.path.join(job, '00-source', 'source.pdf'))
     for i in range(len(doc)):
         sheet = pymupdf.open(); w, h = doc[i].rect.width, doc[i].rect.height

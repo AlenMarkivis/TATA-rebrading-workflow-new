@@ -39,7 +39,7 @@ design.json:
    "move": [[page, [x0,y0,x1,y1], dx, dy]],     # what is inside the box (paths, text, link) moves (user layout fix)
    "drop_shadows": [[page, "Fm1"]],             # a tile/panel form's soft-masked shadow layer is removed (grey boxes in browsers)
    "unblend_photos": true,                      # photos drawn in Overlay/Multiply/... over a gradient -> Normal (own colours)
-   "white_buttons": [[page, [x0,y0,x1,y1]]],    # social/contact on a dark band -> white button/tile, band-colour text/glyph
+   "white_buttons": [[page, [x0,y0,x1,y1]]],    # contact button on a dark band -> white, band-colour text; add "label" as 3rd value for a button that is pixels
                                                  #   (raster pixels or vector paths; propose fills it from the links)
    "remove_images": ["WxH"],                    # a texture layer by its image size, removed on every page that draws it
    "grid_paths": [[page, [n, ...]]],           # vector grid / mosaic layers (pattern or translucent paths): unpainted; [] keeps them
@@ -1572,63 +1572,6 @@ def social_tile(img, alpha, dark_bg, band):
     return rgb.round().astype(np.uint8), (tile_a * 255).round().astype(np.uint8)
 
 
-def social_tiles(doc, areas):
-    """Rebuild every raster icon inside a social link area as the standard tile (D1). Vector icons are left alone.
-    shortcut: raster icons only; vector social icons keep the source style (QA reports a mix)."""
-    shot, later = {}, []
-    # icons in one row share its top and bottom (interglobe p8 2026-12-07: the YouTube link area sat 1.4 pt higher, so
-    # its new tile did): the row's median edges
-    cy = lambda b: (b[1] + b[3]) / 2
-    row = lambda pno, b: [c for q, c in areas if q == pno and abs(cy(c) - cy(b)) < 4]
-    areas = [(pno, [b[0], float(np.median([c[1] for c in r])), b[2], float(np.median([c[3] for c in r]))] if len(r := row(pno, b)) > 2 else b)
-             for pno, b in areas]
-    for pno, box in areas:
-        page = doc[pno - 1]; area = pymupdf.Rect(box)
-        if pno not in shot: shot[pno] = page.get_pixmap(dpi=72)
-        pix = shot[pno]; ring = area + (-6, -6, 6, 6)
-        arr = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[..., :3]
-        y0, y1, x0, x1 = (int(max(0, min(v, lim))) for v, lim in ((ring.y0, pix.height), (ring.y1, pix.height), (ring.x0, pix.width), (ring.x1, pix.width)))
-        border = np.concatenate([arr[y0:y0 + 3, x0:x1].reshape(-1, 3), arr[y1 - 3:y1, x0:x1].reshape(-1, 3)])
-        band = np.median(border, axis=0) if len(border) else np.array([255, 255, 255])
-        # white tiles on any coloured band, Royal only on white / pale paper (AI-first p4 2026-12-07: an Azure footer at
-        # lightness ~160 counted as light and its white tiles became dark Royal ones)
-        dark = float(band @ np.array([0.2126, 0.7152, 0.0722])) < 200
-        # already the D1 tile (white tile on the band): left as drawn (AI-first p4, SBCaaS p5 2026-12-07: rebuilt, the X
-        # glyph broke into dots and the tiles grew over each other)
-        # a tile = its white fills most of the white's own box, and that box is icon-sized (the link area can be larger:
-        # SBCaaS white share 12-21 %); a bare white glyph fills its box sparsely
-        wm = arr[int(max(0, area.y0)):int(min(pix.height, area.y1)), int(max(0, area.x0)):int(min(pix.width, area.x1))].min(axis=2) >= 235
-        ys, xs = np.nonzero(wm)
-        tile = len(ys) and min(np.ptp(ys), np.ptp(xs)) + 1 >= 0.5 * min(wm.shape) and wm[ys.min():ys.max() + 1, xs.min():xs.max() + 1].mean() >= 0.38   # Instagram/YouTube tiles 0.41-0.52, others 0.64-0.84
-        if dark and tile:
-            print(f'  p{pno} social icon at {[round(v) for v in box]}: already a white tile (D1), kept'); continue
-        done = False
-        # by xref, not get_image_info: it reports one xref for same-size images that differ only in their SMask (loti p5)
-        for x in [im[0] for im in page.get_images(full=True)]:
-            if not any((r & area).get_area() >= 0.5 * r.get_area() > 0 for r in page.get_image_rects(x)): continue
-            src = pymupdf.Pixmap(doc, x)
-            if src.colorspace and src.colorspace.n != 3: src = pymupdf.Pixmap(pymupdf.csRGB, src)
-            img = np.frombuffer(src.samples, np.uint8).reshape(src.height, src.width, src.n)[..., :3].astype(np.float32)
-            sm = doc.xref_get_key(x, 'SMask'); alpha = None
-            if src.alpha: alpha = np.frombuffer(src.samples, np.uint8).reshape(src.height, src.width, src.n)[..., -1].astype(np.float32)
-            elif sm[0] == 'xref':
-                m = pymupdf.Pixmap(doc, int(sm[1].split()[0]))
-                alpha = np.frombuffer(m.samples, np.uint8).reshape(m.height, m.width).astype(np.float32)
-                if alpha.shape != (src.height, src.width):   # mask at another resolution (kotak p7: 95 px mask, 48 px icon)
-                    alpha = alpha[(np.arange(src.height) * m.height // src.height)][:, (np.arange(src.width) * m.width // src.width)]
-            t = social_tile(img, alpha, dark, band)
-            if t is None: continue
-            rgb, a = t
-            new = pymupdf.Pixmap(pymupdf.Pixmap(pymupdf.csRGB, src.width, src.height, rgb.tobytes(), False), pymupdf.Pixmap(pymupdf.csGRAY, src.width, src.height, a.tobytes(), False))
-            page.replace_image(x, pixmap=new); done = True
-            print(f'  p{pno} social icon xref {x}: {"white tile, band-colour glyph" if dark else "Royal tile, white glyph"} (D1)')
-        # pixels of a page picture: now, before blend_images shifts the picture (interglobe p8 2026-12-07: the near-black
-        # X tile moved to the band colour and was no longer found; the band margins came out as darker squares)
-        if not done and social_tile_drawn(page, area, dark, band, only_pixels=True): done = True
-        if not done: later.append((pno, area, dark, band))   # drawn at the end: a redaction renumbers the page's ops
-    return later
-
-
 def drop_shadings(page, box):
     """Top-level shading ops (`/Name sh`) whose visible effect lies wholly inside `box` leave the page (Ushering p5
     2026-12-07: the Instagram tile is a clipped gradient shading; redaction keeps shadings, so its corners showed
@@ -1642,71 +1585,110 @@ def drop_shadings(page, box):
     if drop: doc.update_stream(xref, without(data, drop))
 
 
-def social_tile_drawn(page, area, dark, band, dpi=288, only_pixels=False):
-    """A vector or inline-image social icon (retail footer 2026-12-07: X/LinkedIn/YouTube paths, inline Instagram):
-    its render becomes the standard tile, the icon's own paths (and an inline image no bigger than the icon) leave the
-    page, and the tile image goes in their place. Nothing is painted over artwork that stays."""
-    # the link area can be smaller than the drawn tile (Unified p6 2026-12-07: YouTube tile 0.3 pt, inline Instagram 2 pt
-    # past it; their red / gradient rims stayed around the new tile), or larger (Ushering p5: 3 pt of page above the
-    # Instagram tile read as glyph): the area is the icon's own parts, icon-sized and mostly inside the link area
-    parts = [d['rect'] for d in page.get_drawings()] + [pymupdf.Rect(i['bbox']) for i in page.get_image_info()]
-    own = [r for r in parts if 0 < r.get_area() <= 2 * area.get_area() and (r & area).get_area() >= 0.5 * r.get_area()]
-    if own:
-        u = pymupdf.Rect(own[0])
-        for r in own[1:]: u |= r
-        if u.get_area() >= 0.5 * area.get_area(): area = u   # a lone glyph's parts are not the tile: keep the link area
-    fitted = bool(own)
-    pix = page.get_pixmap(clip=area, dpi=dpi, alpha=False)
-    img = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3).astype(np.float32)
-    alpha = (np.abs(img - np.asarray(band, np.float32)).sum(axis=2) > 60).astype(np.float32) * 255   # what differs from the page
-    if alpha.mean() < 0.15 * 255: return                                     # nothing there
-    # the source tile's anti-aliased rim is not glyph: rounded tiles keep their corner alpha=0 (eroded 4px after hole-fill);
-    # full-square tiles set the outer 15 % to the tile colour so rim artefacts are dropped
-    if (alpha > 0).mean() < 0.90:
-        ab = alpha > 127
-        filled = (np.maximum.accumulate(ab, 1) & np.maximum.accumulate(ab[:, ::-1], 1)[:, ::-1]) & \
-                 (np.maximum.accumulate(ab, 0) & np.maximum.accumulate(ab[::-1, :], 0)[::-1, :])
-        k = max(1, int(0.04 * min(img.shape[:2]))); er = filled.copy()
-        for dy in range(-k, k + 1):
-            for dx in range(-k, k + 1): er &= np.roll(np.roll(filled, dy, axis=0), dx, axis=1)
-        er[:k, :] = er[-k:, :] = er[:, :k] = er[:, -k:] = False
-        alpha = er.astype(np.float32) * 255
-    else:
-        tile = np.median(img[alpha > 0], axis=0); m = max(1, int(0.15 * min(img.shape[:2])))
-        ring = np.ones(img.shape[:2], bool); ring[m:-m, m:-m] = False
-        img[ring] = tile; alpha[:] = 255
-    t = social_tile(img, alpha, dark, band)
-    if t is None: return
-    rgb, a = t; h, w = rgb.shape[:2]
-    # no paths of its own: the icon is pixels of a bigger picture (interglobe p8 2026-12-07: a flat page image). Painting a
-    # tile on top leaves the old brand corners around it, so the tile goes into that picture's pixels, on the band colour
-    cover = [] if fitted else [(r.get_area(), x, r) for x in {im[0] for im in page.get_images(full=True)}
-                               for r in page.get_image_rects(x) if r.contains(area)]
-    if only_pixels and not cover: return False   # a drawn icon: redacted at the end (op numbers)
-    if cover:
-        _, x, r = min(cover, key=lambda c: c[0]); doc = page.parent
-        src = pymupdf.Pixmap(doc, x)
-        if src.colorspace and src.colorspace.n != 3: src = pymupdf.Pixmap(pymupdf.csRGB, src)
-        W, H = src.width, src.height
-        px = np.frombuffer(src.samples, np.uint8).reshape(H, W, src.n).copy()
-        sx, sy = W / r.width, H / r.height
-        box_px = lambda b: (max(0, int((b.x0 - r.x0) * sx)), max(0, int((b.y0 - r.y0) * sy)),
-                            min(W, int(np.ceil((b.x1 - r.x0) * sx))), min(H, int(np.ceil((b.y1 - r.y0) * sy))))
-        m0, n0, m1, n1 = box_px(area + (-3, -3, 3, 3))   # 3 pt of band around it: the old tile's rim past the link area
-        px[n0:n1, m0:m1, :3] = np.asarray(band, np.float32).round().astype(np.uint8)
-        write_pixels(page, x, src, px)
-        new = pymupdf.Pixmap(pymupdf.Pixmap(pymupdf.csRGB, w, h, rgb.tobytes(), False), pymupdf.Pixmap(pymupdf.csGRAY, w, h, a.tobytes(), False))
-        page.insert_image(area, pixmap=new)   # crisp lossless tile on top instead of low-DPI JPEG pixels
-        print(f'  p{page.number + 1} social icon (pixels of image {x}) at {[round(v) for v in area]}: {"white tile" if dark else "Royal tile, white glyph"} (D1)')
-        return True
-    big = any(pymupdf.Rect(i['bbox']).intersects(area) and not (area + (-2, -2, 2, 2)).contains(pymupdf.Rect(i['bbox'])) for i in page.get_image_info())
-    page.add_redact_annot(area + (-1, -1, 1, 1), fill=False)
-    redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE if big else pymupdf.PDF_REDACT_IMAGE_REMOVE,
-                      graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED, text=pymupdf.PDF_REDACT_TEXT_NONE)
-    drop_shadings(page, area)   # redaction keeps shadings (a gradient tile)
-    new = pymupdf.Pixmap(pymupdf.Pixmap(pymupdf.csRGB, w, h, rgb.tobytes(), False), pymupdf.Pixmap(pymupdf.csGRAY, w, h, a.tobytes(), False))
-    page.insert_image(area, pixmap=new)
-    print(f'  p{page.number + 1} social icon (drawn) at {[round(v) for v in area]}: {"white tile" if dark else "Royal tile, white glyph"} (D1)')
+def ink_extent(shot, a):
+    """The part of area a (pt, on a 72 dpi page render) that stands out from the band around it: an icon or button can be
+    smaller or larger than its link area."""
+    arr = np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, shot.n)[..., :3]
+    band = ring_colour(shot, a); y0, y1, x0, x1 = int(max(0, a.y0)), int(min(shot.height, a.y1)), int(max(0, a.x0)), int(min(shot.width, a.x1))
+    m = np.abs(arr[y0:y1, x0:x1].astype(np.float32) - band).sum(axis=2) > 60
+    if not m.any(): return pymupdf.Rect(a)
+    ys, xs = np.nonzero(m); return pymupdf.Rect(x0 + xs.min(), y0 + ys.min(), x0 + xs.max() + 1, y0 + ys.max() + 1)
+
+
+NETWORKS = [('linkedin', r'linkedin\.com'), ('x', r'(?<![a-z])x\.com|twitter\.com'), ('youtube', r'youtube\.com|youtu\.be'),
+            ('facebook', r'facebook\.com'), ('instagram', r'instagram\.com')]
+ROYAL_RGB = (0, 48 / 255, 128 / 255)
+
+
+def _glyph(sh, net, r, fg, bg):
+    """One network's mark as vector paths inside tile r (fg on bg). Simple, even shapes: they stay sharp at any zoom."""
+    s = r.width; P = lambda u, v: pymupdf.Point(r.x0 + u * s, r.y0 + v * s)
+    R = lambda u0, v0, u1, v1: pymupdf.Rect(P(u0, v0), P(u1, v1))
+    if net == 'x':
+        sh.draw_line(P(0.30, 0.28), P(0.70, 0.72)); sh.draw_line(P(0.70, 0.28), P(0.30, 0.72))
+        sh.finish(color=fg, width=0.085 * s, lineCap=1)
+    elif net == 'linkedin':
+        sh.draw_circle(P(0.315, 0.30), 0.058 * s); sh.draw_rect(R(0.265, 0.42, 0.365, 0.73)); sh.draw_rect(R(0.44, 0.42, 0.54, 0.73)); sh.draw_rect(R(0.635, 0.55, 0.735, 0.73))
+        sh.finish(fill=fg, color=None)
+        sh.draw_bezier(P(0.49, 0.58), P(0.49, 0.40), P(0.685, 0.40), P(0.685, 0.58)); sh.finish(color=fg, width=0.10 * s, closePath=False)
+    elif net == 'youtube':
+        sh.draw_rect(R(0.20, 0.32, 0.80, 0.68), radius=0.3); sh.finish(fill=fg, color=None)
+        sh.draw_polyline([P(0.44, 0.41), P(0.44, 0.59), P(0.61, 0.50)]); sh.finish(fill=bg, color=None, closePath=True)
+    elif net == 'facebook':
+        sh.draw_rect(R(0.46, 0.36, 0.56, 0.78)); sh.draw_rect(R(0.36, 0.46, 0.66, 0.55)); sh.finish(fill=fg, color=None)
+        sh.draw_bezier(P(0.51, 0.40), P(0.51, 0.27), P(0.56, 0.25), P(0.66, 0.26)); sh.finish(color=fg, width=0.10 * s, closePath=False)
+    elif net == 'instagram':
+        sh.draw_rect(R(0.25, 0.25, 0.75, 0.75), radius=0.28); sh.draw_circle(P(0.5, 0.5), 0.125 * s); sh.finish(color=fg, width=0.07 * s)
+        sh.draw_circle(P(0.652, 0.348), 0.036 * s); sh.finish(fill=fg, color=None)
+
+
+def social_vector(doc, areas):
+    """D1, drawn (user 2026-12-08: "social icons need to be fixed properly ... don't bake icons into the background, keep
+    it separate"): every social link area gets one tile of the row's size, as vector paths on top of the page: a white
+    tile with a Royal mark on a coloured band, a Royal tile with a white mark on white. The old icon's own image or paths
+    leave the page; an icon that is pixels of a bigger picture is covered by a patch of the band colour under the tile.
+    No picture is edited and nothing is rasterised.
+    shortcut: the patch is one flat colour (the band around the icon); on a steep gradient it can show. Upgrade to a
+    sampled gradient patch if a source needs it. A row with an icon whose link names no known network is left as it is."""
+    for pno in sorted({a[0] for a in areas}):
+        page = doc[pno - 1]; shot = page.get_pixmap(dpi=72); links = page.get_links()
+        items = []
+        for _, box in (a for a in areas if a[0] == pno):
+            area = pymupdf.Rect(box)
+            # an icon is small, about square and holds no text: a text link to a network ("Watch now", Power p14) is content
+            if max(area.width, area.height) > 60 or max(area.width, area.height) > 1.4 * min(area.width, area.height) or page.get_text('text', clip=area).strip():
+                print(f'  p{pno} social link area {[round(v) for v in area]}: not an icon (size or text), left as it is'); continue
+            uri = next((l.get('uri') or '' for l in links if (pymupdf.Rect(l['from']) & area).get_area() >= 0.5 * min(area.get_area(), pymupdf.Rect(l['from']).get_area()) > 0), '')
+            items.append((area, next((n for n, rx in NETWORKS if re.search(rx, uri, re.I)), None)))
+        rows = []
+        for it in sorted(items, key=lambda i: (i[0].y0, i[0].x0)):
+            row = next((r for r in rows if abs((r[0][0].y0 + r[0][0].y1) - (it[0].y0 + it[0].y1)) / 2 < 4), None)
+            (row.append(it) if row else rows.append([it]))
+        todo = []
+        for row in rows:
+            if any(n is None for _, n in row):
+                print(f'  p{pno} social row at y {round(row[0][0].y0)}: an icon has no known network link, row left as it is'); continue
+            # the icon itself can be smaller or larger than its link area: measure what differs from the band inside it
+            # ...up to 2 pt outside it (InterGlobe p8), never past the middle to its neighbour (Networking p2: 29 pt link
+            # areas on a 25 pt pitch measured the neighbour too and the tiles grew over each other)
+            row.sort(key=lambda it: it[0].x0 + it[0].x1); cxs = [(a.x0 + a.x1) / 2 for a, _ in row]
+            mids = [-1e9] + [(p + q) / 2 for p, q in zip(cxs, cxs[1:])] + [1e9]
+            ext = [ink_extent(shot, pymupdf.Rect(max(a.x0 - 2, mids[i] + 0.5), a.y0 - 2, min(a.x1 + 2, mids[i + 1] - 0.5), a.y1 + 2)) for i, (a, _) in enumerate(row)]
+            side = float(np.median([max(e.width, e.height) for e in ext])); cy = float(np.median([(e.y0 + e.y1) / 2 for e in ext]))
+            if len(cxs) > 1: side = min(side, 0.9 * min(q - p for p, q in zip(cxs, cxs[1:])))
+            if side < 6:   # two link areas on one icon, or nothing measurable (Compute p1): nothing safe to draw
+                print(f'  p{pno} social row at y {round(row[0][0].y0)}: icons not measurable (side {side:.1f} pt), row left as it is'); continue
+            px = np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, shot.n)[..., :3]
+            white = [px[int(e.y0):int(e.y1) + 1, int(e.x0):int(e.x1) + 1].min(axis=2) >= 235 for e in ext]
+            if all(w.size and w.mean() >= 0.38 for w in white) and float(ring_colour(shot, ext[0]) @ np.array([0.2126, 0.7152, 0.0722])) < 200:
+                print(f'  p{pno} social row at y {round(row[0][0].y0)}: already white tiles on the band, kept as drawn'); continue
+            union = pymupdf.Rect(ext[0])
+            for e in ext[1:]: union |= e
+            band = ring_colour(shot, union)
+            on_dark = float(band @ np.array([0.2126, 0.7152, 0.0722])) < 200   # white tiles on any coloured band (AI-first p4: Azure footer)
+            ex = [(e.x0 + e.x1) / 2 for e in ext]; even = list(np.linspace(ex[0], ex[-1], len(ex)))
+            if max(abs(p - q) for p, q in zip(ex, even)) < 4: ex = even   # nearly even in the source: exactly even now (Networking p2)
+            for (a, net), e, cx in zip(row, ext, ex):
+                todo.append((a, e, pymupdf.Rect(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), net, band, on_dark))
+        if not todo: continue
+        for a, e, tile, *_ in todo:          # the old icon's own parts go first (a redaction renumbers the page's content)
+            old = (e | tile) + (-1, -1, 1, 1)
+            big = any(pymupdf.Rect(i['bbox']).intersects(old) and not (old + (-2, -2, 2, 2)).contains(pymupdf.Rect(i['bbox'])) for i in page.get_image_info())
+            page.add_redact_annot(old, fill=False)
+            redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE if big else pymupdf.PDF_REDACT_IMAGE_REMOVE,
+                              graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED, text=pymupdf.PDF_REDACT_TEXT_NONE)
+            drop_shadings(page, old)
+            page = doc.reload_page(page)   # a redaction leaves the page's link list stale (links would be lost or not resized)
+        for a, e, tile, net, band, on_dark in todo:
+            sh = page.new_shape(); bg, fg = ((1, 1, 1), ROYAL_RGB) if on_dark else (ROYAL_RGB, (1, 1, 1))
+            sh.draw_rect((e | tile) + (-1, -1, 1, 1)); sh.finish(fill=tuple(float(v) / 255 for v in ring_colour(shot, e | tile, pad=3)), color=None)   # hides what is left of the old icon
+            sh.draw_rect(tile, radius=0.18); sh.finish(fill=bg, color=None)
+            _glyph(sh, net, tile, fg, bg); sh.commit()
+            for l in page.get_links():
+                if (pymupdf.Rect(l['from']) & a).get_area() >= 0.5 * min(a.get_area(), pymupdf.Rect(l['from']).get_area()) > 0:
+                    l['from'] = tile; page.update_link(l)
+            print(f'  p{pno} social icon {net} at {[round(v, 1) for v in tile]}: vector {"white tile, Royal mark" if on_dark else "Royal tile, white mark"} (D1)')
+        page = None
 
 
 CONTACT = re.compile(r'contact', re.I)
@@ -1747,12 +1729,12 @@ def knock_white(img, band, alpha=None):
 
 
 def white_buttons(doc, areas):
-    """D1 on a dark band (user 2026-12-04): the button or social tile under each area becomes white, its text/glyph
-    the band colour. Raster (a flat full-page picture or an icon image): pixels edited in the smallest image covering
-    the area. Vector: its filled paths -> white (whiten); live text on it is made Royal by contrast_fix (AA).
-    shortcut: upright images only (no rotation/flip in the placement); upgrade when a rotated button turns up."""
+    """D1 on a dark band (user 2026-12-04): the button under each area becomes white, its text the band colour.
+    A button that is pixels of a picture: a new button is placed on top as its own object, the picture is never edited
+    (user 2026-12-08). With the wording as third value ([page, box, "Contact us"]) it is a vector tile with real text.
+    Vector: its filled paths -> white (whiten); live text on it is made Royal by contrast_fix (AA)."""
     shots = {}
-    for pno, box in areas:
+    for pno, box, *lab in areas:
         page = doc[pno - 1]; area = pymupdf.Rect(box)
         if pno not in shots: shots[pno] = page.get_pixmap(dpi=72)
         band = ring_colour(shots[pno], area)
@@ -1763,24 +1745,25 @@ def white_buttons(doc, areas):
             print(f'  p{pno} white button {box}: already white'); continue
         cover = [] if tile else [(r.get_area(), x, r) for x in [im[0] for im in page.get_images(full=True)] for r in page.get_image_rects(x)
                                  if (r & area).get_area() >= 0.8 * area.get_area()]
-        if cover:
-            _, x, r = min(cover, key=lambda c: c[0])
-            src = pymupdf.Pixmap(doc, x)
-            if src.colorspace and src.colorspace.n != 3: src = pymupdf.Pixmap(pymupdf.csRGB, src)
-            W, H = src.width, src.height
-            a = np.frombuffer(src.samples, np.uint8).reshape(H, W, src.n)
-            img = a[..., :3].astype(np.float32); al = a[..., 3].astype(np.float32) if src.alpha else None
-            sx, sy = W / r.width, H / r.height
-            cx0, cy0 = max(0, int((area.x0 - 1 - r.x0) * sx)), max(0, int((area.y0 - 1 - r.y0) * sy))
-            cx1, cy1 = min(W, int((area.x1 + 1 - r.x0) * sx) + 1), min(H, int((area.y1 + 1 - r.y0) * sy) + 1)
-            res = knock_white(img[cy0:cy1, cx0:cx1], band, None if al is None else al[cy0:cy1, cx0:cx1])
-            if res is None: print(f'  p{pno} white button {box}: nothing to recolour'); continue
-            img[cy0:cy1, cx0:cx1] = res
-            rgb = pymupdf.Pixmap(pymupdf.csRGB, W, H, img.round().clip(0, 255).astype(np.uint8).tobytes(), False)
-            if src.alpha: rgb = pymupdf.Pixmap(rgb, pymupdf.Pixmap(pymupdf.csGRAY, W, H, al.astype(np.uint8).tobytes(), False))
-            if 'DCT' in doc.xref_get_key(x, 'Filter')[1] and not src.alpha: page.replace_image(x, stream=rgb.tobytes('jpg', jpg_quality=92))
-            else: page.replace_image(x, pixmap=rgb)
-            print(f'  p{pno} white button {box}: image xref {x} pixels (band #%02X%02X%02X)' % tuple(int(v) for v in band))
+        if cover:   # pixels of a picture: the picture stays as it is, the new button is its own object on top (user 2026-12-08)
+            ext = ink_extent(shots[pno], area + (-2, -2, 2, 2)); bandf = tuple(float(v) / 255 for v in band)
+            if lab:     # wording given (design.json or the Look step): a vector tile with real text
+                sh = page.new_shape(); sh.draw_rect(ext + (-1.5, -1.5, 1.5, 1.5)); sh.finish(fill=bandf, color=None)
+                sh.draw_rect(ext, radius=0.12); sh.finish(fill=(1, 1, 1), color=None); sh.commit()
+                font = pymupdf.Font(fontfile='C:/Windows/Fonts/trebucbd.ttf')
+                fs = min(0.42 * ext.height, 0.8 * ext.width / font.text_length(lab[0], 1))
+                page.insert_text((ext.x0 + (ext.width - font.text_length(lab[0], fs)) / 2, (ext.y0 + ext.y1) / 2 + 0.35 * fs), lab[0], fontsize=fs,
+                                 fontname='TrebucBd', fontfile='C:/Windows/Fonts/trebucbd.ttf', color=ROYAL_RGB)
+                print(f'  p{pno} white button {box}: vector white tile, text "{lab[0]}" (picture below untouched)')
+            else:       # wording unknown: never guessed. The old label is kept as a picture of its own, on top
+                clip = ext + (-1.5, -1.5, 1.5, 1.5); shot = page.get_pixmap(clip=clip, dpi=300, alpha=False)
+                res = knock_white(np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, 3).astype(np.float32), band)
+                if res is None: print(f'  p{pno} white button {box}: nothing to recolour'); continue
+                src_px = np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, 3); out = res.round().clip(0, 255).astype(np.uint8)
+                al = ((out != src_px).any(axis=2) * 255).astype(np.uint8)   # only the button itself: the picture shows around it
+                page.insert_image(clip, pixmap=pymupdf.Pixmap(pymupdf.Pixmap(pymupdf.csRGB, shot.width, shot.height, out.tobytes(), False),
+                                                              pymupdf.Pixmap(pymupdf.csGRAY, shot.width, shot.height, al.tobytes(), False)))
+                print(f'  p{pno} white button {box}: white button placed on top as its own picture (label is pixels; for sharp text add the wording: [page, box, "label"])')
         elif tile:   # vector: the tile's colour -> white; a glyph cut out of it shows the band; live text: contrast_fix
             col = '#%02X%02X%02X' % tuple(round(c * 255) for c in tile['fill'])
             spans = [sp for bl in page.get_text('dict', clip=near)['blocks'] for ln in bl.get('lines', []) for sp in ln['spans']
@@ -2164,8 +2147,8 @@ def cmd_apply(src, dst, spec):
     move_boxes(doc, cfg.get('move', []))
     for pno, box, dx, dy in cfg.get('move', []):   # social tiles / buttons inside a moved box move with it (pricing footer)
         for k in ('social_tiles', 'white_buttons'):
-            cfg[k] = [[pg, [a[0] + dx, a[1] + dy, a[2] + dx, a[3] + dy] if pg == pno and pymupdf.Rect(a) in pymupdf.Rect(box) + (-1, -1, 1, 1) else a]
-                      for pg, a in cfg.get(k, [])]
+            cfg[k] = [[pg, [a[0] + dx, a[1] + dy, a[2] + dx, a[3] + dy] if pg == pno and pymupdf.Rect(a) in pymupdf.Rect(box) + (-1, -1, 1, 1) else a, *r]
+                      for pg, a, *r in cfg.get(k, [])]
     for pg, y0, *rest in cfg.get('recolour_blue', []):
         recolour_blue(doc, pg, y0, *(rest[:1]))
     for pg, dark, light, *rest in cfg.get('clean_bg_grid', []):
@@ -2174,8 +2157,8 @@ def cmd_apply(src, dst, spec):
         degrid_tint(doc, pg, sx, sy, xo, yo, dark, light)
     replace_images(doc, cfg.get('replace_images', []))
     clean_footer_band(doc, cfg.get('clean_footer_band', []))
-    drawn = social_tiles(doc, cfg.get('social_tiles', []))
-    white_buttons(doc, [a for a in cfg.get('white_buttons', []) if a not in cfg.get('social_tiles', [])])   # an icon once
+    # social icons are drawn as vectors at the very end (social_vector): nothing is written into a picture any more
+    white_buttons(doc, [a for a in cfg.get('white_buttons', []) if a[:2] not in cfg.get('social_tiles', [])])   # an icon once
     blend_images(doc, cfg.get('blend_images', []))
     for key, px in cfg.get('feather', {}).items(): feather(doc, key, px)
     for key in cfg.get('blue_images', []):
@@ -2295,12 +2278,49 @@ def cmd_apply(src, dst, spec):
         for pg, box, bg, *sc in cfg.get('white_icons', []):
             if pg == page.number + 1: print(f'  p{pg} {white_icons(page, pymupdf.Rect(box), bg, *sc)} tiled icons -> plain white')
     page = None   # the loop's last Page kept alive dropped the links re-inserted on a fresh one (gen-ai p4 2026-12-07: 4 social links lost)
-    for pno, area, dk, band in drawn: social_tile_drawn(doc[pno - 1], area, dk, band)
+    social_vector(doc, cfg.get('social_tiles', []))
     src_pdf = pathlib.Path(src).resolve().parents[1] / '00-source/source.pdf'
     if src_pdf.exists(): realign_underlines(doc, pymupdf.open(src_pdf))
     if src_pdf.exists() and cfg.get('logo_band'): logo_band(doc, pymupdf.open(src_pdf), cfg['logo_band'])
     doc.save(dst, garbage=3, deflate=True)
     print('design ->', dst)
+
+
+def decide(objs, cands, look, cfg):
+    """The Look step's confident decisions -> design.json settings (cfg is changed in place). Returns (applied, open):
+    open = what no setting can do yet or the agent was not sure of; it goes to the Check step / the user, never guessed.
+    remove -> `remove` (a top-level op) or `grid_paths` (a path); royal / blue -> `gradient_images` (a picture) or `solid`;
+    label -> the wording of that page's picture button in `white_buttons`.
+    shortcut: a part inside a form (id with "/") has no setting yet and is reported open; add one when the pilots need it."""
+    by = {o['id']: o for o in objs}; members = {c['id']: c['members'] for c in cands}; done, left = [], []
+    for d in look.get('decisions', []):
+        act = d.get('action')
+        if d.get('label'):
+            for b in cfg.get('white_buttons', []):
+                if b[0] == by.get(d['id'], {}).get('page') and len(b) == 2: b.append(d['label']); done.append(f"{d['id']} button label \"{d['label']}\"")
+        if act == 'keep': continue
+        if act == 'ask' or not d.get('confident'): left.append(f"{d['id']} {act}: {d.get('why', '')}"); continue
+        for oid in members.get(d['id'], [d['id']]):
+            o = by.get(oid)
+            if not o or '/' in oid: left.append(f'{oid} {act}: no setting for a part inside a form'); continue
+            pg, op = o['page'], o['op']
+            if act == 'remove' and isinstance(op, int): cfg.setdefault('remove', []).append([pg, op])
+            elif act == 'remove':
+                row = next((r for r in cfg.setdefault('grid_paths', []) if r[0] == pg), None) or cfg['grid_paths'].append([pg, []]) or cfg['grid_paths'][-1]
+                row[1] = sorted(set(row[1]) | {int(op[1:])})
+            elif act in ('royal', 'blue') and o.get('image'): cfg.setdefault('gradient_images', {})[o['image']] = ['#003080', '#003080' if act == 'royal' else '#00AAFF']
+            elif act == 'royal' and isinstance(op, int): cfg.setdefault('solid', []).append([pg, op, '#003080'])
+            elif act == 'blue' and o.get('type') == 'path': pass   # a drawn shape's colour: the colour map turns every non-blue to a blue already
+            else: left.append(f'{oid} {act}: no setting for this kind of object'); continue
+            done.append(f'{oid} {act}')
+    return done, left
+
+
+def cmd_decide(objects_json, candidates_json, look_json, design_json):
+    rd = lambda f: json.load(open(f, encoding='utf-8')); cfg = rd(design_json) if os.path.exists(design_json) else {}
+    done, left = decide(rd(objects_json), rd(candidates_json), rd(look_json), cfg)
+    json.dump(cfg, open(design_json, 'w', encoding='utf-8'), indent=1)
+    print('applied:', *done, sep='\n  '); print('open:', *left, sep='\n  ')
 
 
 if __name__ == '__main__':
@@ -2319,5 +2339,16 @@ if __name__ == '__main__':
     assert not pg.get_text('text', clip=(95, 95, 165, 125)).strip()   # moved, not copied
     assert pg.get_text('text').count('Go') == 1                         # and the copy holds nothing from outside the box
     assert bleed([-500, 0, 100, 100], (0, 0, 595, 842)) is None                                 # off-page clip
-    {'list': lambda a: cmd_list(*a), 'apply': lambda a: cmd_apply(*a), 'objects': lambda a: cmd_objects(*a), 'candidates': lambda a: cmd_candidates(*a),
+    d = pymupdf.open(); pg = d.new_page(); pg.insert_text((100, 110), 'Watch now', fontsize=10)
+    for r, u in (((90, 95, 300, 140), 'https://youtube.com/w'), ((90, 300, 114, 324), 'https://x.com/a')):
+        pg.draw_rect(r, color=None, fill=(1, 0, 0)) if r[1] == 300 else None; pg.insert_link({'kind': 2, 'from': pymupdf.Rect(r), 'uri': u})
+    d = pymupdf.open('pdf', d.tobytes()); social_vector(d, [[1, [90, 95, 300, 140]], [1, [90, 300, 114, 324]]])
+    assert 'Watch now' in d[0].get_text() and len(d[0].get_drawings()) >= 2 and not any(dr['rect'].y0 < 200 for dr in d[0].get_drawings())   # a text link is never tiled
+    cf = {'white_buttons': [[2, [0, 0, 9, 9]]], 'grid_paths': [[1, [4]]]}
+    assert decide([dict(id='p1.3', page=1, op=3), dict(id='p1.k2', page=1, op='k2'), dict(id='p2.0', page=2, op=0, image='10x10'), dict(id='p2.1/k1', page=2, op='k1')],
+                  [dict(id='p1.3', members=['p1.3', 'p1.k2'])],
+                  {'decisions': [dict(id='p1.3', action='remove', confident=True), dict(id='p2.0', action='blue', confident=True, label='Contact us'),
+                                 dict(id='p2.1/k1', action='remove', confident=True), dict(id='p1.k2', action='royal', confident=False)]}, cf)[1].__len__() == 2
+    assert cf == {'white_buttons': [[2, [0, 0, 9, 9], 'Contact us']], 'grid_paths': [[1, [2, 4]]], 'remove': [[1, 3]], 'gradient_images': {'10x10': ['#003080', '#00AAFF']}}, cf
+    {'decide': lambda a: cmd_decide(*a), 'list': lambda a: cmd_list(*a), 'apply': lambda a: cmd_apply(*a), 'objects': lambda a: cmd_objects(*a), 'candidates': lambda a: cmd_candidates(*a),
      'propose': lambda a: print(json.dumps(propose(*a)), file=out)}[sys.argv[1]](sys.argv[2:])

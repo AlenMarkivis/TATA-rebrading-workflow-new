@@ -457,7 +457,7 @@ function finish(job, state, why = '') {
   job.meta.seconds_total = Math.round((Date.parse(job.meta.finished) - Date.parse(job.meta.started || job.meta.created)) / 1000);
   const drift = tidy(job);
   if (drift.length) { log(job, `job folder layout: unexpected ${drift.join(', ')}`); job.meta.layout_drift = drift; }
-  if (state !== 'scripts-only' && job.meta.final_pdf && fs.existsSync(path.join(ROOT, job.meta.final_pdf))) deliver(job, state, why);
+  if (state !== 'scripts-only' && !job.meta.scripts_only && job.meta.final_pdf && fs.existsSync(path.join(ROOT, job.meta.final_pdf))) deliver(job, state, why);
   save(job); log(job, `FINISHED ${state}${why ? `: ${why}` : ''}`);
   return job;
 }

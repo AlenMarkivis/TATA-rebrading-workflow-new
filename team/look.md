@@ -29,7 +29,9 @@ without a pattern, wash, glow, block or shadow, and no text, chart, logo or phot
 Choose one action per decision:
 - `remove`: decoration only: a pattern, grid blocks, a wash, a glow, a shadow, a stray shape. Never content. Strip B shows
   what is lost: if text, a chart, a diagram, a logo, a photo or a container that holds text disappears in B, it is not `remove`.
-- `blue`: a graphic or background picture in an off-brand or near-black colour that should stay, in blue tones.
+- `blue`: a graphic or background picture in an off-brand or near-black colour that should stay, in blue tones. Orange and
+  warm tones are never `keep` or `ask` (user 2026-12-08: palette only); only logos and real photographs keep their colours.
+  For a Contact-us style button that is part of a picture, add `"label": "<its wording, read from the page>"` to the decision.
 - `royal`: a band or panel that should become a plain Royal band.
 - `keep`: content, logos, photos, and anything already on brand.
 - `ask`: two options are equally defensible; say in `why` what the user must decide.
