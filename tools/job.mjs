@@ -552,11 +552,24 @@ function status() {
 let [cmd, ...rest] = process.argv.slice(2);
 const real = () => fs.readdirSync(JOBS).filter((s) => !s.startsWith('regress-')).map((s) => readJ(path.join(JOBS, s, 'job.json'))).filter(Boolean);
 if (cmd === 'learn') {
-  // what was changed after the system's build: jobs/<slug>'s build against the file now in output/ (0 tokens)
-  for (const m of real().filter((m) => rest.some((a) => m.slug.includes(a)))) {
-    const t = target(m.slug), b = m.final_pdf && path.join(ROOT, m.final_pdf);
-    console.log(`\n## ${m.slug}\n${!t ? 'no file in output/' : !b || !fs.existsSync(b) ? 'the system build is gone (job restarted)' : (await py('tools/pagediff.py', b, t)).out.trim()}`);
-  }
+  // what was changed after the system's build (build in jobs/ vs the file now in output/), and what became of each source
+  // object in that file (kept / removed / recoloured / changed): the examples the Look step is shown. 0 tokens.
+  // args: parts of job names (default: every job with a file in output/). Result: tests/examples.json
+  const all = [], todo = real().filter((m) => m.source?.path && target(m.slug) && (!rest.length || rest.some((a) => m.slug.includes(a))));
+  await pool(todo, 4, async (m) => {
+    const t = target(m.slug), b = m.final_pdf && path.join(ROOT, m.final_pdf), src = path.join(JOBS, m.slug, '00-source/source.pdf');
+    const diff = !b || !fs.existsSync(b) ? 'the system build is gone (job restarted)' : (await py('tools/pagediff.py', b, t)).out.trim();
+    const of = path.join(os.tmpdir(), `outcomes-${m.slug}.json`);
+    const r = fs.existsSync(src) ? await py('tools/inplace/design.py', 'objects', src, of, '', t) : { code: 1, err: 'no source.pdf in the job folder' };
+    const objs = r.code ? [] : readJ(of, []); fs.rmSync(of, { force: true });
+    for (const o of objs) all.push({ job: m.slug, ...o });
+    console.log(`\n## ${m.slug}\n${rest.length ? diff + '\n' : ''}${r.code ? `objects: ${String(r.err).trim().split('\n').pop()}` : `objects: ${objs.length}, ${objs.filter((o) => o.outcome && o.outcome !== 'kept').length} not kept in your file`}`);
+  });
+  const tab = {};
+  for (const o of all) { const k = `${o.role}${o.off_brand ? ' (off-brand colour)' : ''}`; (tab[k] ||= {})[o.outcome || 'n/a'] = (tab[k][o.outcome || 'n/a'] || 0) + 1; }
+  console.log('\n| object role | kept | removed | recoloured | changed |\n|---|---|---|---|---|');
+  for (const [k, v] of Object.entries(tab).sort()) console.log(`| ${k} | ${v.kept || 0} | ${v.removed || 0} | ${v.recoloured || 0} | ${v.changed || 0} |`);
+  if (!rest.length) { fs.mkdirSync(path.join(ROOT, 'tests'), { recursive: true }); writeJ(path.join(ROOT, 'tests/examples.json'), all); console.log(`\n${all.length} examples from ${todo.length} PDFs -> tests/examples.json`); }
 }
 let regress = null;
 if (cmd === 'regress') {

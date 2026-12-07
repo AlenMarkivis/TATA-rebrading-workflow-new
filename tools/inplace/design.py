@@ -213,6 +213,7 @@ def effect(doc, pno, xref, data, i, thr=6):
     doc.update_stream(xref, data, compress=0)   # the final save deflates
     d = np.abs(base - test).max(axis=2) > thr
     if not d.any(): return None, 0.0, 0.0
+    effect.mask, effect.test = d, test
     ys, xs = np.where(d)
     k = 72 / 36
     bbox = pymupdf.Rect(xs.min() * k, ys.min() * k, (xs.max() + 1) * k, (ys.max() + 1) * k)
@@ -235,6 +236,120 @@ def cmd_list(src, *pages):
             if bbox is None: print(f'  op {i:3} {m.group(1).decode():8} {m.group(2).decode():2}  (no visible effect)'); continue
             print(f'  op {i:3} {m.group(1).decode():8} {m.group(2).decode():2}  area=({bbox.x0:.0f},{bbox.y0:.0f},'
                   f'{bbox.x1:.0f},{bbox.y1:.0f})  lum with={lw:5.1f} without={lo:5.1f}')
+
+
+# ---------- the object list (SYSTEM-PLAN.md step 1): what is on each page, once, for every later step
+BLUE_HUES = (195, 245)   # the palette's blues: Azure 200, Cobalt 217, Royal 218
+
+
+def _hexmean(a): return '#%02X%02X%02X' % tuple(int(v) for v in np.asarray(a).reshape(-1, 3).mean(0).round())
+
+
+def _off_brand(hexcol):
+    """A saturated colour whose hue is not a palette blue (greys, white, near-black and the blues are not off-brand)."""
+    import colorsys
+    h, l, sat = colorsys.rgb_to_hls(*[int(hexcol[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    return sat > 0.25 and 0.08 < l < 0.92 and not BLUE_HUES[0] <= h * 360 <= BLUE_HUES[1]
+
+
+def _op_image(doc, fx, depth=0):
+    """The largest image an op draws (itself, or inside its form): (xref, w, h) or None."""
+    if doc.xref_get_key(fx, 'Subtype')[1] == '/Image':
+        return fx, int(doc.xref_get_key(fx, 'Width')[1]), int(doc.xref_get_key(fx, 'Height')[1])
+    got = [_op_image(doc, x, depth + 1) for x in subforms(doc, fx)] if depth < 3 else []
+    return max((g for g in got if g), key=lambda g: g[1] * g[2], default=None)
+
+
+def objects(doc, final=None):
+    """Every top-level paint op with a visible effect: where it is, what it looks like, and a role where a rule is sure.
+    role: photo | background picture | grid | social icon | button | icon | logo | panel | unknown ("sure": False = for the
+    Look step to decide). With `final` (the corrected PDF of the same source) each object also gets "outcome": what was
+    done to it there: kept | removed | recoloured | changed.
+    shortcut: top-level `Do` / `sh` ops only, as the rest of this file; paths painted straight on the page are found by
+    grid_paths(). Upgrade with the form-aware walk when a PDF needs it."""
+    out = []
+    for page in doc:
+        pno, xref = page.number, page_stream(doc, page)
+        data, forms, W, H = doc.xref_stream(xref), page_forms(doc, page), page.rect.width, page.rect.height
+        links = [(pymupdf.Rect(l['from']), l.get('uri') or '') for l in page.get_links()]
+        fin = render(final[pno]) if final is not None and pno < len(final) and abs(final[pno].rect.width - W) < 1 else None
+        rows = []
+        for i, m in enumerate(ops(data)):
+            bbox, lw, lo = effect(doc, pno, xref, data, i)
+            if bbox is None: continue
+            name, base, test, d = m.group(1).decode(), _BASE[next(iter(_BASE))], effect.test, effect.mask
+            fx = forms.get(m.group(1)); img = _op_image(doc, fx) if fx else None
+            o = dict(id=f'p{pno + 1}.{i}', page=pno + 1, op=i, name=name, type='shading' if m.group(2) == b'sh' else 'image' if fx and img and img[0] == fx else 'form',
+                     bbox=[round(v) for v in bbox], share=round(bbox.get_area() / (W * H), 3), colour=_hexmean(base[d]), under=_hexmean(test[d]))
+            if img:
+                o['image'] = f'{img[1]}x{img[2]}'
+                try: o['photo'] = bool(is_photo(pymupdf.Pixmap(doc, img[0])))
+                except Exception: o['photo'] = False   # an image PyMuPDF cannot decode is not judged
+            o['off_brand'] = _off_brand(o['colour'])
+            hit = [u for r, u in links if (r & bbox).get_area() > 0.4 * min(r.get_area(), bbox.get_area()) and bbox.get_area() < 4 * r.get_area()]
+            if fin is not None and fin.shape == base.shape:
+                a, b, c = base[d].astype(float), test[d].astype(float), fin[d].astype(float)
+                to_src, to_gone = np.abs(c - a).mean(), np.abs(c - b).mean()
+                ga, gc = a.mean(1), c.mean(1)
+                same_shape = len(ga) > 8 and ga.std() > 4 and gc.std() > 2 and np.corrcoef(ga, gc)[0, 1] > 0.6
+                # the step the object makes against the 2 px around it: with it, without it, and in the final file
+                ring = np.zeros_like(d)
+                for dy in (-2, 0, 2):
+                    for dx in (-2, 0, 2): ring |= np.roll(np.roll(d, dy, 0), dx, 1)
+                ring &= ~d
+                step = [float(np.abs(x[d].mean(0) - x[ring].mean(0)).max()) for x in (base, test, fin)] if ring.sum() > 8 else None
+                if step and step[0] - step[1] > 8:   # it stands out from its surroundings: judge by whether it still does
+                    o['outcome'] = 'removed' if abs(step[2] - step[1]) < abs(step[2] - step[0]) else 'kept' if to_src < 10 else 'recoloured'
+                else: o['outcome'] = 'kept' if to_src < 10 else 'removed' if to_gone < 10 and to_gone < to_src else 'recoloured' if same_shape or np.abs(gc - ga).mean() < 25 else 'changed'
+                o['final_colour'] = _hexmean(fin[d])
+            o['_link'] = hit[0] if hit else ''
+            rows.append(o)
+        # roles a rule is sure of
+        for o in rows: o['_wh'] = (W, H)
+        out += rows
+    # decorative grid blocks: 4+ unlinked squares of one size anywhere in the document (InterGlobe: 52 x 52 pt blocks on
+    # pages 1-6 and 8); a block cut by the page edge counts by its full side. A logo of nearly that size does not match.
+    side = lambda o: max(o['bbox'][2] - o['bbox'][0], o['bbox'][3] - o['bbox'][1])
+    cand = [o for o in out if o['type'] != 'shading' and not o['_link'] and not o.get('photo') and 30 <= side(o) <= 70
+            and (abs((o['bbox'][2] - o['bbox'][0]) - (o['bbox'][3] - o['bbox'][1])) <= 2
+                 or min(o['bbox'][0], o['bbox'][1], o['_wh'][0] - o['bbox'][2], o['_wh'][1] - o['bbox'][3]) <= 1)]
+    med = float(np.median([side(o) for o in cand])) if cand else 0
+    squares = [o for o in cand if abs(side(o) - med) <= 2]
+    if True:
+        for o in out:
+            link = o.pop('_link'); (W, H) = o.pop('_wh'); w, h = o['bbox'][2] - o['bbox'][0], o['bbox'][3] - o['bbox'][1]
+            if SOCIAL.search(link): o.update(role='social icon', sure=True)
+            elif link and max(w, h) < 0.4 * W: o.update(role='button', sure=True)
+            # a hint, not a verdict: over 55 corrected PDFs the user kept 102 of 168 such squares (icon tiles, table cells) and
+            # removed or recoloured the rest, so the Look step decides (tests/examples.json 2026-12-07)
+            elif len(squares) >= 4 and any(o is q for q in squares): o.update(role='grid', sure=False)
+            elif o.get('photo') and o['share'] >= 0.15: o.update(role='background picture' if o['share'] >= 0.6 or w >= 0.95 * W else 'photo', sure=not o['off_brand'])
+            elif o.get('photo'): o.update(role='photo', sure=True)
+            elif o['share'] >= 0.15: o.update(role='background picture' if o['type'] == 'image' else 'panel', sure=False)
+            elif o['share'] < 0.01: o.update(role='small mark', sure=not o['off_brand'])   # logo, wordmark or icon: kept unless told otherwise
+            else: o.update(role='unknown', sure=False)
+    return out
+
+
+def cmd_objects(src, out_json, sheets=None, final=None):
+    """objects.json, and with a folder one numbered sheet per page: the doubtful objects boxed in red with their id,
+    the sure ones in grey. This is what the Look step is shown."""
+    doc = pymupdf.open(src)
+    objs = objects(doc, pymupdf.open(final) if final else None)
+    json.dump(objs, open(out_json, 'w', encoding='utf-8'), indent=1)
+    if sheets:
+        os.makedirs(sheets, exist_ok=True)
+        for page in pymupdf.open(src):   # a fresh copy: the boxes never reach the job's file
+            mine = [o for o in objs if o['page'] == page.number + 1 and o['share'] >= 0.002]
+            for o in mine:
+                col = (0.55, 0.55, 0.55) if o['sure'] else (0.9, 0, 0)
+                r = pymupdf.Rect(o['bbox']); page.draw_rect(r, color=col, width=0.8 if o['sure'] else 1.6)
+                tag = pymupdf.Rect(r.x0, r.y0, r.x0 + 6 + 5.5 * len(str(o['op'])), r.y0 + 11) & page.rect
+                page.draw_rect(tag, color=col, fill=col); page.insert_text((tag.x0 + 2, tag.y0 + 8.5), str(o['op']), fontsize=8, color=(1, 1, 1))
+            page.get_pixmap(dpi=72).save(os.path.join(sheets, f'objects-p{page.number + 1:02}.png'))
+    n = len(objs); doubt = sum(not o['sure'] for o in objs)
+    print(f'objects: {n} on {len(doc)} page(s), {doubt} for the Look step -> {out_json}')
+    return objs
 
 
 TEAL = (150, 200)   # hue range (degrees) of the old brand teals (#009E99 178, #3DC2BF 179, #33B1AD 178)
@@ -2090,5 +2205,5 @@ if __name__ == '__main__':
     assert not pg.get_text('text', clip=(95, 95, 165, 125)).strip()   # moved, not copied
     assert pg.get_text('text').count('Go') == 1                         # and the copy holds nothing from outside the box
     assert bleed([-500, 0, 100, 100], (0, 0, 595, 842)) is None                                 # off-page clip
-    {'list': lambda a: cmd_list(*a), 'apply': lambda a: cmd_apply(*a),
+    {'list': lambda a: cmd_list(*a), 'apply': lambda a: cmd_apply(*a), 'objects': lambda a: cmd_objects(*a),
      'propose': lambda a: print(json.dumps(propose(*a)), file=out)}[sys.argv[1]](sys.argv[2:])
