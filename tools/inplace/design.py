@@ -261,28 +261,38 @@ def _op_image(doc, fx, depth=0):
 
 
 def objects(doc, final=None):
-    """Every top-level paint op with a visible effect: where it is, what it looks like, and a role where a rule is sure.
-    role: photo | background picture | grid | social icon | button | icon | logo | panel | unknown ("sure": False = for the
-    Look step to decide). With `final` (the corrected PDF of the same source) each object also gets "outcome": what was
-    done to it there: kept | removed | recoloured | changed.
-    shortcut: top-level `Do` / `sh` ops only, as the rest of this file; paths painted straight on the page are found by
-    grid_paths(). Upgrade with the form-aware walk when a PDF needs it."""
+    """Everything painted on each page with a visible effect: where it is, what it looks like, and a role where a rule
+    is sure. Two kinds: top-level `Do` / `sh` ops (id p1.3, removed with "remove") and paths painted straight on the page
+    (id p1.k7 = the 7th path paint, removed with "grid_paths"; listed from 0.3 % of the page, on pages with <= 200 paints).
+    role: photo | background picture | grid | social icon | button | small mark | panel | unknown; "sure": False = for the
+    Look step to decide. "group": objects of one size and colour (one decision for all of them).
+    With `final` (the corrected PDF of the same source) each object also gets "outcome": kept | removed | recoloured | changed.
+    shortcut: what a form paints inside itself is one object (the form). Upgrade with a form-aware walk when a PDF needs it."""
     out = []
+    PAINTS = (b'f', b'f*', b'F', b'B', b'B*', b'b', b'b*', b'S', b's')
     for page in doc:
         pno, xref = page.number, page_stream(doc, page)
         data, forms, W, H = doc.xref_stream(xref), page_forms(doc, page), page.rect.width, page.rect.height
         links = [(pymupdf.Rect(l['from']), l.get('uri') or '') for l in page.get_links()]
         fin = render(final[pno]) if final is not None and pno < len(final) and abs(final[pno].rect.width - W) < 1 else None
-        rows = []
-        for i, m in enumerate(ops(data)):
-            bbox, lw, lo = effect(doc, pno, xref, data, i)
-            if bbox is None: continue
-            name, base, test, d = m.group(1).decode(), _BASE[next(iter(_BASE))], effect.test, effect.mask
-            fx = forms.get(m.group(1)); img = _op_image(doc, fx) if fx else None
-            o = dict(id=f'p{pno + 1}.{i}', page=pno + 1, op=i, name=name, type='shading' if m.group(2) == b'sh' else 'image' if fx and img and img[0] == fx else 'form',
+        base, rows = render(doc[pno]), []
+
+        def fxof(name):   # page_forms misses XObjects PyMuPDF lists as images or inherits (InterGlobe X4, the cover picture)
+            if name in forms: return forms[name]
+            t, v = doc.xref_get_key(page.xref, 'Resources/XObject/' + name.decode())
+            return int(v.split()[0]) if t == 'xref' else None
+
+        def row(ident, kind, name, test, fx=None, inside=None):
+            d = np.abs(base - test).max(axis=2) > 6
+            if not d.any(): return
+            ys, xs = np.where(d); bbox = pymupdf.Rect(xs.min() * 2, ys.min() * 2, (xs.max() + 1) * 2, (ys.max() + 1) * 2)   # 36 dpi -> points
+            img = _op_image(doc, fx) if fx else None
+            o = dict(id=f'p{pno + 1}.{ident}', page=pno + 1, op=ident, name=name, type='image' if fx and img and img[0] == fx else kind,
                      bbox=[round(v) for v in bbox], share=round(bbox.get_area() / (W * H), 3), colour=_hexmean(base[d]), under=_hexmean(test[d]))
+            if kind == 'path' and o['share'] < 0.003: return
             if img:
                 o['image'] = f'{img[1]}x{img[2]}'
+                o['dpi'] = round(img[1] / max(1.0, bbox.width) * 72)   # under 100 on a large picture = it prints soft (InterGlobe cover: 63)
                 try: o['photo'] = bool(is_photo(pymupdf.Pixmap(doc, img[0])))
                 except Exception: o['photo'] = False   # an image PyMuPDF cannot decode is not judged
             o['off_brand'] = _off_brand(o['colour'])
@@ -302,10 +312,43 @@ def objects(doc, final=None):
                     o['outcome'] = 'removed' if abs(step[2] - step[1]) < abs(step[2] - step[0]) else 'kept' if to_src < 10 else 'recoloured'
                 else: o['outcome'] = 'kept' if to_src < 10 else 'removed' if to_gone < 10 and to_gone < to_src else 'recoloured' if same_shape or np.abs(gc - ga).mean() < 25 else 'changed'
                 o['final_colour'] = _hexmean(fin[d])
-            o['_link'] = hit[0] if hit else ''
-            rows.append(o)
-        # roles a rule is sure of
-        for o in rows: o['_wh'] = (W, H)
+            o['_link'], o['_wh'] = (hit[0] if hit else ''), (W, H)
+            if inside: o['in'] = inside            # the form whose stream paints it (its xref in this file)
+            if fx and o['type'] == 'form' and b'BT' in (doc.xref_stream(fx) or b''): o['has_text'] = True
+            rows.append(o); return o
+
+        def inside_form(fx, prefix, depth=1):
+            """What a large form paints, listed one by one (a footer band is one form holding the band, the logo, the button
+            and the icons: InterGlobe p8). Two levels deep; a form with over 120 parts is left whole."""
+            fdata = doc.xref_stream(fx) or b''; kids = ops(fdata)
+            npnt = sum(1 for m in GTOK.finditer(fdata) if m.group(4) in PAINTS)
+            if not 2 <= len(kids) + npnt <= 120: return
+            t, v = doc.xref_get_key(fx, 'Resources/XObject')
+            if t == 'xref': v = doc.xref_object(int(v.split()[0]))
+            names = {n.encode(): int(x) for n, x in re.findall(r'/([\w.+-]+)\s+(\d+) 0 R', v or '')}
+            try:
+                for i, m in enumerate(kids):
+                    doc.update_stream(fx, without(fdata, {i}), compress=0)
+                    o = row(f'{prefix}/{i}', 'shading' if m.group(2) == b'sh' else 'form', m.group(1).decode(), render(doc[pno]), names.get(m.group(1)), fx)
+                    if o and o['type'] == 'form' and o['share'] >= 0.05 and depth < 2 and m.group(1) in names:
+                        doc.update_stream(fx, fdata, compress=0); inside_form(names[m.group(1)], f'{prefix}/{i}', depth + 1)
+                for k in range(npnt):
+                    doc.update_stream(fx, unpaint(fdata, {k}), compress=0)
+                    row(f'{prefix}/k{k}', 'path', '', render(doc[pno]), None, fx)
+            finally: doc.update_stream(fx, fdata, compress=0)
+
+        try:
+            for i, m in enumerate(ops(data)):
+                doc.update_stream(xref, without(data, {i}), compress=0)
+                fx = fxof(m.group(1))
+                o = row(i, 'shading' if m.group(2) == b'sh' else 'form', m.group(1).decode(), render(doc[pno]), fx)
+                if o and fx and o['type'] == 'form' and o['share'] >= 0.05:
+                    doc.update_stream(xref, data, compress=0); inside_form(fx, str(i))
+            npaint = sum(1 for m in GTOK.finditer(data) if m.group(4) in PAINTS)
+            for k in range(npaint if npaint <= 200 else 0):
+                doc.update_stream(xref, unpaint(data, {k}), compress=0)
+                row(f'k{k}', 'path', '', render(doc[pno]))
+        finally: doc.update_stream(xref, data, compress=0)
         out += rows
     # decorative grid blocks: 4+ unlinked squares of one size anywhere in the document (InterGlobe: 52 x 52 pt blocks on
     # pages 1-6 and 8); a block cut by the page edge counts by its full side. A logo of nearly that size does not match.
@@ -315,19 +358,27 @@ def objects(doc, final=None):
                  or min(o['bbox'][0], o['bbox'][1], o['_wh'][0] - o['bbox'][2], o['_wh'][1] - o['bbox'][3]) <= 1)]
     med = float(np.median([side(o) for o in cand])) if cand else 0
     squares = [o for o in cand if abs(side(o) - med) <= 2]
-    if True:
-        for o in out:
-            link = o.pop('_link'); (W, H) = o.pop('_wh'); w, h = o['bbox'][2] - o['bbox'][0], o['bbox'][3] - o['bbox'][1]
-            if SOCIAL.search(link): o.update(role='social icon', sure=True)
-            elif link and max(w, h) < 0.4 * W: o.update(role='button', sure=True)
-            # a hint, not a verdict: over 55 corrected PDFs the user kept 102 of 168 such squares (icon tiles, table cells) and
-            # removed or recoloured the rest, so the Look step decides (tests/examples.json 2026-12-07)
-            elif len(squares) >= 4 and any(o is q for q in squares): o.update(role='grid', sure=False)
-            elif o.get('photo') and o['share'] >= 0.15: o.update(role='background picture' if o['share'] >= 0.6 or w >= 0.95 * W else 'photo', sure=not o['off_brand'])
-            elif o.get('photo'): o.update(role='photo', sure=True)
-            elif o['share'] >= 0.15: o.update(role='background picture' if o['type'] == 'image' else 'panel', sure=False)
-            elif o['share'] < 0.01: o.update(role='small mark', sure=not o['off_brand'])   # logo, wordmark or icon: kept unless told otherwise
-            else: o.update(role='unknown', sure=False)
+    groups = {}
+    for o in out:
+        link = o.pop('_link'); (W, H) = o.pop('_wh'); w, h = o['bbox'][2] - o['bbox'][0], o['bbox'][3] - o['bbox'][1]
+        if SOCIAL.search(link): o.update(role='social icon', sure=True)
+        elif link and max(w, h) < 0.4 * W: o.update(role='button', sure=True)
+        # a hint, not a verdict: over 55 corrected PDFs the user kept 102 of 168 such squares (icon tiles, table cells) and
+        # removed or recoloured the rest, so the Look step decides (tests/examples.json 2026-12-07)
+        elif len(squares) >= 4 and any(o is q for q in squares): o.update(role='grid', sure=False)
+        elif o.get('photo') and o['share'] >= 0.15: o.update(role='background picture' if o['share'] >= 0.6 or w >= 0.95 * W else 'photo', sure=not o['off_brand'])
+        elif o.get('photo'): o.update(role='photo', sure=True)
+        # white paper under the page (a full-page white fill) is not a design decision
+        elif o['share'] >= 0.15 and o['type'] != 'image' and min(int(o['colour'][i:i + 2], 16) for i in (1, 3, 5)) >= 240: o.update(role='paper', sure=True)
+        elif o['share'] >= 0.15: o.update(role='background picture' if o['type'] == 'image' else 'panel', sure=False)
+        elif o['share'] < 0.01: o.update(role='small mark', sure=not o['off_brand'])   # logo, wordmark or icon: kept unless told otherwise
+        else: o.update(role='unknown', sure=False)
+        # one decision for look-alikes: same kind, role and size (2 pt), or the same image drawn again
+        # (not by colour or name: InterGlobe's 16 blocks are 16 forms in 16 blues)
+        key = ('grid',) if o['role'] == 'grid' else (o['type'], o['role'], o.get('image', ''), round(w / 2), round(h / 2))
+        groups.setdefault(key, []).append(o)
+    for n, g in enumerate(sorted((g for g in groups.values() if len(g) >= 3), key=lambda g: g[0]['id'])):
+        for o in g: o['group'] = f'g{n + 1}'
     return out
 
 
@@ -350,6 +401,66 @@ def cmd_objects(src, out_json, sheets=None, final=None):
     n = len(objs); doubt = sum(not o['sure'] for o in objs)
     print(f'objects: {n} on {len(doc)} page(s), {doubt} for the Look step -> {out_json}')
     return objs
+
+
+def cmd_candidates(src, objects_json, outdir, limit=24):
+    """For each doubtful object (one per group, largest first): one strip with the page as it could come out:
+    A as in the source | B removed | C in blue tones | D plain Royal (large objects only). The Look step picks by sight.
+    B is the real result (the object is unpainted). C and D are previews painted on the render; the build makes the real one.
+    Writes <outdir>/cand-<id>.png and candidates.json [{id, group, members, options}]."""
+    import colorsys
+    doc = pymupdf.open(src); objs = json.load(open(objects_json, encoding='utf-8')); os.makedirs(outdir, exist_ok=True)
+    seen, picks = set(), []
+    size = {}
+    for o in objs: size[o.get('group') or o['id']] = size.get(o.get('group') or o['id'], 0) + o['share']   # a group counts by all its members
+    for o in sorted((o for o in objs if not o['sure']), key=lambda o: -size[o.get('group') or o['id']]):
+        g = o.get('group') or o['id']
+        if g in seen: continue
+        seen.add(g); picks.append(o)
+    shot = lambda page: np.frombuffer((px := page.get_pixmap(dpi=72, alpha=False)).samples, np.uint8).reshape(px.height, px.width, 3).copy()
+    listed = []
+    for o in picks[:int(limit)]:
+        page = doc[o['page'] - 1]; xref = page_stream(doc, page); data = doc.xref_stream(xref)
+        members = [m for m in objs if (m.get('group') or m['id']) == (o.get('group') or o['id'])]
+        here = [m for m in members if m['page'] == o['page']]
+        a = shot(page)
+        edits = {}                              # stream xref -> (ops to drop, path paints to unpaint)
+        for m in here:
+            last = str(m['op']).split('/')[-1]; e = edits.setdefault(m.get('in', xref), (set(), set()))
+            (e[1].add(int(last[1:])) if last.startswith('k') else e[0].add(int(last)))
+        keep = {x: doc.xref_stream(x) for x in edits}
+        try:
+            for x, (drop, unp) in edits.items(): doc.update_stream(x, unpaint(without(keep[x], drop), unp), compress=0)
+            b = shot(doc[o['page'] - 1])
+        finally:
+            for x, v in keep.items(): doc.update_stream(x, v, compress=0)
+        mask = np.abs(a.astype(int) - b.astype(int)).max(2) > 6
+        opts = {'A': a, 'B': b}
+        if mask.any() and not any(m.get('has_text') for m in here):   # a painted preview would hide the text the object holds
+            c = a.copy(); px = a[mask].astype(float) / 255
+            lum = px @ np.array([0.2126, 0.7152, 0.0722])
+            lo, hi = np.array([0, 48, 128]) / 255, np.array([0, 170, 255]) / 255      # Royal .. Azure by lightness, white kept white
+            t = np.clip(lum / 0.6, 0, 1)[:, None]; blue = lo + (hi - lo) * t
+            w = np.clip((lum - 0.6) / 0.4, 0, 1)[:, None]
+            c[mask] = np.clip((blue * (1 - w) + w) * 255, 0, 255).astype(np.uint8); opts['C'] = c
+            if o['share'] >= 0.15:
+                d = a.copy(); d[mask] = (0, 48, 128); opts['D'] = d
+        # crop: the object with room around it, never under 220 pt wide; a strip of the options with a letter on each
+        x0, y0, x1, y1 = o['bbox']; pad = max(30, (220 - (x1 - x0)) / 2)
+        X0, Y0 = int(max(0, x0 - pad)), int(max(0, y0 - pad)); X1, Y1 = int(min(a.shape[1], x1 + pad)), int(min(a.shape[0], y1 + pad))
+        tiles = [v[Y0:Y1, X0:X1] for v in opts.values()]
+        gap = np.full((Y1 - Y0, 8, 3), 255, np.uint8)
+        tall = X1 - X0 > 420                    # wide objects (bands): one option under the other
+        if tall: gap = np.full((22, X1 - X0, 3), 255, np.uint8)
+        strip = np.concatenate([x for t in tiles for x in (t, gap)][:-1], axis=0 if tall else 1)
+        pm = pymupdf.Pixmap(pymupdf.csRGB, strip.shape[1], strip.shape[0], np.ascontiguousarray(strip).tobytes(), False)
+        d2 = pymupdf.open(); pg = d2.new_page(width=strip.shape[1], height=strip.shape[0] + 16)
+        pg.insert_image(pymupdf.Rect(0, 16, strip.shape[1], strip.shape[0] + 16), pixmap=pm)
+        for n, k in enumerate(opts): pg.insert_text((3, n * (Y1 - Y0 + 22) + 12) if tall else (n * (X1 - X0 + 8) + 3, 12), {'A': 'A as source', 'B': 'B removed', 'C': 'C blue tones', 'D': 'D plain Royal'}[k], fontsize=10)
+        name = f"cand-{o['id'].replace('.', '-')}.png"; pg.get_pixmap(dpi=72).save(os.path.join(outdir, name))
+        listed.append(dict(id=o['id'], group=o.get('group'), role=o['role'], page=o['page'], members=[m['id'] for m in members], options=list(opts), image=name))
+    json.dump(listed, open(os.path.join(outdir, 'candidates.json'), 'w', encoding='utf-8'), indent=1)
+    print(f'candidates: {len(listed)} decision(s) of {len(picks)} doubtful -> {outdir}')
 
 
 TEAL = (150, 200)   # hue range (degrees) of the old brand teals (#009E99 178, #3DC2BF 179, #33B1AD 178)
@@ -2205,5 +2316,5 @@ if __name__ == '__main__':
     assert not pg.get_text('text', clip=(95, 95, 165, 125)).strip()   # moved, not copied
     assert pg.get_text('text').count('Go') == 1                         # and the copy holds nothing from outside the box
     assert bleed([-500, 0, 100, 100], (0, 0, 595, 842)) is None                                 # off-page clip
-    {'list': lambda a: cmd_list(*a), 'apply': lambda a: cmd_apply(*a), 'objects': lambda a: cmd_objects(*a),
+    {'list': lambda a: cmd_list(*a), 'apply': lambda a: cmd_apply(*a), 'objects': lambda a: cmd_objects(*a), 'candidates': lambda a: cmd_candidates(*a),
      'propose': lambda a: print(json.dumps(propose(*a)), file=out)}[sys.argv[1]](sys.argv[2:])
