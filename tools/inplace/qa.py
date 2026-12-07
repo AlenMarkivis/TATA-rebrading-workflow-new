@@ -134,7 +134,9 @@ def main(job, out_pdf, qa=None):
                 if was is not None and r >= was - 0.2: low_src.append(item + f' (source {was:.1f}:1)')
                 else: low.append(item)
             h = '#%02X%02X%02X' % tuple(col)
-            if h not in PALETTE: offpal.setdefault(h, []).append(f"p{page.number + 1} '{s['text'].strip()[:30]}'")
+            # one step off is how a palette colour reads back after it was written with 3 decimals (#144CA7 -> #134BA6,
+            # #717171 -> #707070: 5 jobs failed on it, 2026-12-07); the eye cannot tell, the gate must not
+            if not any(all(abs(c - int(q[i:i + 2], 16)) <= 2 for c, i in zip(col, (1, 3, 5))) for q in PALETTE): offpal.setdefault(h, []).append(f"p{page.number + 1} '{s['text'].strip()[:30]}'")
             if s['bbox'][2] > page.rect.width - 5 or s['bbox'][0] < 5:
                 clash.append(f"p{page.number + 1} off page edge: '{s['text'].strip()[:40]}'")
         boxes = [pymupdf.Rect(s['bbox']) for s in ss]

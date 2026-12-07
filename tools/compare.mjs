@@ -77,6 +77,7 @@ function joinSplitNumbers(d) {
   return d;
 }
 
+const ORDER_RUN = 6, ORDER_SEV = 'WARN';   // WARN until measured on the finished jobs (SYSTEM-PLAN phase 1), then ERROR
 // 3. Words: expected vs output PDF (per page, multiset = order-independent, then sequence for context)
 const hunksOut = {};
 for (const pg of S.pages) {
@@ -87,6 +88,16 @@ for (const pg of S.pages) {
   if (d.missing.length) fail('ERROR', 'MISSING words (in source, not in PDF)', pg.page, d.missing.join(', '));
   if (d.extra.length) fail('ERROR', 'EXTRA words (in PDF, not in source/approved map)', pg.page, d.extra.join(', '));
   if (d.missing.length || d.extra.length) hunksOut[pg.page] = seqDiff(ew, ow).slice(0, 25);
+  else {
+    // the same words in another order (review 2026-12-07: the bag-of-words check passed a moved sentence). Two short labels
+    // swapping is extraction noise (same baseline); a run of ORDER_RUN+ words that moved is content.
+    const lw = ew.map((w) => w.toLowerCase()), lo = ow.map((w) => w.toLowerCase());
+    if (lw.join(' ') !== lo.join(' ')) {
+      const h = seqDiff(lw, lo).filter((x) => !x.note);
+      const big = h.map((x) => x.removed || x.added).filter((t) => t.split(' ').length >= ORDER_RUN);
+      if (big.length) { fail(ORDER_SEV, 'ORDER: text moved (same words, another place)', pg.page, big.slice(0, 3).map((t) => `"${t.slice(0, 90)}"`).join('; ')); hunksOut[pg.page] = h.slice(0, 25); }
+    }
+  }
 }
 
 // 4. Numbers (document level and per page)

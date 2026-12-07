@@ -30,7 +30,7 @@ const read = (f, d = null) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : d
 const readJ = (f, d = null) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : d);
 const writeJ = (f, o) => fs.writeFileSync(f, JSON.stringify(o, null, 1));
 
-function sh(cmd, args, { input, ok = [0], onLine } = {}) {
+function sh(cmd, args, { input, ok = [0], onLine, killAfterMs } = {}) {
   return new Promise((res) => {
     const p = spawn(cmd === 'claude' ? CLAUDE : cmd, args, { cwd: ROOT, windowsHide: true });
     p.on('error', (e) => res({ code: -1, out: '', err: String(e), ok: false }));
@@ -41,10 +41,17 @@ function sh(cmd, args, { input, ok = [0], onLine } = {}) {
     });
     p.stderr.on('data', (d) => (err += d));
     if (input != null) { p.stdin.write(input); p.stdin.end(); }
-    p.on('close', (code) => res({ code, out, err, ok: ok.includes(code) }));
+    let late = false; const t = killAfterMs ? setTimeout(() => { late = true; p.kill(); }, killAfterMs) : null;
+    p.on('close', (code) => { clearTimeout(t); res({ code, out, err, ok: ok.includes(code), late }); });
   });
 }
 const py = (...a) => sh(PY[0], [...PY.slice(1), ...a]);
+// one in-place build; a crash is named in the job's log (regress 2026-12-07: two builds made no PDF and the log said nothing)
+async function buildSh(job, v) {
+  const r = await sh('bash', ['tools/inplace/run.sh', job.slug, v]);
+  if (!fs.existsSync(path.join(job.dir, `02-inplace/${v}.pdf`))) log(job, `${v} build error: ${(r.err || r.out).trim().split('\n').slice(-4).join(' | ').slice(0, 700)}`);
+  return r;
+}
 
 // ---------- QC run counter (global for this run: the user's safety limit)
 let qcRuns = 0;
@@ -76,7 +83,7 @@ async function agent(job, role, task, { model, tools, turns }) {
   // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
   const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null;
   fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
-  const r = await sh('claude', args, { input: prompt, onLine: (l) => {
+  const r = await sh('claude', args, { input: prompt, killAfterMs: Math.max(60_000, (budget - mins) * 60_000), onLine: (l) => {
     let e; try { e = JSON.parse(l); } catch { return; }
     if (e.type === 'result') { d = e; return; }
     for (const c of (e.type === 'assistant' && e.message?.content) || []) {
@@ -84,6 +91,7 @@ async function agent(job, role, task, { model, tools, turns }) {
       if (s.trim()) fs.appendFileSync(lf, `[${new Date().toISOString().slice(11, 19)}] ${s.trim()}\n`);
     }
   } });
+  if (r.late) { job.meta.calls.push({ role, model: CFG.models[model], turns: null, tokens: { total: 0 }, seconds: Math.round((Date.now() - t0) / 1000), ok: false, subtype: 'time budget' }); save(job); throw Object.assign(new Error(`time budget ${budget} min reached during ${role} (the call was stopped)`), { escalate: true }); }
   if (!d) { const last = r.out.trim().split('\n').reverse().find((l) => l.includes('"type":"result"')); try { d = JSON.parse(last); } catch { d = { is_error: true, result: (r.err || r.out).slice(-500) }; } }
   const mu = Object.values(d.modelUsage || {});
   const sum = (k) => mu.reduce((s, m) => s + (m[k] || 0), 0);
@@ -96,6 +104,39 @@ async function agent(job, role, task, { model, tools, turns }) {
     LIMIT = `Claude usage limit: ${String(d.result).slice(0, 160)}`; throw Object.assign(new Error(LIMIT), { pause: true });
   }
   return { ok: call.ok, text: String(d.result || '') };
+}
+
+// ---------- the user's answers: answers.json in the batch folder (every PDF in it: one question, one answer) with
+// <pdf>.answers.json on top (that PDF only). rows / colours merge per key; design settings are per PDF.
+function answersOf(pdf) {
+  const b = readJ(path.join(path.dirname(pdf), 'answers.json'), {}), o = readJ(pdf.replace(/\.pdf$/i, '.answers.json'), {});
+  const m = { ...o }; for (const k of ['rows', 'colours']) if (b[k] || o[k]) m[k] = { ...(b[k] || {}), ...(o[k] || {}) };
+  return m;
+}
+const ansSha = (pdf) => crypto.createHash('md5').update(JSON.stringify(answersOf(pdf)) + (read(pdf.replace(/\.pdf$/i, '.notes.md')) || '')).digest('hex');
+// One question file per batch folder, grouped by subject (49 of 54 open questions were "Rename Kaleyra?", 2026-12-07)
+function questions(jobs) {
+  const by = {};
+  for (const j of jobs) (by[path.dirname(j.meta.source.path)] ||= []).push(j);
+  for (const [dir, js] of Object.entries(by)) {
+    const g = new Map();
+    for (const j of js) for (const l of read(path.join(j.dir, 'approved-change-map.md'), '').split('\n').filter((x) => /^\| Q-\d+ .*\| OPEN/.test(x))) {
+      const q = l.split('|')[3].trim(), col = q.match(/^Colour (#[0-9A-F]{6})/i)?.[1], name = q.match(/^Rename "([^"]+)"/)?.[1];
+      const key = col ? `colour ${col.toUpperCase()}` : name ? `name ${name.toLowerCase()}` : q;
+      const e = g.get(key) || g.set(key, { col, name, q, files: new Set(), ex: [], n: 0 }).get(key);
+      e.n++; e.files.add(path.basename(j.meta.source.path)); if (e.ex.length < 2) e.ex.push(`${path.basename(j.meta.source.path)} ${q.match(/\((p\d+: ".*")\)/)?.[1] || ''}`);
+    }
+    const f = path.join(dir, 'QUESTIONS.md');
+    if (!g.size) { if (fs.existsSync(f)) fs.rmSync(f); continue; }
+    const md = ['# Questions for this batch', '', 'Answer once in `answers.json` in this folder (it applies to every PDF here), then run the same command again:',
+      'the waiting jobs continue from their build, nothing restarts. To answer for one PDF only, use `<pdf>.answers.json`.', '',
+      '```json', '{ "rows": { "<old text>": "<new text, or the same text to keep it>" },', '  "colours": { "#RRGGBB": "#003080 | #144CA7 | #00AAFF | #717171 | keep" } }', '```', ''];
+    let i = 0;
+    for (const e of [...g.values()].sort((a, b) => b.n - a.n)) md.push(`## ${++i}. ${e.name ? `"${e.name}": keep it, or rename it to what?` : e.col ? `Colour ${e.col}: keep it, or which brand colour?` : e.q}`,
+      `${e.n} place(s) in ${e.files.size} file(s). Until answered: left as in the source.`, ...e.ex.map((x) => `- e.g. ${x}`),
+      `Answer: ${e.name ? `"rows": { "${e.name}": "..." }` : e.col ? `"colours": { "${e.col}": "..." }` : 'see the row in the job\'s change map'}`, '');
+    fs.writeFileSync(f, md.join('\n')); console.log(`questions: ${g.size} subject(s) for ${js.length} PDF(s) -> ${rel(f)}`);
+  }
 }
 
 // ---------- job state
@@ -174,13 +215,15 @@ async function check(job, v) {
   job.meta.version = v; job.meta.final_pdf = rel(pdf); job.meta.outcomes = { portal: g.portal.status, internal: g.internal.status, visual: g.visual.status };
   // what a repair can fix: every failing gate except open client questions; portal findings that come from Flagged rows
   g.fixable = g.internal.gates.filter((x) => x.status === 'fail' && x.name !== 'flagged items answered');
-  if (g.portal.status === 'fail' && g.portal.blocking.some((b) => !b.expected)) g.fixable.push({ name: 'portal', detail: g.portal.blocking.filter((b) => !b.expected).map((b) => `${b.severity} ${b.rule} p${b.page}: ${b.message}`).join('; ') });
+  if (g.portal.status === 'fail' && g.portal.blocking.some((b) => !b.expected && !b.accepted)) g.fixable.push({ name: 'portal', detail: g.portal.blocking.filter((b) => !b.expected && !b.accepted).map((b) => `${b.severity} ${b.rule} p${b.page}: ${b.message}`).join('; ') });
   save(job); log(job, `${v}: portal ${g.portal.status}, internal ${g.internal.status}, visual ${g.visual.status}, fixable ${g.fixable.length}`);
   return g;
 }
 const failText = (g) => g.fixable.map((x) => `- ${x.name}: ${x.detail}`).join('\n');
 // gates a settings file can fix (change map, colour-map.json, design.json); the rest are tool bugs, not builder work
-const KNOB = /^(content|portal|contrast|text palette|overlap|link areas|old izo)/i;
+// portal is not here (review 2026-12-07): a legacy name left in the file needs a change-map row, which only the scripts and
+// the user may write; 3 repair rounds on portal failures fixed nothing
+const KNOB = /^(content|contrast|text palette|overlap|link areas|old izo)/i;
 // QA findings with a settings route (team/qa.md fix_via); "user" waits for an answer, anything else is a tool bug
 const QA_KNOB = /design|colou?r|change.?map|fit|auto-config|T2/i;
 
@@ -206,7 +249,7 @@ async function runJob(job) {
       fs.writeFileSync(f, m ? m[0] : '{}');
       const a = await py('tools/plan_apply.py', 'proof', J, f); log(job, a.out.trim() || a.err.trim());
     });
-    await stage(job, 'build-v1', async () => { await sh('bash', ['tools/inplace/run.sh', job.slug, 'v1']); return (await check(job, 'v1')).fixable.length; });
+    await stage(job, 'build-v1', async () => { await buildSh(job, 'v1'); return (await check(job, 'v1')).fixable.length; });
     await stage(job, 'advisor', async () => {
       const g = readJ(path.join(J, job.meta.final_pdf.includes('04-') ? '04-assembly/qa/gates.json' : '02-inplace/qa/gates.json'));
       const tri = readJ(path.join(J, '01-analysis/triage.json'));
@@ -216,21 +259,21 @@ async function runJob(job) {
       // colours outside the brand family are client questions from the start ("ask, never map"): the scripts plan flags
       // them, so they never surface later as a palette failure no setting may fix (whitepaper #EC9B31)
       const flagged = (read(path.join(J, '01-analysis/colour-proposal.md'), '').match(/Flagged colours.*?:\*\*\s*(.*)/)?.[1] || '').match(/#[0-9A-F]{6}/gi) || [];
-      writeJ(planF, { tiers: Object.fromEntries(tri.pages.map((p) => [String(p.page), p.tier])), fit: job.meta.fit_options || {}, colours: Object.fromEntries(flagged.map((h) => [h.toUpperCase(), 'flag'])), design, answered: {}, builder: [], qa_watch: [], by: 'scripts' });
+      if (!(job.meta.reanswer && fs.existsSync(planF))) writeJ(planF, { tiers: Object.fromEntries(tri.pages.map((p) => [String(p.page), p.tier])), fit: job.meta.fit_options || {}, colours: Object.fromEntries(flagged.map((h) => [h.toUpperCase(), 'flag'])), design, answered: {}, builder: [], qa_watch: [], by: 'scripts' });
       // only real decisions call the advisor (FIX-PLAN item 6): tiers, fit options, open questions, the user's notes.
       // Colours are decided by the colour map + rules/decisions.md (flagged ones are client questions), design layers by
       // design.py propose: confirming those cost 160-260k Opus tokens per job and changed nothing (2026-12-04 runs)
       const need = tri.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low') || g.needs_answer || Object.keys(job.meta.fit_options).length
         || fs.existsSync(job.meta.source.path.replace(/\.pdf$/i, '.notes.md')); // the user's notes are design decisions
       let res = 'skipped';
-      if (need && !solo) {
+      if (need && !solo && !job.meta.reanswer) {
         const before = read(planF);
         const r = await agent(job, 'advisor', 'Review and edit 05-qa/JOB-PLAN.json (pre-filled by the scripts).', { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Bash(python -P -E tools/zoom.py *)'], turns: 14 });
         let ok = true; try { JSON.parse(read(planF)); } catch { ok = false; fs.writeFileSync(planF, before); }
         res = r.ok && ok ? 'plan' : 'scripts plan (advisor failed)';
       } else log(job, 'advisor skipped: no open decisions');
       // the user's answers (<pdf>.answers.json beside the source) win over the advisor's plan
-      const ans = readJ(job.meta.source.path.replace(/\.pdf$/i, '.answers.json'), {});
+      const ans = answersOf(job.meta.source.path); job.meta.answers_sha = ansSha(job.meta.source.path);
       {   // standing user rules found by the scripts, not the advisor's call (user 2026-12-05: Bajaj grey boxes came back
           // when the advisor emptied drop_shadows): shadows, grid textures, blended photos; answers.json can still override
         const p = readJ(planF); p.design = p.design || {};
@@ -264,7 +307,7 @@ async function runJob(job) {
         });
         fs.writeFileSync(cf, md.join('\n')); log(job, `answers applied: ${done.size} row(s), colours ${Object.keys(ans.colours || {}).length}`);
       }
-      job.meta = readJ(path.join(J, 'job.json'));
+      { const sha = job.meta.answers_sha; job.meta = readJ(path.join(J, 'job.json')); job.meta.answers_sha = sha; delete job.meta.reanswer; save(job); }
       return res;
     });
     // a page triage sent to manual (no reliable automatic route) blocks delivery: stop before builder and QA tokens are spent
@@ -283,7 +326,7 @@ async function runJob(job) {
       // the user's colour answers win over the builder (evolving 2026-12-07: the v4 builder emptied `keep` and mapped the
       // oranges the user had answered "keep"): put them back and rebuild when it changed them
       const cmF = path.join(J, '02-inplace/colour-map.json'), cm = readJ(cmF, null);
-      const answered = readJ(job.meta.source.path.replace(/\.pdf$/i, '.answers.json'), {}).colours || {};
+      const answered = answersOf(job.meta.source.path).colours || {};
       if (cm && Object.keys(answered).length) {
         const before = JSON.stringify(cm);
         for (const [h, a] of Object.entries(answered)) {
@@ -294,10 +337,10 @@ async function runJob(job) {
         }
         if (JSON.stringify(cm) !== before) { writeJ(cmF, cm); log(job, `${v}: user colour answers restored in colour-map.json (the builder changed them); rebuilt`); await sh('bash', ['tools/inplace/run.sh', job.slug, v], { ok: [0, 1] }); }   // exit 1 = a check failed: check() reads it
       }
-      if (!fs.existsSync(path.join(J, `02-inplace/${v}.pdf`))) await sh('bash', ['tools/inplace/run.sh', job.slug, v]); // the builder must not skip the build
+      if (!fs.existsSync(path.join(J, `02-inplace/${v}.pdf`))) await buildSh(job, v); // the builder must not skip the build
       return check(job, v);
     };
-    let g = await stage(job, 'build-v2', async () => { await sh('bash', ['tools/inplace/run.sh', job.slug, 'v2']); return (await check(job, 'v2')).fixable.length; });
+    let g = await stage(job, 'build-v2', async () => { await buildSh(job, 'v2'); return (await check(job, 'v2')).fixable.length; });
     if (solo) { const s = await check(job, 'v2'); return finish(job, 'scripts-only', g ? `scripts leave ${g} failing gate(s): ${failText(s).slice(0, 600)}` : s.needs_answer ? 'script gates pass except open client questions (agents not run)' : 'all script gates pass (agents not run)'); }
     // "no knob, no agent" (FIX-PLAN item 5): the builder only changes settings files, so it is called only for failures
     // a settings file can fix; anything else (a script bug, a missing link, a font) goes straight to the open items
@@ -325,11 +368,17 @@ async function runJob(job) {
     const ok = await stage(job, 'qa', async () => {
       if (!takeQcRun(job, 'qa')) return 'limit';
       fs.rmSync(path.join(J, '05-qa/QA-FINDINGS.json'), { force: true });
-      await agent(job, 'qa', `Output PDF: ${job.meta.final_pdf}. Sheets: ${rel(path.dirname(path.join(ROOT, job.meta.final_pdf)))}/qa/sheet-pNN.png (for T0 jobs 02-inplace/qa).`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 22 });
-      return fs.existsSync(path.join(J, '05-qa/QA-FINDINGS.json')) ? 'done' : 'no findings file';
+      // complete = valid JSON with a findings list and a design result per page; a dead or cut-off call is retried once
+      // (6 jobs ended "QA wrote no findings file" with 0 tokens, 2026-12-04..07)
+      const complete = () => { try { const q = JSON.parse(read(path.join(J, '05-qa/QA-FINDINGS.json'))); return Array.isArray(q.findings) && new Set((q.design_qa || []).map((d) => Number(d.page))).size >= job.meta.pages.length; } catch { return false; } };
+      for (let i = 0; i < 2 && !complete(); i++) {
+        if (i) log(job, 'QA left no complete findings file: one retry');
+        await agent(job, 'qa', `Output PDF: ${job.meta.final_pdf}. Sheets: ${rel(path.dirname(path.join(ROOT, job.meta.final_pdf)))}/qa/sheet-pNN.png (for T0 jobs 02-inplace/qa). The document has ${job.meta.pages.length} page(s): "design_qa" needs one entry for each.`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 22 });
+      }
+      return complete() ? 'done' : 'no findings file';
     });
     if (ok === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before QA`);
-    if (ok !== 'done') return finish(job, 'escalated', 'QA wrote no findings file');
+    if (ok !== 'done') return finish(job, 'escalated', 'QA left no complete findings file in 2 calls (see logs/qa.log)');
     const openMajor = () => (readJ(path.join(J, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || []).filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity) && !/user/i.test(f.fix_via || ''));
     const fixable = () => openMajor().filter((f) => QA_KNOB.test(f.fix_via || ''));
     // QA findings no in-place setting can fix (feathered photo edges, a grid baked into a flattened picture): only those
@@ -453,7 +502,7 @@ function deliver(job, state, why) {
     fs.writeFileSync(path.join(d, 'OPEN-ITEMS.md'), [`# ${name}: ${state === 'needs_answer' ? 'waiting for your answers' : 'NOT FINAL, do not send'}`, '',
       `Why: ${why || state}`, '', '## Client questions', ...(qs.length ? qs : ['none']), '',
       '## Open QA findings (critical / major)', ...(findings.filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity)).map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (fix via ${f.fix_via})`)), '',
-      'Client questions: answer in `<pdf>.answers.json` beside the source PDF. Design decisions: write your choice in `<pdf>.notes.md` beside the source PDF. Then rerun the same command with `--fresh`.'].join('\n') + '\n');
+      'Client questions: see QUESTIONS.md in the batch folder; answer in `answers.json` there (all PDFs) or `<pdf>.answers.json` (this PDF). Design decisions: write your choice in `<pdf>.notes.md` beside the source PDF. Then run the same command again: the job continues from its build.'].join('\n') + '\n');
   }
   all[job.slug] = Object.fromEntries(fs.readdirSync(d).filter((f) => f === file || /^(CHANGE-LOG|QA|OPEN-ITEMS)\.md$/.test(f)).map((f) => [f, md5(path.join(d, f))]));
   writeJ(WROTE, all);
@@ -531,9 +580,17 @@ else if (cmd === 'run') {
   await pool(pdfs, CFG.wide, async (p) => {
     const j = await intake(path.resolve(p), opts);
     // a PDF already finished is never redone (user 2026-12-04: "dont redo old pdf"); --fresh is the only way back in
+    // a job waiting for answers continues from its plan when the answers (or the notes) changed: no --fresh, no second
+    // intake, proofread or advisor call (SYSTEM-PLAN step 3)
+    if (!opts.fresh && j.meta.state === 'needs_answer' && j.meta.answers_sha !== ansSha(j.meta.source.path)) {
+      for (const k of Object.keys(j.meta.stages)) if (!['intake', 'spelling', 'proofread', 'build-v1'].includes(k)) delete j.meta.stages[k];
+      Object.assign(j.meta, { state: 'running', reanswer: true, reason: undefined, finished: undefined, started: new Date().toISOString(), repairs: { gate: 0, qa: 0 } }); save(j);
+      log(j, 'new answers: continuing from the plan (no restart)');
+    }
     if (!opts.fresh && ['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'].includes(j.meta.state)) { console.log(`skipped (already ${j.meta.state}${j.changed ? '; NOTE: the source PDF has changed since, use --fresh to redo it' : ''}): ${j.slug}`); return; }
     jobs.push(j); log(j, `intake done (${j.meta.stages.intake.seconds}s)`);
   });
+  if (!opts.regress) questions(jobs);
   const heavy = (j) => j.meta.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low');
   const lanes = { wide: jobs.filter((j) => !heavy(j)), narrow: jobs.filter(heavy) };
   // QC budget, decided by rule (no model call): every job gets its QA plus up to 3 rechecks for the QA loop (heavy jobs

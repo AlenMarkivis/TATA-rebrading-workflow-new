@@ -1876,7 +1876,9 @@ def cmd_apply(src, dst, spec):
         # non-blue gradient ends -> a blue of the same lightness between the two given colours
         # (vayu-edge-brief p1/p2 mosaic glow 2026-12-07: 20 stops from #FF8636 down to #5E403C; user "no orange pattern")
         import colorsys
-        lo_c, hi_c = ([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in cfg['warm_gradients'])
+        # first and last: a user answer is appended to the scripts' pair by the list merge in job.mjs (3 values crashed the
+        # build of two delivered PDFs, found by regress 2026-12-07); the answer is the last one
+        lo_c, hi_c = ([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in (cfg['warm_gradients'][0], cfg['warm_gradients'][-1]))
         def warm_sub(m):
             v = [float(t) for t in m.group(2).split()]
             if len(v) != 3: return m.group(0)

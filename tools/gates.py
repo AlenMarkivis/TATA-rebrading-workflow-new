@@ -115,15 +115,21 @@ def main(job, pdf, qa=None):
     pj = os.path.join(qa, 'portal.json')
     if os.path.exists(pj):
         p = json.load(open(pj, encoding='utf-8'))
-        portal = dict(status='pass' if not (p['counts']['BLOCKER'] + p['counts']['MAJOR']) else 'fail', verdict=p['verdict'], counts=p['counts'],
-                      blocking=p['blocking'])
+        # a legacy name inside text the rules protect (a customer quote) is kept on purpose (user 2026-12-07): listed, not a failure
+        acc = [b for b in p['blocking'] if b.get('accepted')]
+        portal = dict(status='fail' if len(acc) < len(p['blocking']) else 'pass', verdict=p['verdict'] + (f', {len(acc)} accepted: protected text' if acc else ''),
+                      counts=p['counts'], blocking=p['blocking'])
     else: portal = dict(status='fail', verdict='NOT RUN', counts={}, blocking=[])
 
     vf = os.path.join(job, '05-qa', 'QA-FINDINGS.json')
     if os.path.exists(vf):
         v = json.load(open(vf, encoding='utf-8'))
-        opn = [f for f in v.get('findings', []) if f.get('status', 'open') == 'open' and f.get('severity') in ('critical', 'major')]
-        visual = dict(status='pass' if not opn else 'fail', open_major=len(opn))
+        opn = [f for f in v.get('findings') or [] if f.get('status', 'open') == 'open' and f.get('severity') in ('critical', 'major')]
+        # a pass needs evidence (review 2026-12-07): a findings list and a design result for every page
+        seen = {int(d['page']) for d in v.get('design_qa') or [] if str(d.get('page', '')).isdigit()}
+        n = len(pymupdf.open(pdf)); miss = [] if isinstance(v.get('findings'), list) else ['no findings list']
+        if len(seen & set(range(1, n + 1))) < n: miss.append(f'design_qa covers {len(seen)} of {n} pages')
+        visual = dict(status='fail' if opn or miss else 'pass', open_major=len(opn), incomplete=miss)
     else: visual = dict(status='pending', open_major=None)
 
     internal = 'fail' if any(g['status'] == 'fail' for g in gates) else 'pass'

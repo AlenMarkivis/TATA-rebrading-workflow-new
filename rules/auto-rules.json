@@ -155,5 +155,13 @@
    "source": "name map (approved spelling) 2026-12-07",
    "why": "approved name is 'International Toll Free Service' (no hyphen); sbcaas p4. Lower-case 'international toll-free numbers' is plain prose and stays"
   }
+ ],
+ "names": [
+  {
+   "alias": "Kaleyra",
+   "new": "Tata Communications Customer Interaction Platform",
+   "source": "rules/decisions.md 2026-12-07",
+   "why": "user: Kaleyra as a company or platform name (no product after it) becomes the Customer Interaction Platform"
+  }
  ]
 }

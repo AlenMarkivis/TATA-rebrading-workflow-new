@@ -32,16 +32,21 @@ const verdict = rules.qcVerdict(findings, res.ownership);
 const counts = rules.severityCounts(findings);
 
 // What we decided on purpose (helps the QC pass explain REVIEW items to the client).
-const expected = new Set(), flagged = new Set();
+const words = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const expected = new Set(), flagged = new Set(), kept = [];
 if (mapFile && fs.existsSync(mapFile)) {
   for (const r of readChangeMap(mapFile)) {
     if (/approved/i.test(r.status) && r.proposed) expected.add(r.proposed.toLowerCase());
+    // rows the scripts protected under rules/01 (never a row an agent added: that would let a repair hide a legacy name)
+    if (/protect/i.test(r.status) && r.type === 'PROTECTED' && r.source === 'rules/01' && r.original) kept.push({ page: r.page, text: words(r.original) });
     if (/flag/i.test(r.status) && r.original) { expected.add(r.original.toLowerCase()); flagged.add(r.original.toLowerCase()); }
   }
 }
 // a flagged name inside a longer match is the flagged item too (practo 2026-12-07: Flagged "Kaleyra", portal "Tata Communications Kaleyra")
 const isExpected = (f) => f.match && ([...expected].some((e) => e.includes(f.match.toLowerCase()))
   || [...flagged].some((e) => ` ${f.match.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${e.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `)));
+
+const isAccepted = (f) => !!f.match && kept.some((k) => (!f.page || k.page === f.page) && ` ${k.text} `.includes(` ${words(f.match)} `));
 
 const s = res.summary;
 let md = `# Portal rulebook check (rulebook ${rules.RULEBOOK_VERSION}, name map ${names.NAME_MAP_VERSION})\n\n`;
@@ -51,7 +56,7 @@ if (s.legacyInOriginal !== null) md += `Legacy names: ${s.legacyInOriginal} in s
 md += `BLOCKER or MAJOR = the portal fails the file: fix before delivery, or (if a rule here conflicts with our brief) raise it with the user. REVIEW = a person at the portal decides: make sure CHANGE-LOG / PENDING-CLIENT-ANSWERS explains it. MINOR = correction.\n\n`;
 if (findings.length) {
   md += `| Sev | Rule | Page | Origin | Found | Issue | Fix | Ours? |\n|---|---|---|---|---|---|---|---|\n`;
-  for (const f of findings) md += `| ${f.severity ?? ''} | ${f.rule ?? ''} | ${f.page ?? ''} | ${f.origin ?? ''} | ${mdEsc(f.match ?? '')} | ${mdEsc(f.message)}${f.excerpt ? ` _…${mdEsc(f.excerpt).slice(0, 140)}…_` : ''} | ${mdEsc(f.fix ?? '')} | ${isExpected(f) ? 'in change map' : ''} |\n`;
+  for (const f of findings) md += `| ${f.severity ?? ''} | ${f.rule ?? ''} | ${f.page ?? ''} | ${f.origin ?? ''} | ${mdEsc(f.match ?? '')} | ${mdEsc(f.message)}${f.excerpt ? ` _…${mdEsc(f.excerpt).slice(0, 140)}…_` : ''} | ${mdEsc(f.fix ?? '')} | ${isAccepted(f) ? 'protected text, kept on purpose' : isExpected(f) ? 'in change map' : ''} |\n`;
 } else md += '_No findings._\n';
 if (res.excluded.length) md += `\n## Passages the portal skips (analyst reports)\n\n${res.excluded.map((e) => `- ${mdEsc(e)}`).join('\n')}\n`;
 if (res.notes.length) md += `\n## Notes\n\n${res.notes.map((n) => `- ${n}`).join('\n')}\n`;
@@ -59,5 +64,5 @@ md += `\nNot covered by rules (the portal's AI check looks at these): logos, col
 fs.writeFileSync(mdFile, md);
 console.log(`portal-check: ${verdict} (B${counts.BLOCKER} M${counts.MAJOR} R${counts.REVIEW} m${counts.MINOR}) → ${mdFile}`);
 // Machine-readable verdict for gates.py (FINAL-PLAN §6): BLOCKER or MAJOR = the portal fails the file.
-fs.writeFileSync(mdFile.replace(/\.md$/, '.json'), JSON.stringify({ verdict, counts, blocking: findings.filter((f) => ['BLOCKER', 'MAJOR'].includes(f.severity)).map((f) => ({ rule: f.rule, severity: f.severity, page: f.page, match: f.match ?? '', message: f.message, expected: isExpected(f) })) }, null, 1));
+fs.writeFileSync(mdFile.replace(/\.md$/, '.json'), JSON.stringify({ verdict, counts, blocking: findings.filter((f) => ['BLOCKER', 'MAJOR'].includes(f.severity)).map((f) => ({ rule: f.rule, severity: f.severity, page: f.page, match: f.match ?? '', message: f.message, expected: isExpected(f), accepted: isAccepted(f) })) }, null, 1));
 process.exitCode = counts.BLOCKER + counts.MAJOR ? 2 : 0;

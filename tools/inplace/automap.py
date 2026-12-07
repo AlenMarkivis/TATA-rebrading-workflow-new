@@ -47,12 +47,17 @@ def load_rules():
     names = [dict(alias=a, new=m.get('clientName') or m['proposed'], status=m['status'], ref=m['ref'], why=m.get('why', ''))
              for m in nm['mappings'] if m['status'] in ('CHANGE', 'FLAG') for a in m['aliases'] if len(a) >= 4]
     names += [dict(alias=f['from'], new=f['to'], status='CHANGE', ref=f['ref'], why='portal spelling') for f in nm.get('spellingFixes', [])]
+    # the user's own names (rules/auto-rules.json "names"): a bare brand word the portal map has no row for
+    local = json.load(open(ROOT / 'rules/auto-rules.json', encoding='utf-8')).get('names', [])
+    names += [dict(alias=x['alias'], new=x['new'], status='CHANGE', ref=x['source'], why=x.get('why', ''), local=True) for x in local]
     names.sort(key=lambda n: -len(n['alias']))
     for n in names:
         pat = re.escape(n['alias'])
         pat = re.sub(r'IZO(?:™)?(?:\\\+)?(?:™)?', lambda m: IZO_PAT, pat) if 'IZO' in pat else pat.replace('™', '(?:™|TM)?')
         # a mark after the brand word: "Kaleyra™ CCaaS" is the alias "Kaleyra CCaaS" (batch 07c case studies 2026-12-07)
         if '™' not in n['alias']: pat = re.sub(r'^([\w.]+)(\\ )', r'\1(?:™|®)?\2', pat)
+        # a local bare word: its mark goes with it ("Kaleyra™"); joined to another name ("Kaleyra-Widiba") it is left to be asked
+        if n.get('local'): pat += r'(?:™|®)?(?!-\w)'
         n['rx'] = re.compile(r'(?<!\w)' + pat + r'(?!\w)')
         n['rx_caps'] = re.compile(n['rx'].pattern, re.I)
     return rules, names

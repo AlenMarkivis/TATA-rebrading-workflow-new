@@ -192,6 +192,8 @@ QA agent (Opus), once per job:
 - A finding nothing can fix is not sent to an agent. It goes to `jobs/TOOL-GAPS.md`, the file is delivered "not
   final" with the exact reason, and the gap is fixed in the scripts after the batch.
 - The HTML rebuild stops being automatic. It stays available by hand with `--redesign`.
+  Decided (user, 2026-12-07): it returns as an automatic last resort only if the pilot shows pages the in-place
+  operations cannot fix.
 - The time and token caps stop an agent call while it runs.
 
 ## 4. Test set: the end of recurring issues

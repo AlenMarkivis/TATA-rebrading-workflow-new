@@ -56,6 +56,10 @@ def main(job, pdf, qa=None):
     src = (meta.get('source') or {}).get('path', '')
     af = pathlib.Path(re.sub(r'\.pdf$', '.answers.json', src, flags=re.I)) if src else None
     ans = json.loads(af.read_text(encoding='utf-8')) if af and af.exists() else {}
+    bf = af.parent / 'answers.json' if af else None   # the batch folder's answers (job.mjs answersOf): every PDF in it
+    if bf and bf.exists():
+        b = json.loads(bf.read_text(encoding='utf-8'))
+        for k in ('rows', 'colours'): ans[k] = {**(b.get(k) or {}), **(ans.get(k) or {})}
     items = [f'- colour {h}: {v} (user answer: {"keep the source colour, not a finding" if str(v).lower() == "keep" else "map to " + v})' for h, v in (ans.get('colours') or {}).items()]
     items += [f'- text "{k}" -> "{v}" (user answer)' for k, v in (ans.get('rows') or {}).items()]
     items += [f'- design {k}: {json.dumps(v)[:120]} (user answer)' for k, v in (ans.get('design') or {}).items()]
