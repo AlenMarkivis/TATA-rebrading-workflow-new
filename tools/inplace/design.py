@@ -436,7 +436,10 @@ def cmd_candidates(src, objects_json, outdir, limit=24):
             for x, v in keep.items(): doc.update_stream(x, v, compress=0)
         mask = np.abs(a.astype(int) - b.astype(int)).max(2) > 6
         opts = {'A': a, 'B': b}
-        if mask.any() and not any(m.get('has_text') for m in here):   # a painted preview would hide the text the object holds
+        # a faint overlay (a mosaic wash over a band: Unified Cloud p6) has only two real answers, keep or remove: painting
+        # it blue gave a ragged patch over the text. Blue previews are for solid things only.
+        solid = mask.any() and float(np.abs(a.astype(int) - b.astype(int)).max(2)[mask].mean()) > 40
+        if solid and not any(m.get('has_text') for m in here):   # a painted preview would hide the text the object holds
             c = a.copy(); px = a[mask].astype(float) / 255
             lum = px @ np.array([0.2126, 0.7152, 0.0722])
             lo, hi = np.array([0, 48, 128]) / 255, np.array([0, 170, 255]) / 255      # Royal .. Azure by lightness, white kept white
@@ -457,7 +460,7 @@ def cmd_candidates(src, objects_json, outdir, limit=24):
         d2 = pymupdf.open(); pg = d2.new_page(width=strip.shape[1], height=strip.shape[0] + 16)
         pg.insert_image(pymupdf.Rect(0, 16, strip.shape[1], strip.shape[0] + 16), pixmap=pm)
         for n, k in enumerate(opts): pg.insert_text((3, n * (Y1 - Y0 + 22) + 12) if tall else (n * (X1 - X0 + 8) + 3, 12), {'A': 'A as source', 'B': 'B removed', 'C': 'C blue tones', 'D': 'D plain Royal'}[k], fontsize=10)
-        name = f"cand-{o['id'].replace('.', '-')}.png"; pg.get_pixmap(dpi=72).save(os.path.join(outdir, name))
+        name = f"cand-{re.sub(r'[^\w]+', '-', o['id'])}.png"; pg.get_pixmap(dpi=72).save(os.path.join(outdir, name))
         listed.append(dict(id=o['id'], group=o.get('group'), role=o['role'], page=o['page'], members=[m['id'] for m in members], options=list(opts), image=name))
     json.dump(listed, open(os.path.join(outdir, 'candidates.json'), 'w', encoding='utf-8'), indent=1)
     print(f'candidates: {len(listed)} decision(s) of {len(picks)} doubtful -> {outdir}')
