@@ -84,6 +84,60 @@ def job_scope(job):
     return json.load(open(f, encoding='utf-8')).get('colour_scope', 'all') if os.path.exists(f) else 'all'
 
 
+import collections
+def _ncomp(doc, owner, name):
+    if name in ('DeviceRGB', 'RGB'): return 3
+    if name in ('DeviceGray', 'G'): return 1
+    if name in ('DeviceCMYK', 'CMYK'): return 4
+    if name == 'Pattern': return 'P'
+    t, v = doc.xref_get_key(owner, f'Resources/ColorSpace/{name}')
+    if t == 'null':
+        rt, rv = doc.xref_get_key(owner, 'Resources')
+        if rt == 'xref': t, v = doc.xref_get_key(int(rv.split()[0]), f'ColorSpace/{name}')
+    if t == 'null': return 'MISSING'
+    if t == 'xref': v = doc.xref_object(int(v.split()[0]))
+    v = v.strip()
+    if v.startswith('/'): return _ncomp(doc, owner, v[1:].split()[0])
+    m = re.match(r'\[\s*/(\w+)', v)
+    if not m: return '?'
+    k = m.group(1)
+    if k == 'ICCBased':
+        x = int(re.search(r'(\d+) 0 R', v).group(1)); return int(doc.xref_get_key(x, 'N')[1])
+    if k in ('Separation', 'Indexed'): return 1
+    if k == 'DeviceN': return v.split(']')[0].count('/') - 1
+    if k == 'Pattern': return 'P'
+    if k in ('CalRGB', 'Lab'): return 3
+    if k == 'CalGray': return 1
+    return '?'
+TOK_ = re.compile(rb'\((?:\.|[^\()])*\)|/[^\s/\[\]<>()]*|[-+]?\d*\.?\d+|[A-Za-z\'"*]+\*?')
+def _cs_fault(doc, owner, data):
+    bad = collections.Counter(); cur = {'f': 1, 's': 1}; stack = []; st = []
+    for m in TOK_.finditer(data):
+        t = m.group()
+        if t[:1] in b'/(' or re.fullmatch(rb'[-+]?\d*\.?\d+', t): stack.append(t); continue
+        op = t.decode('latin1')
+        if op == 'q': st.append(dict(cur))
+        elif op == 'Q' and st: cur = st.pop()
+        elif op in ('cs', 'CS') and stack: cur['f' if op == 'cs' else 's'] = _ncomp(doc, owner, stack[-1][1:].decode('latin1'))
+        elif op in ('rg', 'g', 'k'): cur['f'] = {'rg': 3, 'g': 1, 'k': 4}[op]
+        elif op in ('RG', 'G', 'K'): cur['s'] = {'RG': 3, 'G': 1, 'K': 4}[op]
+        elif op in ('sc', 'scn', 'SC', 'SCN'):
+            n = cur['f' if op[0] == 's' else 's']; nums = [x for x in stack if not x.startswith(b'/')]; names = [x for x in stack if x.startswith(b'/')]
+            if n == 'MISSING': bad['colourspace missing'] += 1
+            elif n == 'P':
+                if not names: bad[f'{op} numbers in Pattern space'] += 1
+            elif isinstance(n, int) and (len(nums) != n or names): bad[f'{op} {len(nums)} values{" +name" if names else ""} in {n}-comp space'] += 1
+        stack = []
+    return bool(bad)
+
+
+def colour_space_faults(doc):
+    """Streams that set a colour with the wrong number of values for the colour space in force (a form drawn inside
+    another's colour space counts too: compare with the source's number, never read it alone)."""
+    n = sum(_cs_fault(doc, pg.xref, pg.read_contents()) for pg in doc)
+    return n + sum(_cs_fault(doc, x, doc.xref_stream(x) or b'') for x in range(1, doc.xref_length()) if doc.xref_get_key(x, 'Subtype')[1] == '/Form')
+
+
 def main(job, out_pdf, qa=None):
     qa = qa or os.path.join(job, '02-inplace', 'qa')
     os.makedirs(qa, exist_ok=True)
@@ -182,6 +236,13 @@ def main(job, out_pdf, qa=None):
             left.append([pg, box, 'patch over it', 0])
     rows.append(('old izo logos removed', 'fail' if left else 'pass',
                  '; '.join(f'p{p} {k} at {b}' for p, b, k, _ in left) if left else 'none left', None))
+
+    # no colour set with the wrong number of values for its colour space, beyond what the source has: a `Q` too many
+    # (drop-shadow removal) left colours without their space and Acrobat refused the Retail deck (2026-12-08, "An error
+    # exists on this page") while MuPDF and pdf.js rendered it without a word
+    odd = colour_space_faults(doc) - (colour_space_faults(src_doc) if src_doc else 0)
+    rows.append(('colour operators valid', 'fail' if odd > 0 else 'pass',
+                 f'{odd} drawing stream(s) set colours their colour space cannot take: Acrobat will not show the page' if odd > 0 else 'as in the source', None))
 
     # palette only (user 2026-12-08: "we can't have any other colour than the accepted palette"): red/orange/yellow ink
     # left outside photographs and small marks (logos). shortcut: a warning for the Check step, not a fail, until the

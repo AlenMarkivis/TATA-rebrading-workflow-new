@@ -1737,8 +1737,27 @@ def knock_white(img, band, alpha=None):
     fill = np.median(img[body if body.any() else shape], axis=0)
     g = ((np.linalg.norm(img - fill, axis=-1) - 30) / 60).clip(0, 1)[..., None]
     out = img.copy()
-    out[tile] = (np.array([255, 255, 255], np.float32) * (1 - g) + band * g)[tile]
+    lin = lambda c: np.where(c / 255 <= 0.04045, c / 255 / 12.92, ((c / 255 + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    ink = band if 1.05 / (lin(np.asarray(band, np.float64)) + 0.05) >= 7 else np.array([0, 48, 128], np.float32)   # AA with margin (anti-aliased glyphs read lighter), else Royal (kaleyra-ai p4: 5:1 band measured 3.4:1)
+    out[tile] = (np.array([255, 255, 255], np.float32) * (1 - g) + ink * g)[tile]
     return out
+
+
+def white_buttons_selftest():
+    img = np.full((30, 80, 3), 40, np.uint8); img[5:25, 5:75] = 255; img[12:18, 20:60] = (20, 80, 160)   # white button, blue label
+    pm = pymupdf.Pixmap(pymupdf.csRGB, 80, 30, img.tobytes(), False)
+    assert white_pixels(pm, pymupdf.Rect(0, 0, 80, 30), np.array([40, 40, 40], np.float32))
+    img[5:25, 5:75] = (0, 170, 255); pm = pymupdf.Pixmap(pymupdf.csRGB, 80, 30, img.tobytes(), False)
+    assert not white_pixels(pm, pymupdf.Rect(0, 0, 80, 30), np.array([40, 40, 40], np.float32))
+
+
+def white_pixels(shot, area, band):
+    """A picture button that is already white (kaleyra-tx-hub p4, 2026-12-08): its pixels off the band are mostly white."""
+    a = pymupdf.IRect(area) & shot.irect
+    if a.is_empty: return False
+    img = np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, shot.n)[a.y0:a.y1, a.x0:a.x1, :3].astype(np.float32)
+    body = img[np.linalg.norm(img - np.asarray(band, np.float32), axis=-1) > 60]
+    return len(body) > 0 and bool((np.median(body, axis=0) >= 235).all())
 
 
 def white_buttons(doc, areas):
@@ -1754,7 +1773,7 @@ def white_buttons(doc, areas):
         near = area + (-1, -1, 1, 1)
         fills = [d for d in page.get_drawings() if d.get('fill') and d['rect'] in near and d['rect'].get_area() >= 0.3 * area.get_area()]
         tile = max(fills, key=lambda d: (d['rect'].get_area(), d['seqno']), default=None)   # the button/tile shape itself
-        if tile and min(tile['fill']) >= 0.97:
+        if tile and min(tile['fill']) >= 0.97 or not tile and white_pixels(shots[pno], area, band):
             print(f'  p{pno} white button {box}: already white'); continue
         cover = [] if tile else [(r.get_area(), x, r) for x in [im[0] for im in page.get_images(full=True)] for r in page.get_image_rects(x)
                                  if (r & area).get_area() >= 0.8 * area.get_area()]
@@ -1768,6 +1787,11 @@ def white_buttons(doc, areas):
                 page.insert_text((ext.x0 + (ext.width - font.text_length(lab[0], fs)) / 2, (ext.y0 + ext.y1) / 2 + 0.35 * fs), lab[0], fontsize=fs,
                                  fontname='TrebucBd', fontfile='C:/Windows/Fonts/trebucbd.ttf', color=ROYAL_RGB)
                 print(f'  p{pno} white button {box}: vector white tile, text "{lab[0]}" (picture below untouched)')
+            elif spans := live_spans(page, near):   # live label over picture pixels (kaleyra-ai p4): vector tile, same text in Royal
+                sh = page.new_shape(); sh.draw_rect(ext + (-1.5, -1.5, 1.5, 1.5)); sh.finish(fill=bandf, color=None)
+                sh.draw_rect(ext, radius=0.12); sh.finish(fill=(1, 1, 1), color=None); sh.commit()
+                relabel_royal(page, spans)
+                print(f'  p{pno} white button {box}: vector white tile over the picture, live label kept')
             else:       # wording unknown: never guessed. The old label is kept as a picture of its own, on top
                 clip = ext + (-1.5, -1.5, 1.5, 1.5); shot = page.get_pixmap(clip=clip, dpi=300, alpha=False)
                 res = knock_white(np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, 3).astype(np.float32), band)
@@ -1779,8 +1803,7 @@ def white_buttons(doc, areas):
                 print(f'  p{pno} white button {box}: white button placed on top as its own picture (label is pixels; for sharp text add the wording: [page, box, "label"])')
         elif tile:   # vector: the tile's colour -> white; a glyph cut out of it shows the band; live text: contrast_fix
             col = '#%02X%02X%02X' % tuple(round(c * 255) for c in tile['fill'])
-            spans = [sp for bl in page.get_text('dict', clip=near)['blocks'] for ln in bl.get('lines', []) for sp in ln['spans']
-                     if sp['text'].strip() and pymupdf.Rect(sp['bbox']) in near + (-2, -2, 2, 2)]
+            spans = live_spans(page, near)
             if not spans:   # label is not live text (an image or outlines over the tile, GPU p4): render, knock, place on top
                 shot = page.get_pixmap(clip=near, dpi=300, alpha=False)
                 res = knock_white(np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, 3).astype(np.float32), band)
@@ -1788,18 +1811,27 @@ def white_buttons(doc, areas):
                     page.insert_image(near, pixmap=pymupdf.Pixmap(pymupdf.csRGB, shot.width, shot.height, res.round().clip(0, 255).astype(np.uint8).tobytes(), False))
                     print(f'  p{pno} white button {box}: vector {col} + non-text label -> white (rendered)'); continue
             print(f'  p{pno} white button {box}: vector {col} -> white, {whiten(page, near, [col])}')
-            # whiten paints on top: the label goes back over it in Royal (white on white otherwise), the old copy is
-            # removed (text only) so it is not extracted twice; same centre, size and weight, brand font
-            for sp in spans: page.add_redact_annot(sp['bbox'], fill=False)
-            if spans: redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                                        text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-            for sp in spans:
-                ff = 'C:/Windows/Fonts/' + ('trebucbd.ttf' if 'bold' in sp['font'].lower() else 'trebuc.ttf')
-                w = pymupdf.Font(fontfile=ff).text_length(sp['text'], sp['size']); r = pymupdf.Rect(sp['bbox'])
-                page.insert_text(((r.x0 + r.x1 - w) / 2, sp['origin'][1]), sp['text'], fontsize=sp['size'], fontfile=ff,
-                                 fontname='TrebB' if 'bd' in ff else 'TrebR', color=pymupdf.sRGB_to_pdf(0x003080))
-                print(f'    label "{sp["text"]}" redrawn Royal')
+            relabel_royal(page, spans)
         else: print(f'  p{pno} white button {box}: nothing found')
+
+
+def live_spans(page, near):
+    return [sp for bl in page.get_text('dict', clip=near)['blocks'] for ln in bl.get('lines', []) for sp in ln['spans']
+            if sp['text'].strip() and pymupdf.Rect(sp['bbox']) in near + (-2, -2, 2, 2)]
+
+
+def relabel_royal(page, spans):
+    """A white tile was painted over the label: it goes back on top in Royal (white on white otherwise), the old copy
+    is removed (text only) so it is not extracted twice; same centre, size and weight, brand font."""
+    for sp in spans: page.add_redact_annot(sp['bbox'], fill=False)
+    if spans: redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                                text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    for sp in spans:
+        ff = 'C:/Windows/Fonts/' + ('trebucbd.ttf' if 'bold' in sp['font'].lower() else 'trebuc.ttf')
+        w = pymupdf.Font(fontfile=ff).text_length(sp['text'], sp['size']); r = pymupdf.Rect(sp['bbox'])
+        page.insert_text(((r.x0 + r.x1 - w) / 2, sp['origin'][1]), sp['text'], fontsize=sp['size'], fontfile=ff,
+                         fontname='TrebB' if 'bd' in ff else 'TrebR', color=pymupdf.sRGB_to_pdf(0x003080))
+        print(f'    label "{sp["text"]}" redrawn Royal')
 
 
 def button_areas(doc):
@@ -1881,6 +1913,27 @@ def image_edge_vs_ring(doc, page, x, shot):
     return np.median(a[..., :3][edge], axis=0).astype(np.float32), ring_colour(shot, bb, pad=4), bb
 
 
+def navy_on_gradient(doc, cfg):
+    """Pictures with a dark navy edge on a page whose background picture went onto the Royal..Azure ramp: xrefs for
+    blend_images (kaleyra-ai 2026-12-08: hero, phone and icon tiles kept the old navy as hard boxes). Found here, after
+    the recolour: propose sees the page before it, so mismatched_images cannot."""
+    bg = {x for k in cfg.get('gradient_images', {}) for x in art_by_key(doc, k)}
+    out = []
+    for page in doc:
+        ims = [im[0] for im in page.get_images(full=True)]
+        if not bg & set(ims): continue
+        shot = page.get_pixmap(dpi=72)
+        for x in ims:
+            if x in bg or str(x) in out or not page.get_image_rects(x): continue
+            try: r = image_edge_vs_ring(doc, page, x, shot)
+            except Exception: continue
+            if r is None: continue
+            e, ring, _ = r
+            if e[2] > e[0] + 15 and float(e @ np.array([0.2126, 0.7152, 0.0722], np.float32)) < 60 and np.linalg.norm(e - ring) > 25:
+                out.append(str(x))
+    return out
+
+
 def blend_images(doc, keys):
     """Background images keep the source's dark navy while the page around them was recoloured (BFSI: #041A4A page
     -> Royal, the hero/texture/footer pictures stay navy: hard steps where they end, user 2026-12-04 "harsh cut shapes").
@@ -1947,7 +2000,13 @@ def only_images(doc, fx, keys, depth=0):
     return hit
 
 
-SHADOW = re.compile(rb'q\s[^Q]*?/(\w+)\s+gs\s[^Q]*?/(\w+)\s+Do\s*Q\s*')
+# no second `q` inside the match: in a tidied stream ("q/GS1 gs", no space) the match began at the clip's `q` before it
+# and left one `Q` too many; every colour after it lost its colour space and Acrobat refused the page (Retail 2026-12-08)
+_NOQ = rb'(?:(?!(?<![\w.])q(?![\w*]))[^Q])*?'
+# `q` followed by a space, as before: matching "q/GS1 gs" too took Banca's whole cover artwork for a shadow (regress)
+SHADOW = re.compile(rb'(?<![\w.])q\s' + _NOQ + rb'/(\w+)\s+gs\s' + _NOQ + rb'/(\w+)\s+Do\s*Q\s*')
+assert SHADOW.sub(b'', b'q 0 0 9 9 re W n q/GS1 gs 1 0 0 1 0 0 cm /Im0 Do Q Q') == b'q 0 0 9 9 re W n q/GS1 gs 1 0 0 1 0 0 cm /Im0 Do Q Q'
+assert SHADOW.sub(b'', b'q 0 0 9 9 re W n q /GS1 gs 1 0 0 1 0 0 cm /Im0 Do Q Q') == b'q 0 0 9 9 re W n Q'
 
 
 def masked(doc, fx, gs):
@@ -2188,8 +2247,12 @@ def cmd_apply(src, dst, spec):
     replace_images(doc, cfg.get('replace_images', []))
     clean_footer_band(doc, cfg.get('clean_footer_band', []))
     # social icons are drawn as vectors at the very end (social_vector): nothing is written into a picture any more
-    white_buttons(doc, [a for a in cfg.get('white_buttons', []) if a[:2] not in cfg.get('social_tiles', [])])   # an icon once
-    blend_images(doc, cfg.get('blend_images', []))
+    wb, soc = cfg.get('white_buttons', []), [pymupdf.Rect(b) for _, b, *_ in cfg.get('social_tiles', [])]
+    if cfg.get('gradient_images'):   # a light band put on the ramp is dark now: its white button had gone Azure (kaleyra-ai p4 2026-12-08)
+        wb = wb + [a for a in button_areas(doc) if not any(a[0] == b[0] and (pymupdf.Rect(a[1]) & pymupdf.Rect(b[1])).get_area() > 0 for b in wb)
+                   and not any((pymupdf.Rect(a[1]) & s).get_area() > 0 for s in soc)]
+    white_buttons(doc, [a for a in wb if a[:2] not in cfg.get('social_tiles', [])])   # an icon once
+    blend_images(doc, cfg.get('blend_images', []) + navy_on_gradient(doc, cfg))
     for key, px in cfg.get('feather', {}).items(): feather(doc, key, px)
     for key in cfg.get('blue_images', []):
         for x in art_by_key(doc, key): print(f'  image {key}: {blue_pixels(doc, x)} non-blue pixels -> Cobalt hue')
@@ -2374,6 +2437,7 @@ if __name__ == '__main__':
         pg.draw_rect(r, color=None, fill=(1, 0, 0)) if r[1] == 300 else None; pg.insert_link({'kind': 2, 'from': pymupdf.Rect(r), 'uri': u})
     d = pymupdf.open('pdf', d.tobytes()); social_vector(d, [[1, [90, 95, 300, 140]], [1, [90, 300, 114, 324]]])
     assert 'Watch now' in d[0].get_text() and len(d[0].get_drawings()) >= 2 and not any(dr['rect'].y0 < 200 for dr in d[0].get_drawings())   # a text link is never tiled
+    white_buttons_selftest()
     cf = {'white_buttons': [[2, [0, 0, 9, 9]]], 'grid_paths': [[1, [4]]]}
     assert decide([dict(id='p1.3', page=1, op=3), dict(id='p1.k2', page=1, op='k2'), dict(id='p2.0', page=2, op=0, image='10x10'), dict(id='p2.1/k1', page=2, op='k1')],
                   [dict(id='p1.3', members=['p1.3', 'p1.k2'])],

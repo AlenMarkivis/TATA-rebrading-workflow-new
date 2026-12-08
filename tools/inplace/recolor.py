@@ -466,15 +466,44 @@ def recolour(doc, M, bgs, cfg):
             new = rewrite(data, M, ctx, ID, done, fonts, implicit=imp)
             if new != data: doc.update_stream(x, new)
     left = 0
+    # the drawing of a soft mask is not colour but opacity (black = hidden): never recoloured. Black -> Royal in a mask
+    # made a cover's photo and background vanish (Banca p1 2026-12-08)
+    masks = set()
+    for x in range(1, doc.xref_length()):
+        for pre in ('', 'SMask/'):
+            g = doc.xref_get_key(x, pre + 'G')
+            if g[0] == 'xref' and doc.xref_get_key(x, pre + 'S')[1] in ('/Luminosity', '/Alpha'): masks.add(int(g[1].split()[0]))
+    todo = list(masks)
+    while todo:
+        for k in re.findall(r'(\d+) 0 R', doc.xref_get_key(todo.pop(), 'Resources/XObject')[1]):
+            if int(k) not in masks and doc.xref_get_key(int(k), 'Subtype')[1] == '/Form': masks.add(int(k)); todo.append(int(k))
     for x in range(1, doc.xref_length()):     # forms never drawn from a page content: recolour without position
+        if x in masks: continue
         if x not in done and doc.xref_is_stream(x) and doc.xref_get_key(x, 'Subtype')[1] == '/Form':
             data = doc.xref_stream(x); new = rewrite(data, M)
             if new != data: doc.update_stream(x, new); left += 1
     nf = recolor_functions(doc, M)
-    ng = 0                                    # CMYK blending space (Illustrator CMYK files) shifts every RGB colour
+    ng = 0; groups = set()                    # CMYK blending space (Illustrator CMYK files) shifts every RGB colour
     for x in range(1, doc.xref_length()):     #   written above (Royal renders #25397B): blend in RGB instead
         if doc.xref_get_key(x, 'S')[1] == '/Transparency' and doc.xref_get_key(x, 'CS')[1] == '/DeviceCMYK':
-            doc.xref_set_key(x, 'CS', '/DeviceRGB'); ng += 1
+            doc.xref_set_key(x, 'CS', '/DeviceRGB'); ng += 1; groups.add(x)
+    # a luminosity soft mask drawn in such a group keeps its backdrop colour /BC in CMYK: [1 1 1 1] (black) read as RGB is
+    # white, and Acrobat shows every soft shadow as a hard pale box (Burjeel p4, user 2026-12-08; MuPDF hides the fault)
+    nb = 0
+    for x in range(1, doc.xref_length()):
+        for pre in ('', 'SMask/'):
+            g = doc.xref_get_key(x, pre + 'G')
+            if g[0] != 'xref' or doc.xref_get_key(x, pre + 'S')[1] != '/Luminosity': continue
+            gr = doc.xref_get_key(int(g[1].split()[0]), 'Group')
+            if gr[0] != 'xref' or int(gr[1].split()[0]) not in groups: continue
+            t, v = doc.xref_get_key(x, pre + 'BC'); bx = int(v.split()[0]) if t == 'xref' else None
+            nums = (doc.xref_object(bx) if bx else v).replace('[', ' ').replace(']', ' ').split()
+            if len(nums) != 4: continue
+            c, m_, y, k = (float(q) for q in nums); rgb3 = '[%g %g %g]' % ((1 - c) * (1 - k), (1 - m_) * (1 - k), (1 - y) * (1 - k))
+            if bx: doc.update_object(bx, rgb3)
+            else: doc.xref_set_key(x, pre + 'BC', rgb3)
+            nb += 1
+    if nb: print(f'  {nb} soft-mask backdrop(s) CMYK -> RGB')
     if ng: print(f'  {ng} transparency group(s) DeviceCMYK -> DeviceRGB')
     if cfg.get('mesh'): nf += recolor_meshes(doc, M, cfg['mesh'])
     return done, left, nf
