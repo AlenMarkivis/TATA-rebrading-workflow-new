@@ -255,11 +255,15 @@ def propose(pdf):
     fill.update(mark_azure)
     # a pale blue used only to stroke thin outlines (cloud-optimisation p2 panel edge #E8F4FD) is a card outline: Azure,
     # so the white card keeps its edge (decisions.md 2026-12-05 "Pale panels"); as a fill it would still go white
-    used = {'fill': set(), 'color': set()}
+    used = {'fill': set(), 'color': set()}; panels = set()
     for page in pymupdf.open(pdf):
         for d in page.get_drawings():
+            # a near-black drawn as a whole panel (Cavell #172426, 2026-12-08) is a band: Royal (visual target "no
+            # near-black"); black used only for small shapes (icons, rules) stays
+            if d.get('fill') and d['rect'].get_area() > 0.15 * page.rect.get_area(): panels.add('#%02X%02X%02X' % tuple(round(c * 255) for c in d['fill']))
             for k in used:
                 if d.get(k) and (k == 'fill' or (d.get('width') or 0) <= 1.5): used[k].add('#%02X%02X%02X' % tuple(round(c * 255) for c in d[k]))
+    fill.update({h: ROYAL for h in panels if h in fill and not fill[h] and family(h) == 'neutral' and hls(h)[1] < 0.15 and not is_wordmark(h)})
     fill.update({h: AZURE for h, v in fill.items() if v == WHITE and 0.42 <= hls(h)[0] <= 0.72 and max(rgb(h)) - min(rgb(h)) >= 8 and h in used['color'] - used['fill']})   # pale blue by hue: family() calls it neutral
     # a pale grey only ever stroked thin is a table rule (pricing list 2026-12-07: #EBECEC 0.75 pt cell borders went white
     # and the table lost its grid): rules are Azure (decisions.md palette roles)

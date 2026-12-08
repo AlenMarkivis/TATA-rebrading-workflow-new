@@ -19,7 +19,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
 // caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
 // was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, htmlRebuild: false, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 550_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, htmlRebuild: false,
+  // the simple flow (user 2026-12-08): content by scripts + proofreader -> content check -> design by scripts + Look ->
+  // one Check call -> at most one repair build -> script gates -> delivery. No advisor call, no recheck call, no repair
+  // loops. A file whose content gates pass is delivered; design remarks left over go with it as a list (QA.md), they
+  // do not hold it back. Only content faults and open client questions do.
+  simple: true, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 550_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -276,7 +281,7 @@ async function runJob(job) {
       const need = tri.pages.some((p) => p.tier !== 'T0' || p.confidence === 'low') || g.needs_answer || Object.keys(job.meta.fit_options).length
         || fs.existsSync(job.meta.source.path.replace(/\.pdf$/i, '.notes.md')); // the user's notes are design decisions
       let res = 'skipped';
-      if (need && !solo && !job.meta.reanswer) {
+      if (need && !solo && !job.meta.reanswer && !CFG.simple) {
         const before = read(planF);
         const r = await agent(job, 'advisor', 'Review and edit 05-qa/JOB-PLAN.json (pre-filled by the scripts).', { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Bash(python -P -E tools/zoom.py *)'], turns: 14 });
         let ok = true; try { JSON.parse(read(planF)); } catch { ok = false; fs.writeFileSync(planF, before); }
@@ -430,7 +435,7 @@ async function runJob(job) {
         job.meta.repairs.gate++; save(job);
         return (await build(v, `The plan (05-qa/JOB-PLAN.json) is already applied. Fix these failing gates:\n${failText(g2)}`, serious)).fixable.length;
       });
-      if (n >= g) return finish(job, 'escalated', `gates: round ${v} fixed nothing (${n} left): ${failText(await check(job, job.meta.version)).slice(0, 600)}`);
+      if (n >= g || (CFG.simple && n > 0)) return finish(job, 'escalated', `gates: round ${v} fixed nothing (${n} left): ${failText(await check(job, job.meta.version)).slice(0, 600)}`);
       g = n;
     }
     const ok = await stage(job, 'qa', async () => {
@@ -456,7 +461,7 @@ async function runJob(job) {
     const noKnobQa = () => openMajor().filter((f) => !QA_KNOB.test(f.fix_via || ''));
     const stuckText = (l) => l.map((f) => `${f.id} p${f.page} ${f.what} (fix via ${f.fix_via})`).join('; ').slice(0, 600);
     let stuck = noKnobQa();
-    if (stuck.length) {
+    if (stuck.length && !CFG.simple) {
       const pages = [...new Set(stuck.map((f) => Number(f.page)).filter((p) => job.meta.pages.some((q) => q.page === p)))];
       const max = Math.max(2, Math.ceil(job.meta.pages.length / 3));
       // the HTML page rebuild is off the automatic path (user 2026-12-07, SYSTEM-PLAN: back only if pilots show pages the
@@ -492,6 +497,7 @@ async function runJob(job) {
         // serious = an open critical/major QA finding fixed through design settings (not wording or the user)
         await build(v, `REPAIR (QA findings). Fix ALL of these through the settings, then make sure the gates still pass:\n${list}`, fixable().some((f) => /design|colour|T2/i.test(f.fix_via || '')));
       });
+      if (CFG.simple) break;   // one repair build; what it left is listed for the user, not chased
       const rc = await stage(job, `recheck-${r}`, async () => {
         if (!takeQcRun(job, 'recheck')) return 'limit';
         await agent(job, 'recheck', `Output PDF: ${job.meta.final_pdf}. Changed in the repair: see 02-inplace/BUILD-NOTES.md.`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 20 });
@@ -508,6 +514,12 @@ async function runJob(job) {
     // "0 open QA findings" while visual QA fails (jenkins 2026-12-04, cover texture)
     const forUser = (readJ(path.join(J, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || [])
       .filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity) && /user/i.test(f.fix_via || ''));
+    if (CFG.simple) {
+      if (final.fixable.length) return finish(job, 'escalated', `gates still failing: ${failText(final).slice(0, 600)}`);
+      if (final.needs_answer) return finish(job, 'needs_answer', 'ready except open client questions (delivery blocked until answered)');
+      const left = [...openMajor(), ...forUser];
+      return finish(job, 'delivered', left.length ? `${left.length} design remark(s) to look at${job.meta.repairs.qa ? ' (one repair build was made; not rechecked)' : ''}: ${left.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 140)}`).join('; ').slice(0, 900)}` : '');
+    }
     if (!final.fixable.length && !open.length && forUser.length) return finish(job, 'needs_answer', `ready except ${forUser.length} design decision(s) for you: ${forUser.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 300)} (QA suggests: ${String(f.fix_via || '').slice(0, 300)})`).join('; ')}`);
     if (final.fixable.length || open.length || final.visual.status !== 'pass') return finish(job, 'escalated', `after the QA loop: ${final.fixable.length} gate failures, ${open.length} open QA findings`
       + (forUser.length ? `, ${forUser.length} for the user to decide: ${forUser.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 160)}`).join('; ')}` : ''));

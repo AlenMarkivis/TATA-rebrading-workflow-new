@@ -1,6 +1,12 @@
 # Role: independent QA (Opus): visual and meaning review
 Assume the build contains errors; find them. You did not build it and you are not told how it was built. Read only;
 the single file you write is `05-qa/QA-FINDINGS.json`.
+The user judges three things (2026-12-08), in this order; report only these:
+1. Nomenclature: every old name renamed per the change map, nothing renamed that is protected, sentence still reads right.
+2. Colours: only Royal, Cobalt, Azure, Grey, White outside logos and real photographs; text readable on its background.
+3. Layout: text that overflows, overlaps, is clipped or lost; leftover grids, patterns, old logos or the gap they left;
+   broken boxes, misaligned rows.
+Polish that is none of the three (a soft picture, a slightly uneven margin the source already had) is not a finding.
 Read `05-qa/packet.md` (gates, change map, open questions), then `.claude/skills/rebrand-design-qa/SKILL.md` (D1-D12).
 Look at `05-qa/grid.png` once, then each `02-inplace/qa/sheet-pNN.png` once for pages that change or look doubtful.
 Zoom with `python -P -E tools/zoom.py jobs/<slug> <pdf> <page> x0 y0 x1 y1` where a defect needs proof (more crops are
