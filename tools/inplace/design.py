@@ -1485,10 +1485,12 @@ def white_icons(page, area, bg, scale=1):
 
 def images_by_key(doc, key):
     if 'x' not in key: return [int(key)]
-    w, h = key.split('x')
+    key, _, pg = key.partition('@')   # "WxH@page": only the pictures of that size drawn on that page (NBFC: every page
+    w, h = key.split('x')             # is a 1786x2526 picture; "blue" for the cover must not recolour the white pages)
+    on = {i[0] for i in doc[int(pg) - 1].get_images(full=True)} if pg else None
     return [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, 'Subtype')[1] == '/Image'
             and doc.xref_get_key(x, 'Width')[1] == w and doc.xref_get_key(x, 'Height')[1] == h
-            and doc.xref_get_key(x, 'ColorSpace')[1] != '/DeviceGray']
+            and doc.xref_get_key(x, 'ColorSpace')[1] != '/DeviceGray' and (on is None or x in on)]
 
 
 def art_by_key(doc, key):
@@ -2308,7 +2310,7 @@ def decide(objs, cands, look, cfg):
             elif act == 'remove':
                 row = next((r for r in cfg.setdefault('grid_paths', []) if r[0] == pg), None) or cfg['grid_paths'].append([pg, []]) or cfg['grid_paths'][-1]
                 row[1] = sorted(set(row[1]) | {int(op[1:])})
-            elif act in ('royal', 'blue') and o.get('image'): cfg.setdefault('gradient_images', {})[o['image']] = ['#003080', '#003080' if act == 'royal' else '#00AAFF']
+            elif act in ('royal', 'blue') and o.get('image'): cfg.setdefault('gradient_images', {})[f"{o['image']}@{pg}"] = ['#003080', '#003080' if act == 'royal' else '#00AAFF']
             elif act == 'royal' and isinstance(op, int): cfg.setdefault('solid', []).append([pg, op, '#003080'])
             elif act == 'blue' and o.get('type') == 'path': pass   # a drawn shape's colour: the colour map turns every non-blue to a blue already
             else: left.append(f'{oid} {act}: no setting for this kind of object'); continue
@@ -2349,6 +2351,6 @@ if __name__ == '__main__':
                   [dict(id='p1.3', members=['p1.3', 'p1.k2'])],
                   {'decisions': [dict(id='p1.3', action='remove', confident=True), dict(id='p2.0', action='blue', confident=True, label='Contact us'),
                                  dict(id='p2.1/k1', action='remove', confident=True), dict(id='p1.k2', action='royal', confident=False)]}, cf)[1].__len__() == 2
-    assert cf == {'white_buttons': [[2, [0, 0, 9, 9], 'Contact us']], 'grid_paths': [[1, [2, 4]]], 'remove': [[1, 3]], 'gradient_images': {'10x10': ['#003080', '#00AAFF']}}, cf
+    assert cf == {'white_buttons': [[2, [0, 0, 9, 9], 'Contact us']], 'grid_paths': [[1, [2, 4]]], 'remove': [[1, 3]], 'gradient_images': {'10x10@2': ['#003080', '#00AAFF']}}, cf
     {'decide': lambda a: cmd_decide(*a), 'list': lambda a: cmd_list(*a), 'apply': lambda a: cmd_apply(*a), 'objects': lambda a: cmd_objects(*a), 'candidates': lambda a: cmd_candidates(*a),
      'propose': lambda a: print(json.dumps(propose(*a)), file=out)}[sys.argv[1]](sys.argv[2:])

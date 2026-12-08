@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
 // caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
 // was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, callCap: { proofreader: 80_000, look: 160_000, advisor: 260_000, builder: 350_000, recheck: 260_000, qa: 420_000 } /* one call: about 1.5x the largest good call seen (2026-12-08); a call past it is going nowhere */, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, callCap: { proofreader: 80_000, look: 260_000, advisor: 260_000, builder: 350_000, recheck: 260_000, qa: 420_000 } /* one call: about 1.5x the largest good call seen (2026-12-08); a call past it is going nowhere */, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -258,7 +258,7 @@ async function runJob(job) {
       fs.writeFileSync(f, m ? m[0] : '{}');
       const a = await py('tools/plan_apply.py', 'proof', J, f); log(job, a.out.trim() || a.err.trim());
     });
-    await stage(job, 'build-v1', async () => { await buildSh(job, 'v1'); const c = await check(job, 'v1'); job.meta.v1_failing = c.fixable.map((x) => x.name); save(job); return c.fixable.length; });
+    await stage(job, 'build-v1', async () => { await buildSh(job, 'v1'); const c = await check(job, 'v1'); job.meta.v1_failing = Object.fromEntries(c.fixable.map((x) => [x.name, parseInt(x.detail, 10) || 1])); save(job); return c.fixable.length; });
     await stage(job, 'advisor', async () => {
       const g = readJ(path.join(J, job.meta.final_pdf.includes('04-') ? '04-assembly/qa/gates.json' : '02-inplace/qa/gates.json'));
       const tri = readJ(path.join(J, '01-analysis/triage.json'));
@@ -383,8 +383,9 @@ async function runJob(job) {
     let g = await stage(job, 'build-v2', async () => { await buildSh(job, 'v2'); return (await check(job, 'v2')).fixable.length; });
     {   // a gate that passed in v1 and fails now was broken by the Look step's settings: take them back and rebuild (0 tokens),
         // before any agent is asked to repair what no setting of its own caused (InterGlobe 2026-12-08: 298k builder tokens)
-      const planF = path.join(J, '05-qa/JOB-PLAN.json'), p = readJ(planF, {}), now = g ? (await check(job, 'v2')).fixable.map((x) => x.name) : [];
-      const fresh = now.filter((n) => !(job.meta.v1_failing || []).includes(n));
+      const planF = path.join(J, '05-qa/JOB-PLAN.json'), p = readJ(planF, {}), now = g ? (await check(job, 'v2')).fixable : [];
+      // new, or clearly worse than in v1 (NBFC 2026-12-08: contrast 2 -> 52 spans after a Look recolour)
+      const fresh = now.filter((x) => (parseInt(x.detail, 10) || 1) > 1.5 * ((job.meta.v1_failing || {})[x.name] || 0)).map((x) => x.name);
       if (fresh.length && p.design_before_look) {
         log(job, `look undone: its settings broke ${fresh.join(', ')} (passed in v1)`);
         p.design = p.design_before_look; delete p.design_before_look; p.qa_watch = [...(p.qa_watch || []), `Look decisions were taken back (they broke: ${fresh.join(', ')})`]; writeJ(planF, p);
