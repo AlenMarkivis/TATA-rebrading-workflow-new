@@ -13,5 +13,8 @@ Build: `bash tools/inplace/run.sh <slug> <version>` (version given below). It en
 `02-inplace/qa/QA.md` (details in `qa.json`) after each run. At most 3 runs. Open a sheet-pNN.png only for a page you
 changed visually.
 Contrast: fix by role (text on a dark band -> white through text_dark; body -> Grey on white), never with an unapproved pair.
+First, before any build: for each failing gate or finding, name the settings file and key you will change. If no
+setting of yours can fix one (the cause is a script, not a setting), do not try workarounds: write it with the reason to
+`02-inplace/BUILD-NOTES.md`, fix the others if any, and reply "no setting". An unfixable item costs a few turns, not all.
 When done, write 3-6 lines to `02-inplace/BUILD-NOTES.md` (what changed, what still fails and why) and reply "done".
 If a fix needs a decision outside the rules, write the question to `05-qa/consult.md` and reply "consult".

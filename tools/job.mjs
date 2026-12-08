@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
 // caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
 // was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, callCap: { proofreader: 80_000, look: 160_000, advisor: 260_000, builder: 350_000, recheck: 260_000, qa: 420_000 } /* one call: about 1.5x the largest good call seen (2026-12-08); a call past it is going nowhere */, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -35,14 +35,14 @@ function sh(cmd, args, { input, ok = [0], onLine, killAfterMs } = {}) {
   return new Promise((res) => {
     const p = spawn(cmd === 'claude' ? CLAUDE : cmd, args, { cwd: ROOT, windowsHide: true });
     p.on('error', (e) => res({ code: -1, out: '', err: String(e), ok: false }));
-    let out = '', err = '', buf = '';
+    let out = '', err = '', buf = '', late = false;
     p.stdout.on('data', (d) => {
       out += d;
-      if (onLine) { buf += d; const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) if (l.trim()) onLine(l); }
+      if (onLine) { buf += d; const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) if (l.trim() && onLine(l) === 'stop' && !late) { late = 'cap'; p.kill(); } }
     });
     p.stderr.on('data', (d) => (err += d));
     if (input != null) { p.stdin.write(input); p.stdin.end(); }
-    let late = false; const t = killAfterMs ? setTimeout(() => { late = true; p.kill(); }, killAfterMs) : null;
+    const t = killAfterMs ? setTimeout(() => { late = true; p.kill(); }, killAfterMs) : null;
     p.on('close', (code) => { clearTimeout(t); res({ code, out, err, ok: ok.includes(code), late }); });
   });
 }
@@ -82,16 +82,23 @@ async function agent(job, role, task, { model, tools, turns }) {
     ...(tools.length ? ['--allowedTools', tools.join(',')] : [])];
   const t0 = Date.now();
   // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
-  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null;
+  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const cap = CFG.callCap[role] || 400_000;
   fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
   const r = await sh('claude', args, { input: prompt, killAfterMs: Math.max(60_000, (budget - mins) * 60_000), onLine: (l) => {
     let e; try { e = JSON.parse(l); } catch { return; }
     if (e.type === 'result') { d = e; return; }
+    const u = e.type === 'assistant' && e.message?.usage;
+    if (u) live += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
     for (const c of (e.type === 'assistant' && e.message?.content) || []) {
       const s = c.type === 'text' ? c.text : c.type === 'tool_use' ? `> ${c.name} ${JSON.stringify(c.input).slice(0, 300)}` : '';
       if (s.trim()) fs.appendFileSync(lf, `[${new Date().toISOString().slice(11, 19)}] ${s.trim()}\n`);
     }
+    if (live > cap) return 'stop';
   } });
+  if (r.late === 'cap') {   // the call is counted and the job goes on: the caller sees a failed call (its round "fixed nothing" ends the job with the blocker)
+    job.meta.calls.push({ role, model: CFG.models[model], turns: null, tokens: { total: live }, seconds: Math.round((Date.now() - t0) / 1000), ok: false, subtype: 'call token cap' }); job.meta.tokens_total = used + live; save(job);
+    log(job, `${role} (${model}): stopped at the call token cap (${(live / 1000).toFixed(0)}k of ${cap / 1000}k)`); return { ok: false, text: 'call token cap' };
+  }
   if (r.late) { job.meta.calls.push({ role, model: CFG.models[model], turns: null, tokens: { total: 0 }, seconds: Math.round((Date.now() - t0) / 1000), ok: false, subtype: 'time budget' }); save(job); throw Object.assign(new Error(`time budget ${budget} min reached during ${role} (the call was stopped)`), { escalate: true }); }
   if (!d) { const last = r.out.trim().split('\n').reverse().find((l) => l.includes('"type":"result"')); try { d = JSON.parse(last); } catch { d = { is_error: true, result: (r.err || r.out).slice(-500) }; } }
   const mu = Object.values(d.modelUsage || {});
@@ -250,7 +257,7 @@ async function runJob(job) {
       fs.writeFileSync(f, m ? m[0] : '{}');
       const a = await py('tools/plan_apply.py', 'proof', J, f); log(job, a.out.trim() || a.err.trim());
     });
-    await stage(job, 'build-v1', async () => { await buildSh(job, 'v1'); return (await check(job, 'v1')).fixable.length; });
+    await stage(job, 'build-v1', async () => { await buildSh(job, 'v1'); const c = await check(job, 'v1'); job.meta.v1_failing = c.fixable.map((x) => x.name); save(job); return c.fixable.length; });
     await stage(job, 'advisor', async () => {
       const g = readJ(path.join(J, job.meta.final_pdf.includes('04-') ? '04-assembly/qa/gates.json' : '02-inplace/qa/gates.json'));
       const tri = readJ(path.join(J, '01-analysis/triage.json'));
@@ -296,6 +303,7 @@ async function runJob(job) {
           catch (e) { log(job, `look stopped: ${e.message}`); }
           if (readJ(lj, null)?.decisions) {   // confident decisions -> settings; the rest is listed for the Check step, never guessed
             const p = readJ(planF), tmp = path.join(L, 'design.json'); writeJ(tmp, p.design || {});
+            p.design_before_look = p.design || {}; writeJ(path.join(L, 'design.before.json'), readJ(path.join(J, '02-inplace/design.json'), null));
             const r = await py('tools/inplace/design.py', 'decide', oj, cj, lj, tmp);
             const [done, open] = (r.err || '').split(/^open:$/m).map((x) => (x || '').split('\n').map((l) => l.trim()).filter((l) => /^p\d+\.\S+ (remove|blue|royal|button|ask|keep)/.test(l)));
             if (r.code === 0) {   // a label read from pixels becomes live text: the content check must expect it (an "(image text)" row)
@@ -312,12 +320,14 @@ async function runJob(job) {
           } else log(job, 'look wrote no decisions: the scripts plan stands');
         }
       }
+      const withAnswers = () => {
       if (ans.colours || ans.design) {   // design: the user's layout settings (Bajaj 2026-12-04 "align the CTA left": move)
         const p = readJ(planF); p.colours = { ...p.colours, ...(ans.colours || {}) }; p.design = p.design || {};
         // a list is added to the scripts' finds, not instead (a "remove" answer must not drop the scripts' icon tiles)
         for (const [k, v] of Object.entries(ans.design || {})) p.design[k] = Array.isArray(v) && Array.isArray(p.design[k]) ? [...new Map([...p.design[k], ...v].map((x) => [JSON.stringify(x), x])).values()] : v;
         writeJ(planF, p);
       }
+      }; withAnswers();
       const a = await py('tools/plan_apply.py', 'plan', J); log(job, a.out.trim() || a.err.trim());
       if (ans.colours || ans.rows) {   // answered: Flagged rows become Approved, their questions (and colour questions) are closed
         const cf = path.join(J, 'approved-change-map.md'); const done = new Map(); const by = 'answered by the user 2026-12-04';
@@ -370,12 +380,38 @@ async function runJob(job) {
       return check(job, v);
     };
     let g = await stage(job, 'build-v2', async () => { await buildSh(job, 'v2'); return (await check(job, 'v2')).fixable.length; });
+    {   // a gate that passed in v1 and fails now was broken by the Look step's settings: take them back and rebuild (0 tokens),
+        // before any agent is asked to repair what no setting of its own caused (InterGlobe 2026-12-08: 298k builder tokens)
+      const planF = path.join(J, '05-qa/JOB-PLAN.json'), p = readJ(planF, {}), now = g ? (await check(job, 'v2')).fixable.map((x) => x.name) : [];
+      const fresh = now.filter((n) => !(job.meta.v1_failing || []).includes(n));
+      if (fresh.length && p.design_before_look) {
+        log(job, `look undone: its settings broke ${fresh.join(', ')} (passed in v1)`);
+        p.design = p.design_before_look; delete p.design_before_look; p.qa_watch = [...(p.qa_watch || []), `Look decisions were taken back (they broke: ${fresh.join(', ')})`]; writeJ(planF, p);
+        const ans = answersOf(job.meta.source.path);
+        if (ans.design) { for (const [k, v] of Object.entries(ans.design)) p.design[k] = Array.isArray(v) && Array.isArray(p.design[k]) ? [...new Map([...p.design[k], ...v].map((x) => [JSON.stringify(x), x])).values()] : v; writeJ(planF, p); }
+        const df = path.join(J, '02-inplace/design.json'), was = readJ(path.join(J, '05-qa/look/design.before.json'), null);
+        if (was) writeJ(df, was); else fs.rmSync(df, { force: true });
+        const cf = path.join(J, 'approved-change-map.md'); fs.writeFileSync(cf, read(cf).split('\n').filter((l) => !/^\| DL-\d+ \|/.test(l)).join('\n'));
+        await py('tools/plan_apply.py', 'plan', J); await buildSh(job, 'v2'); g = (await check(job, 'v2')).fixable.length;
+      }
+    }
     if (solo) { const s = await check(job, 'v2'); return finish(job, 'scripts-only', g ? `scripts leave ${g} failing gate(s): ${failText(s).slice(0, 600)}` : s.needs_answer ? 'script gates pass except open client questions (agents not run)' : 'all script gates pass (agents not run)'); }
     // "no knob, no agent" (FIX-PLAN item 5): the builder only changes settings files, so it is called only for failures
     // a settings file can fix; anything else (a script bug, a missing link, a font) goes straight to the open items
     const noKnob = (gg) => gg.fixable.filter((x) => !KNOB.test(x.name));
+    // content fails only with EXTRA words that no Approved row proposes: nothing in the change map or the fit options put
+    // them there, so no setting takes them out (a script added text); the builder is not called
+    const strayWords = () => {
+      const errs = read(path.join(J, '02-inplace/qa/content-compare.md')).split('\n').filter((l) => /^\| ERROR \|/.test(l)).map((l) => l.split('|').map((x) => x.trim()));
+      if (!errs.length || !errs.every((c) => /^EXTRA words/.test(c[2]))) return '';
+      const rows = read(path.join(J, 'approved-change-map.md')).split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((c) => /^[A-Z]+-\d/.test(c[1] || '') && /approved/i.test(c[9] || ''));
+      const stray = errs.filter((c) => !c[4].split(/,\s*/).some((w) => rows.some((r) => r[2] === c[3] && (r[5] || '').includes(w))));
+      return stray.length === errs.length ? stray.map((c) => `p${c[3]}: ${c[4]}`).join('; ') : '';
+    };
     if (g > 0) {
       const bad = noKnob(await check(job, job.meta.version));
+      const stray = (await check(job, job.meta.version)).fixable.some((x) => /^content/i.test(x.name)) ? strayWords() : '';
+      if (stray) return finish(job, 'escalated', `words on the page that no approved row adds (${stray.slice(0, 300)}): a script put them there, no setting removes them (a tool bug: fix the script, then rerun)`);
       if (bad.length) return finish(job, 'escalated', `no settings fix exists for: ${failText({ fixable: bad }).slice(0, 600)} (a tool bug: fix the script, then rerun)`);
     }
     // loop until it passes (user 2026-12-04: no fixed number of repair rounds; quality, time and tokens are what count).

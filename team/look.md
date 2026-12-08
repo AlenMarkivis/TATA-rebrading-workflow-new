@@ -32,6 +32,8 @@ shadows or off-palette colours: the user removed or recoloured those by hand in 
 Choose one action per decision:
 - `remove`: decoration only: a pattern, grid blocks, a wash, a glow, a shadow, a stray shape. Never content. Strip B shows
   what is lost: if text, a chart, a diagram, a logo, a photo or a container that holds text disappears in B, it is not `remove`.
+  A soft glow or shadow that is the only edge of a white card on a white page is the card's outline: `keep` (InterGlobe
+  p3/p4/p6: the user kept it; removed, the card dissolves into the page). Remove a shadow only when it shows as a grey box.
 - `blue`: a graphic or background picture in an off-brand or near-black colour that should stay, in blue tones. Orange and
   warm tones are never `keep` or `ask` (user 2026-12-08: palette only); only logos and real photographs keep their colours.
   For a Contact-us style button that is part of a picture, add `"label": "<its wording, read from the page>"` to the decision.
