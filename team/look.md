@@ -26,6 +26,9 @@ keeping stock backgrounds, which is about photographs, not about what is laid ov
 Your first pass kept every pattern: do not default to `keep`. Compare A and B on every strip. If B is the same page
 without a pattern, wash, glow, block or shadow, and no text, chart, logo or photo subject is lost, the answer is `remove`.
 
+User notes that say "design is final" mean the layout, photos and content stay. They do not protect patterns, glows,
+shadows or off-palette colours: the user removed or recoloured those by hand in files with exactly that note.
+
 Choose one action per decision:
 - `remove`: decoration only: a pattern, grid blocks, a wash, a glow, a shadow, a stray shape. Never content. Strip B shows
   what is lost: if text, a chart, a diagram, a logo, a photo or a container that holds text disappears in B, it is not `remove`.

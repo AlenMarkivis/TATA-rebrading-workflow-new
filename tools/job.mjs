@@ -284,6 +284,34 @@ async function runJob(job) {
         if (design.unblend_photos) p.design.unblend_photos = true;
         writeJ(planF, p);
       }
+      if (!solo && !job.meta.reanswer) {   // Look step (SYSTEM-PLAN step 2): doubtful objects are decided by sight, from rendered options
+        const L = path.join(J, '05-qa/look'), src = path.join(J, '02-inplace/v1-text.pdf'), oj = path.join(L, 'objects.json'), cj = path.join(L, 'cand/candidates.json'), lj = path.join(L, 'LOOK.json');
+        fs.rmSync(L, { recursive: true, force: true }); fs.mkdirSync(L, { recursive: true });
+        await py('tools/inplace/design.py', 'objects', src, oj, path.join(L, 'sheets'));
+        await py('tools/inplace/design.py', 'candidates', src, oj, path.join(L, 'cand'));
+        const cands = readJ(cj, []);
+        if (!cands.length) log(job, 'look skipped: no doubtful object');
+        else {
+          try { await agent(job, 'look', `Folder: ${rel(L)} (${cands.length} decision(s), ${job.meta.pages.length} page(s)). Write ${rel(L)}/LOOK.json.`, { model: 'sonnet', tools: ['Read', 'Write'], turns: 16 }); }
+          catch (e) { log(job, `look stopped: ${e.message}`); }
+          if (readJ(lj, null)?.decisions) {   // confident decisions -> settings; the rest is listed for the Check step, never guessed
+            const p = readJ(planF), tmp = path.join(L, 'design.json'); writeJ(tmp, p.design || {});
+            const r = await py('tools/inplace/design.py', 'decide', oj, cj, lj, tmp);
+            const [done, open] = (r.err || '').split(/^open:$/m).map((x) => (x || '').split('\n').map((l) => l.trim()).filter((l) => /^p\d+\.\S+ (remove|blue|royal|button|ask|keep)/.test(l)));
+            if (r.code === 0) {   // a label read from pixels becomes live text: the content check must expect it (an "(image text)" row)
+              const cf = path.join(J, 'approved-change-map.md'), md = read(cf).split('\n'); let at = md.findIndex((l) => /^\|---/.test(l)), k = 0;
+              while (at >= 0 && (md[at + 1] || '').startsWith('|')) at++;
+              for (const [pg, , label] of (readJ(tmp).white_buttons || []).filter((b) => b[2])) {
+                const row = `| D-L${++k} | ${pg} | - | (image text) | ${label} | DESIGN | button label was pixels: redrawn as live text, wording read from the page by the Look step | rules/decisions.md 2026-12-08 | Approved |`;
+                if (at >= 0 && !md.some((l) => l.includes(`| ${pg} | - | (image text) | ${label} |`))) md.splice(++at, 0, row);
+              }
+              fs.writeFileSync(cf, md.join('\n'));
+            }
+            if (r.code === 0) { p.design = readJ(tmp); p.qa_watch = [...(p.qa_watch || []), ...(open || []).map((l) => `Look, undecided: ${l}`)]; writeJ(planF, p); }
+            log(job, `look: ${(done || []).length} decision(s) applied${done?.length ? ' (' + done.join('; ').slice(0, 300) + ')' : ''}, ${(open || []).length} left for the Check step`);
+          } else log(job, 'look wrote no decisions: the scripts plan stands');
+        }
+      }
       if (ans.colours || ans.design) {   // design: the user's layout settings (Bajaj 2026-12-04 "align the CTA left": move)
         const p = readJ(planF); p.colours = { ...p.colours, ...(ans.colours || {}) }; p.design = p.design || {};
         // a list is added to the scripts' finds, not instead (a "remove" answer must not drop the scripts' icon tiles)

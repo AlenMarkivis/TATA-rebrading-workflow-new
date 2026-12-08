@@ -112,7 +112,7 @@ def plan(job):
         d['remove'] = sorted([list(x) for x in rm])
         d['card'] = sorted([c for c in d.get('card', []) + dz.get('card', []) if tuple(c[:2]) not in rm], key=lambda c: c[:2])
         d['card'] = [c for i, c in enumerate(d['card']) if not i or c[:2] != d['card'][i - 1][:2]]
-        for k in ('paper', 'flatten', 'hue_shift', 'social_tiles', 'white_buttons', 'blend_images', 'remove_images', 'drop_shadows', 'unblend_photos', 'pattern_colours', 'warm_gradients', 'blue_images', 'logo_band', 'move', 'overlay', 'grid_paths', 'clean_bg_grid', 'shading_stops'):   # patterned paper -> white; faded cells -> solid; teal artwork -> Cobalt; social/contact on dark -> white; navy pictures -> page colour
+        for k in ('paper', 'flatten', 'hue_shift', 'social_tiles', 'white_buttons', 'blend_images', 'remove_images', 'drop_shadows', 'unblend_photos', 'pattern_colours', 'warm_gradients', 'blue_images', 'logo_band', 'move', 'overlay', 'grid_paths', 'clean_bg_grid', 'shading_stops', 'solid'):   # patterned paper -> white; faded cells -> solid; teal artwork -> Cobalt; social/contact on dark -> white; navy pictures -> page colour
             if k in dz: d[k] = dz[k]
         if 'remove_logo' in dz: d['remove_logo'] = dz['remove_logo']   # old izo logos: deleted from the page, never covered
         if dz.get('image_keep_rows'): d['image_keep_rows'] = {**dz['image_keep_rows'], **d.get('image_keep_rows', {})}   # logo in a wordmark lockup
