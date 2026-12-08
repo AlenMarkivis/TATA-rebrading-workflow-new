@@ -39,6 +39,8 @@ if (mapFile && fs.existsSync(mapFile)) {
     if (/approved/i.test(r.status) && r.proposed) expected.add(r.proposed.toLowerCase());
     // rows the scripts protected under rules/01 (never a row an agent added: that would let a repair hide a legacy name)
     if (/protect/i.test(r.status) && r.type === 'PROTECTED' && r.source === 'rules/01' && r.original) kept.push({ page: r.page, text: words(r.original) });
+    // a name the user answered "keep" (job.mjs writes "answered by the user" on the row; Schindler 2026-12-08 JAMVEE note)
+    else if (/approved/i.test(r.status) && r.original && r.original === r.proposed && /answered by the user/i.test(r.reason)) kept.push({ page: r.page, text: words(r.original) });
     if (/flag/i.test(r.status) && r.original) { expected.add(r.original.toLowerCase()); flagged.add(r.original.toLowerCase()); }
   }
 }

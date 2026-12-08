@@ -104,15 +104,22 @@ def plan(job):
         if kept: print(f'design is final: near-palette blues kept as source: {", ".join(kept)}')
     fb = (p.get('design') or {}).get('fill_boxes')   # a fill mapped inside a box only (recolor fill_boxes; evolving p7 bullets)
     if fb: cm['fill_boxes'] = [list(x) for x in {json.dumps(x): x for x in cm.get('fill_boxes', []) + fb}.values()]
+    ac = (p.get('design') or {}).get('accept_contrast')   # the user's answer to a contrast question: [{page, bbox, colour, why}]
+    if ac: cm['accept_contrast'] = ac
+    cr = (p.get('design') or {}).get('colour_regions')   # text mapped by page area (sbcaas p3 map labels keep Azure for the legend)
+    if cr:   # pinned: contrast_fix leaves this colour alone there (the user's decision)
+        cr = [dict(x, pinned=True) for x in cr]
+        cm['regions'] = [x for x in cm.get('regions', []) if x not in cr] + cr
     cm_f.write_text(json.dumps(cm, indent=1), encoding='utf-8')
     dz = p.get('design') or {}
     if dz:   # layer ops from design.py propose / the advisor: [page, op] (an op in both lists counts as removed)
         df = job / '02-inplace/design.json'; d = json.loads(df.read_text(encoding='utf-8')) if df.exists() else {}
         rm = {tuple(x[:2]) for x in d.get('remove', []) + dz.get('remove', [])}
+        rm -= {tuple(x[:2]) for x in dz.get('keep_ops', [])}   # the user's veto (tx-hub p2.18: the AI CSAT disc taken for a box)
         d['remove'] = sorted([list(x) for x in rm])
         d['card'] = sorted([c for c in d.get('card', []) + dz.get('card', []) if tuple(c[:2]) not in rm], key=lambda c: c[:2])
         d['card'] = [c for i, c in enumerate(d['card']) if not i or c[:2] != d['card'][i - 1][:2]]
-        for k in ('paper', 'flatten', 'hue_shift', 'social_tiles', 'white_buttons', 'blend_images', 'remove_images', 'drop_shadows', 'unblend_photos', 'pattern_colours', 'warm_gradients', 'blue_images', 'logo_band', 'move', 'overlay', 'grid_paths', 'clean_bg_grid', 'shading_stops', 'solid'):   # patterned paper -> white; faded cells -> solid; teal artwork -> Cobalt; social/contact on dark -> white; navy pictures -> page colour
+        for k in ('paper', 'flatten', 'hue_shift', 'social_tiles', 'white_buttons', 'blend_images', 'remove_images', 'drop_shadows', 'unblend_photos', 'pattern_colours', 'warm_gradients', 'blue_images', 'blue_keep', 'logo_band', 'move', 'overlay', 'grid_paths', 'clean_bg_grid', 'shading_stops', 'solid', 'unmatte_pages', 'untint_bg', 'ps_ramps', 'chart_marks'):   # patterned paper -> white; faded cells -> solid; teal artwork -> Cobalt; social/contact on dark -> white; navy pictures -> page colour
             if k in dz: d[k] = dz[k]
         if 'remove_logo' in dz: d['remove_logo'] = dz['remove_logo']   # old izo logos: deleted from the page, never covered
         if dz.get('image_keep_rows'): d['image_keep_rows'] = {**dz['image_keep_rows'], **d.get('image_keep_rows', {})}   # logo in a wordmark lockup

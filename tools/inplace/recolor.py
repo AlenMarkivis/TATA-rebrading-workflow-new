@@ -323,9 +323,19 @@ def _join(parts):
     return b''.join(parts)
 
 
-def recolor_functions(doc, M):
+def reach(doc, roots):
+    """Every object referenced (transitively) from roots: the shadings and functions a soft mask draws with."""
+    seen, todo = set(roots), list(roots)
+    while todo:
+        for k in re.findall(r'(\d+) 0 R', doc.xref_object(todo.pop(), compressed=True)):
+            if int(k) not in seen: seen.add(int(k)); todo.append(int(k))
+    return seen
+
+
+def recolor_functions(doc, M, skip=()):
     changed = 0
     for x in range(1, doc.xref_length()):
+        if x in skip: continue   # a soft mask's gradient is opacity, not colour (Teams p1 2026-12-08: grey -> white hid the photo)
         try: t = doc.xref_get_key(x, 'FunctionType')
         except Exception: continue
         if t[1] == 'null':   # functions written inside a shading/pattern, also stitched (cloud-optimisation callout + footer)
@@ -482,7 +492,7 @@ def recolour(doc, M, bgs, cfg):
         if x not in done and doc.xref_is_stream(x) and doc.xref_get_key(x, 'Subtype')[1] == '/Form':
             data = doc.xref_stream(x); new = rewrite(data, M)
             if new != data: doc.update_stream(x, new); left += 1
-    nf = recolor_functions(doc, M)
+    nf = recolor_functions(doc, M, reach(doc, masks))
     ng = 0; groups = set()                    # CMYK blending space (Illustrator CMYK files) shifts every RGB colour
     for x in range(1, doc.xref_length()):     #   written above (Royal renders #25397B): blend in RGB instead
         if doc.xref_get_key(x, 'S')[1] == '/Transparency' and doc.xref_get_key(x, 'CS')[1] == '/DeviceCMYK':

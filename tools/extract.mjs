@@ -22,8 +22,17 @@ for (let p = 1; p <= doc.numPages; p++) {
   const vp = page.getViewport({ scale: 1 });
   const tc = await page.getTextContent({ includeMarkedContent: false });
   const lines = itemsToLines(tc.items, tc.styles, vp.height);
-  const ann = (await page.getAnnotations()).filter((a) => a.subtype === 'Link')
-    .map((a) => ({ url: a.url || a.unsafeUrl || (a.dest ? `#dest:${JSON.stringify(a.dest)}` : ''), rect: a.rect.map((v) => +v.toFixed(1)) }));
+  // an internal link names its target page by object number, which a rebuild renumbers (reimagine-cx 2026-12-08: 37
+  // "missing" links, all 200 present): compare by page number and view instead
+  const destOf = async (d) => {
+    try {
+      const arr = typeof d === 'string' ? await doc.getDestination(d) : d;
+      if (Array.isArray(arr) && arr[0] && typeof arr[0] === 'object') return `#page:${(await doc.getPageIndex(arr[0])) + 1}`;   // the view (Fit / XYZ) is rewritten on save: the page is what counts
+    } catch {}
+    return `#dest:${JSON.stringify(d)}`;
+  };
+  const ann = await Promise.all((await page.getAnnotations()).filter((a) => a.subtype === 'Link')
+    .map(async (a) => ({ url: a.url || a.unsafeUrl || (a.dest ? await destOf(a.dest) : ''), rect: a.rect.map((v) => +v.toFixed(1)) })));
   const g = await pageGraphics(page);
   // font names live in commonObjs after getOperatorList
   const fontIds = [...new Set(tc.items.map((i) => i.fontName).filter(Boolean))];

@@ -46,6 +46,12 @@ def main(src, dst):
         top = max((s['size'] for s in spans), default=0)
         new = ' '.join(s['text'].strip() for s in spans if s['size'] >= top - 0.5)
         d.set_metadata({**d.metadata, 'title': new}); print(f'  title (K6): "{title}" -> "{new}"')
+    # "0 0 0 rg Q": what a redaction leaves of default-black text (boost p7 2026-12-08). It paints nothing, but
+    # check-pdf counts the operator as old-palette black
+    for p in d:
+        for x in p.get_contents():
+            s = d.xref_stream(x); t = re.sub(rb'(?<![\d.])0 0 0 rg(\s+Q)(?![A-Za-z*])', rb'\1', s)
+            if t != s: d.update_stream(x, t)
     d.save(dst, garbage=3, deflate=True)
     print(f'embedded {len(done)} fonts ({", ".join(sorted(set(done))) or "none needed"}) -> {dst}')
     if left: print('  WARN still not embedded:', ', '.join(left))

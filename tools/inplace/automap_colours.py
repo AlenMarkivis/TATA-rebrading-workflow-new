@@ -13,7 +13,7 @@ skin/hair tones (warm, HSV saturation < 0.6: human figures). Flagged for the use
 logo (one small cluster of shapes on one or two pages). Never mapped: black/white/greys in fills (masks, photos) and
 the Tata wordmark blue (#3D85C6 family, "keep").
 """
-import colorsys, json, pathlib, re, subprocess, sys
+import collections, colorsys, json, pathlib, re, subprocess, sys
 import pymupdf
 
 ROYAL, COBALT, AZURE, GREY, WHITE = '#003080', '#144CA7', '#00AAFF', '#717171', '#FFFFFF'
@@ -58,21 +58,49 @@ def other_fill(h):
 def is_wordmark(h): return any(all(abs(a - b) <= 8 for a, b in zip(rgb(h), w)) for w in WORDMARK)
 
 
+def heading_size(sizes):
+    """Smallest size that counts as a heading: a quarter above the document's body size (the median size by characters;
+    a Canva design sets body copy anywhere from 13 to 15 pt, boost 2026-12-08), never under 13 pt."""
+    n, half = 0, sum(sizes.values()) / 2
+    for s in sorted(sizes):
+        n += sizes[s]
+        if n >= half: return max(13, 1.25 * s)
+    return 13
+
+
 def text_colours(pdf):
     """{hex: {'chars': n, 'big': n (chars >= 13 pt or bold >= 11 pt)}} for live text."""
     out = {}
-    for page in pymupdf.open(pdf):
-        for b in page.get_text('dict')['blocks']:
-            for ln in b.get('lines', []):
-                for s in ln['spans']:
-                    t = s['text'].strip()
-                    if not t or s['alpha'] == 0: continue
-                    h = '#%06X' % s['color']
-                    d = out.setdefault(h, {'chars': 0, 'big': 0, 'mark': 0})
-                    d['chars'] += len(t)
-                    if re.fullmatch(r'(?:TATA\s*)?COMMUNICATIONS|TATA', t, re.I): d['mark'] += len(t)   # live-text wordmark
-                    if s['size'] >= 13 or (s['size'] >= 11 and (s['flags'] & 16 or 'Bold' in s['font'])): d['big'] += len(t)
+    spans = [s for page in pymupdf.open(pdf) for b in page.get_text('dict')['blocks'] for ln in b.get('lines', [])
+             for s in ln['spans'] if s['text'].strip() and s['alpha'] != 0]
+    # heading size is measured from the document's own body size: a Word export set in 13.5 pt body copy counted as
+    # all headings, and its body went Royal (whatsapp-buttons 2026-12-08, D10)
+    sizes = collections.Counter()
+    for s in spans: sizes[round(s['size'] * 2) / 2] += len(s['text'].strip())
+    big = heading_size(sizes)
+    for s in spans:
+        t = s['text'].strip()
+        h = '#%06X' % s['color']
+        d = out.setdefault(h, {'chars': 0, 'big': 0, 'mark': 0})
+        d['chars'] += len(t)
+        if re.fullmatch(r'(?:TATA\s*)?COMMUNICATIONS|TATA', t, re.I): d['mark'] += len(t)   # live-text wordmark
+        if s['size'] >= big or (s['size'] >= 11 and (s['flags'] & 16 or 'Bold' in s['font'])): d['big'] += len(t)
     return out
+
+
+def implicit_pages(pdf, cmap):
+    """Pages whose black text is still black after the map: it is drawn in the PDF default black, with no colour
+    operator to rewrite (boost p7 table 2026-12-08). recolor.py maps it when the page is in "implicit_black"."""
+    if '#000000' not in cmap['text']: return []
+    tmp = pathlib.Path(pdf).parent.parent / '01-analysis' / '_implicit-map.json'
+    tmp.write_text(json.dumps({k: v for k, v in cmap.items() if k in ('tolerance', 'text', 'fill')}))
+    r = subprocess.run([sys.executable, '-P', '-E', str(ROOT / 'tools/inplace/recolor.py'), str(pdf), str(tmp.with_suffix('.pdf')), str(tmp)],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    pages = [] if r.returncode else [p.number + 1 for p in pymupdf.open(tmp.with_suffix('.pdf'))
+                                     if any(s['color'] == 0 and s['text'].strip() and s['alpha'] != 0
+                                            for b in p.get_text('dict')['blocks'] for ln in b.get('lines', []) for s in ln['spans'])]
+    tmp.unlink(); tmp.with_suffix('.pdf').unlink(missing_ok=True)
+    return pages
 
 
 def fill_colours(pdf):
@@ -136,6 +164,10 @@ def fill_role(h):
     # a near-black charcoal band (gen-ai #424142, l 0.26) is a graphic colour too: Royal (blue only, user 2026-12-07;
     # visual target "no near-black"). Mid and light greys stay
     if family(h) == 'neutral' and 0.15 <= hls(h)[1] < 0.3 and not is_wordmark(h): return ROYAL   # black / rich black stay (selftest)
+    # a near-black navy (from-contact footer bands #0E1529: blue 27 over red, too dark for family() to see its hue) is
+    # a navy, not a black: Royal (visual target "no near-black navies"). Black and rich black (#231F20) have no blue cast
+    r, g, b = rgb(h)
+    if family(h) == 'neutral' and hls(h)[1] < 0.15 and b - r >= 20 and b - g >= 12: return ROYAL
     if family(h) != 'blue' or is_wordmark(h): return None
     l = hls(h)[1]
     if l < 0.3: return ROYAL
@@ -178,15 +210,36 @@ def body_regions(pdf, blues):
 def heading_regions(pdf, greys):
     out = []
     if not greys: return out
-    for page in pymupdf.open(pdf):
+    doc = pymupdf.open(pdf); sizes = collections.Counter()
+    for page in doc:
         for b in page.get_text('dict')['blocks']:
-            ss = [sp for ln in b.get('lines', []) for sp in ln['spans'] if sp['text'].strip()]
-            if not ss or not all(sp['flags'] & 16 or 'bold' in sp['font'].lower() for sp in ss): continue
-            hs = {'#%06X' % sp['color'] for sp in ss}
-            if not hs <= greys or sum(len(sp['text'].strip()) for sp in ss) < 12: continue   # a lone bold word is not a heading
-            r = pymupdf.Rect(b['bbox']); pix = page.get_pixmap(dpi=36, clip=r)
-            if sum(pix.samples) / max(1, len(pix.samples)) < 160: continue
-            out.append({'page': page.number + 1, 'bbox': [round(v, 1) for v in r + (-1, -1, 1, 1)], 'bold': True, 'text': {h: ROYAL for h in hs}})
+            for ln in b.get('lines', []):
+                for sp in ln['spans']: sizes[round(sp['size'] * 2) / 2] += len(sp['text'].strip())
+    big = heading_size(sizes)
+    bold = lambda sp: bool(sp['flags'] & 16 or 'bold' in sp['font'].lower())
+    for page in doc:
+        for b in page.get_text('dict')['blocks']:
+            lines = [[sp for sp in ln['spans'] if sp['text'].strip()] for ln in b.get('lines', [])]
+            lines = [l for l in lines if l]
+            if not lines: continue
+            if all(bold(sp) for l in lines for sp in l): units = [lines]
+            else:
+                # a heading set in the same block as its body copy (Word exports, maximise 2026-12-08: every heading
+                # stayed Grey): runs of lines that are all bold, or all in a heading size
+                units, run = [], []
+                for l in lines + [None]:
+                    if l and (all(bold(sp) for sp in l) or all(sp['size'] >= big for sp in l)): run.append(l)
+                    elif run: units.append(run); run = []
+            for u in units:
+                ss = [sp for l in u for sp in l]; large = all(sp['size'] >= big for sp in ss)
+                hs = {'#%06X' % sp['color'] for sp in ss}; n = sum(len(sp['text'].strip()) for sp in ss)
+                if not hs <= greys or (n < 12 and not large): continue   # a lone bold word is not a heading
+                # a bold paragraph is no heading: it stays Grey (globalrapide-for-teams p2 2026-12-08, D10)
+                if n > 100 and not large: continue
+                r = pymupdf.Rect(b['bbox']) if u is lines else pymupdf.Rect(min(sp['bbox'][0] for sp in ss), min(sp['bbox'][1] for sp in ss), max(sp['bbox'][2] for sp in ss), max(sp['bbox'][3] for sp in ss))
+                pix = page.get_pixmap(dpi=36, clip=r)
+                if sum(pix.samples) / max(1, len(pix.samples)) < 160: continue
+                out.append({'page': page.number + 1, 'bbox': [round(v, 1) for v in r + (-1, -1, 1, 1)], **({'bold': True} if all(bold(sp) for sp in ss) else {}), 'text': {h: ROYAL for h in hs}})
     return out
 
 
@@ -246,7 +299,11 @@ def logo_like(pdf, cols):
 def propose(pdf):
     tc, fc = text_colours(pdf), fill_colours(pdf)
     text = {h: text_role(h, d) for h, d in tc.items() if h not in PALETTE}
-    fill = {h: fill_role(h) for h in fc if h not in PALETTE}
+    # past the 12 most used colours only chart-like ones are mapped: non-blue, teal (Cavell #3DD6C6 #76C5BD), pale tints;
+    # the rare true blues and dark greys are an illustration's shading and stay (ushering p1 2026-12-08: its dark navy
+    # cover went flat Royal once the dry run listed 40 colours instead of 12)
+    rare = lambda h: family(h) == 'other' or hls(h)[1] >= 0.88 or (family(h) == 'blue' and hls(h)[0] * 360 < 195)
+    fill = {h: fill_role(h) for i, h in enumerate(fc) if h not in PALETTE and (i < 12 or rare(h))}
     # a non-blue colour drawn only as one small cluster on <= 2 pages may be a company logo: asked, never mapped
     flagged = sorted(h for h in logo_like(pdf, {h for h in fc if family(h) == 'other' and h not in PALETTE and not skin(h)}) if h not in tc)
     for h in flagged: fill.pop(h, None)
@@ -270,6 +327,10 @@ def propose(pdf):
     # with the near-black panels Royal, a dark blue on them would vanish (Cavell p4 bar, p6 pie slice #1F6678): Cobalt
     if black: fill.update({h: COBALT for h, v in fill.items() if v == ROYAL and family(h) == 'blue' and hls(h)[1] >= 0.2})
     fill.update({h: ROYAL for h in black})
+    # the body-text grey also painted as a fill (bullets, rules, text the PDF paints through the fill colour) is not a
+    # charcoal band: Grey like the text, or one paragraph comes out half Grey, half Royal (microsoft-teams p2 #3B3C3E,
+    # globalrapide-cisco p1 #333333: 3551 chars of body copy, 2026-12-08). A whole panel in it stays Royal
+    fill.update({h: GREY for h, v in fill.items() if v == ROYAL and family(h) == 'neutral' and text.get(h) == GREY and h not in panels})
     fill.update({h: AZURE for h, v in fill.items() if v == WHITE and 0.42 <= hls(h)[0] <= 0.72 and max(rgb(h)) - min(rgb(h)) >= 8 and h in used['color'] - used['fill']})   # pale blue by hue: family() calls it neutral
     # a pale grey only ever stroked thin is a table rule (pricing list 2026-12-07: #EBECEC 0.75 pt cell borders went white
     # and the table lost its grid): rules are Azure (decisions.md palette roles)
@@ -290,6 +351,8 @@ def propose(pdf):
     # a block that is all bold, in a grey mapped to Grey, on a light background -> Royal
     regions += heading_regions(pdf, {h for h, v in cmap['text'].items() if v == GREY})
     if regions: cmap['regions'] = regions
+    imp = implicit_pages(pdf, cmap)
+    if imp: cmap['implicit_black'] = imp
     # wordmark blue also used as artwork: map it by lightness, the wordmark itself is kept by box
     boxes, outside = wordmark_boxes(pdf)
     if boxes and outside:
@@ -311,6 +374,7 @@ def selftest():
     assert text_role('#3D85C6', {'chars': 19, 'big': 19, 'mark': 19}) is None and text_role('#3D85C6', {'chars': 3738, 'big': 0, 'mark': 0}) == COBALT
     assert dark_role('#00CFFF') == WHITE and dark_role('#3975BB') == WHITE and dark_role('#444243') == WHITE
     assert fill_role('#EDEDEE') == WHITE and fill_role('#C0C2C4') is None and fill_role('#000000') is None
+    assert fill_role('#0E1529') == ROYAL and fill_role('#231F20') is None and fill_role('#111111') is None
     import tempfile, os   # wordmark row kept by box, a blue icon elsewhere is artwork
     doc = pymupdf.open(); pg = doc.new_page(); blue = (0x3D / 255, 0x85 / 255, 0xC6 / 255)
     for i in range(5): pg.draw_rect(pymupdf.Rect(30 + 9 * i, 50, 37 + 9 * i, 60), color=None, fill=blue)

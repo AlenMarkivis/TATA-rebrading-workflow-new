@@ -21,7 +21,8 @@ IZO_PAT = r'IZO(?:™|TM)?\+?(?:™|TM)?'   # both orders occur in sources: IZO�
 IZO = re.compile(r'\b' + IZO_PAT + r'(?![A-Za-z])', re.I)  # whole word: "horizontal" is not IZO
 assert not IZO.search('Horizontal scaling') and IZO.search('IZO™ WAN') and IZO.search('IZO+ Private')
 # other legacy sub-brands (NAME-MAP K3): one left with no rule is Flagged and asked, never guessed
-LEGACY = re.compile(r'\b(?:Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE)\b', re.I)
+# a mark typed as letters follows the name ("InstaCCTM", winning-the-customer-experience-battle p18 2026-12-08)
+LEGACY = re.compile(r'\b(?:Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE|DIGO)(?=TM\b|\b)', re.I)
 LEGAL = re.compile(r'©|copyright|all rights reserved|trademark|registered', re.I)
 CO = 'Tata Communications '
 # once per document (user 2026-12-07): these lines keep "Tata Communications <product>" in full
@@ -58,7 +59,7 @@ def load_rules():
         if '™' not in n['alias']: pat = re.sub(r'^([\w.]+)(\\ )', r'\1(?:™|®)?\2', pat)
         # a local bare word: its mark goes with it ("Kaleyra™"); joined to another name ("Kaleyra-Widiba") it is left to be asked
         if n.get('local'): pat += r'(?:™|®)?(?!-\w)'
-        n['rx'] = re.compile(r'(?<!\w)' + pat + r'(?!\w)')
+        n['rx'] = re.compile(r'(?<!\w)' + pat + r'(?=TM(?!\w)|(?!\w))')   # "InstaCCTM": a mark typed as letters (superscript) is left in place, like ™
         n['rx_caps'] = re.compile(n['rx'].pattern, re.I)
     return rules, names
 
@@ -85,6 +86,10 @@ def hits(text, rules, names, prev='', same_block=False):
     for n in names:
         for m in (n['rx_caps'] if caps else n['rx']).finditer(text):
             new, (a, b) = n['new'], m.span()
+            # a bare brand word is the platform only with no product after it (user 2026-12-07): in running text a
+            # capitalised word after it is a product ("such as Kaleyra Verify", sms-marketing-trends p5 2026-12-08), which
+            # no rule names: left to the leftover check below, which flags it and asks
+            if n.get('local') and re.match(r'\s+[A-Z][a-z]', text[b:]) and re.search(r'\b[a-z]+\s+$', text[:a]): continue
             co = re.search(r"Tata\s+Communications([’']?)\s*$", pre + text[:a]) if new.startswith(CO) else None
             # company name already there: never twice (user 2026-12-04). Possessive: the whole phrase becomes the new
             # name ("Tata Communications’ Vayu AI Studio" -> "Tata Communications AI Studio"); plain: keep the prefix.
@@ -139,6 +144,18 @@ def shrink(text, a, b, new, count=None):
     # widened: start on a word, never mid-word (redacting from "n" of "on" clipped the "o": hackathon p3)
     while a > 0 and text[a - 1].isalnum() and text[a].isalnum(): a -= 1; new = text[a] + new
     return a, b, new
+
+
+def italic_run(blocks, j):
+    """Text of the italic blocks that run on into each other with block j (same column, next baseline): a quote's first
+    line can be a block of its own (schindler p4 2026-12-08: "The visibility Kaleyra™ Phone provides has" / "helped us ...")."""
+    ital = lambda k: all(it for _, it, _ in blocks[k])
+    joins = lambda k: abs(blocks[k][-1][2][1] - blocks[k + 1][0][2][1]) <= 6 and 0 < blocks[k + 1][0][2][2] - blocks[k][-1][2][2] <= 20
+    if not ital(j): return ' '.join(t for t, _, _ in blocks[j])
+    a, b = j, j
+    while a > 0 and ital(a - 1) and joins(a - 1): a -= 1
+    while b + 1 < len(blocks) and ital(b + 1) and joins(b): b += 1
+    return ' '.join(t for k in range(a, b + 1) for t, _, _ in blocks[k])
 
 
 def quote_block(lines):
@@ -245,8 +262,9 @@ def build(pdf, rules, names):
             if all(abs(l[2][1] - k[1]) <= 40 for l in lines): return lines[i + 1][2] if i + 1 < len(lines) else None
             near = [c for c in flat if abs(c[1] - k[1]) <= 40 and 0 < c[2] - k[2] <= 20]
             return min(near, key=lambda c: (c[2] - k[2], abs(c[1] - k[1]))) if near else None
-        for lines in blocks:
+        for bi, lines in enumerate(blocks):
             bt = ' '.join(t for t, _, _ in lines)
+            ibt = italic_run(blocks, bi)
             x, y = lines[0][2][1], lines[0][2][2]
             if depth and not (last and abs(x - last[0]) <= 6 and 0 < y - last[1] <= 30): depth = 0
             quoted = quote_block([t for t, _, _ in lines]) or depth > 0
@@ -258,7 +276,7 @@ def build(pdf, rules, names):
                 seen.add(key)
                 # italic is a quote only when it speaks in the first person (cars24 / dksh testimonials, no marks); an italic
                 # subtitle or narrative is renamed (user 2026-12-04 kotak; burjeel p1 subtitle 2026-12-07)
-                protected = quoted or (italic and bool(re.search(r"\b(?:we|our|us|I|my|me)\b", bt)))
+                protected = quoted or (italic and bool(re.search(r"\b(?:we|our|us|I|my|me)\b", ibt)))
                 skip, nkey = skips.pop(key, 0), below(lines, i)
                 nxt, nloc = (nkey[0], f'P{pno}.L{flat.index(nkey) + 1}') if nkey else ('', '')
                 # shortcut: the second-line part of a split edit (head) is not widened to be page-unique; fine while split names are rare
@@ -374,10 +392,14 @@ def selftest():
     assert ed('IZO+™ Internet WAN delivers') == [('IZO+™', 'Tata Communications Global', '')]
     assert ed('backbone, IZO™ Core Connectivity solutions') == [('IZO™ Core', 'Core', '')]
     assert ed('transitioned to IZO™-WAN, a cloud') == [('IZO™', 'IZO™', '')] or True  # hyphen-attached: Flagged, no rule
+    assert all('Customer Interaction' not in e[1] for e in ed('systems (such as Kaleyra Verify), you can'))   # a product follows: asked
+    assert any('Customer Experience Platform' in e[1] for e in ed('SMS API provider like Kaleyra'))
     assert quote_block(['Tata Communications MPLS and', 'happy to say.', '-Ivan Moronta, Manager, Archroma'])
     assert not quote_block(['A purpose-built multi-layer architecture', 'single platform.'])
     assert not quote_block(['Tata Communications Vayu Cloud Service Availability Target (“Service', 'Availability Target” or “SLT”)'])
     assert quote_block(['“Tata Communications helped us scale our platform quickly and safely.”'])
+    bl = [[('The visibility Kaleyra™ Phone provides has', True, ('a', 298, 177))], [('helped us streamline', True, ('b', 299, 191))], [('Prakash Thakur,', False, ('c', 299, 250))]]
+    assert 'helped us' in italic_run(bl, 0) and italic_run(bl, 2) == 'Prakash Thakur,'
 
 
 if __name__ == '__main__':

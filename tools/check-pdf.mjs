@@ -24,7 +24,13 @@ for (const op of O.pages) {
     // brand font (user 2026-12-04: a whitepaper left in Gotham was "a big miss"); symbol fonts may stay
     // a font left only for icon glyphs (Figma Type3 badges, from-contact p4 2026-12-07: no letter or digit in its text) is artwork
     const iconOnly = op.lines.filter((l) => (l.fontNames || []).includes(f.name.replace(/^[A-Z]{6}[+]/, ''))).every((l) => !/[\p{L}\p{N}]/u.test((l.text.trim().split(/\s+/)[0] || '').replace(/[À-ÿ\u0000-\u001f]/g, '')));   // shortcut: the badge is the line's first token ("åê Understand your customer"), the words after it are Trebuchet
-    if (!/trebuchet|symbol|dingbat|wingding/i.test(f.name)) add(iconOnly ? 'INFO' : 'ERROR', iconOnly ? 'icon-only font kept' : 'non-Trebuchet font', op.page, `${f.name}${iconOnly ? '' : ' (tools/inplace/font_swap.py re-sets it)'}`);
+    // a font left only on rotated text of 5pt or less is a label inside an illustration (scaling-communications p28 "AIR TICKET" 3.7pt on a drawn ticket): font_swap.py re-sets only horizontal and vertical lines
+    const mine = op.lines.filter((l) => (l.fontNames || []).includes(f.name.replace(/^[A-Z]{6}[+]/, '')));
+    const tinyRot = mine.length > 0 && mine.every((l) => l.rot && l.size <= 5);
+    // Type3 text with glyphs the source gives no character for (fix_tounicode.py marks them with private-use codes: list numbers,
+    // bullets; mobile-first-guide 2026-12-08) is kept as the source draws it (font_swap.py): reported, it cannot be re-set
+    const holes = /^Type3/.test(f.name) && mine.some((l) => /[\uE000-\uF8FF]/.test(l.text));
+    if (!/trebuchet|symbol|dingbat|wingding/i.test(f.name)) add(iconOnly || tinyRot ? 'INFO' : holes ? 'WARN' : 'ERROR', tinyRot ? 'illustration label font kept (rotated, 5pt or less)' : iconOnly ? 'icon-only font kept' : holes ? 'text kept as drawn (glyphs with no character in the source)' : 'non-Trebuchet font', op.page, `${f.name}${iconOnly || tinyRot || holes ? '' : ' (tools/inplace/font_swap.py re-sets it)'}`);
   }
   if (sp && op.images.length < sp.images.length) add('WARN', 'fewer images than source', op.page, `${sp.images.length} → ${op.images.length} (OK if an image was rebuilt as SVG/HTML; confirm it)`);
   const bigFlat = op.images.find((im) => im.w >= op.widthPt * 0.98 && im.h >= op.heightPt * 0.98);
@@ -117,7 +123,10 @@ function tocCheck(D) {
 const tocO = tocCheck(O), tocS = tocCheck(S);
 for (const e of tocO) {
   if (e.ok) continue; const s = tocS.find((x) => norm(x.title) === norm(e.title));
-  add(s && !s.ok ? 'WARN' : 'ERROR', s && !s.ok ? 'TOC entry already wrong in the source: flag it, don\'t fix' : 'TOC entry does not match its page', e.toc, `"${e.title}" → ${e.n}; ${e.found.length ? `heading found on page ${e.found.join(', ')}` : 'heading not found anywhere'}`);
+  // source TOC page with no extractable text (reimagine-cx p2, 2026-12-08): the source cannot be compared, so flag it, don't block
+  const unread = !s && !S.pages.find((p) => p.page === e.toc)?.lines.length;
+  const warn = (s && !s.ok) || unread;
+  add(warn ? 'WARN' : 'ERROR', s && !s.ok ? 'TOC entry already wrong in the source: flag it, don\'t fix' : unread ? 'TOC entry does not match its page (source TOC text unreadable, cannot compare: check by eye)' : 'TOC entry does not match its page', e.toc, `"${e.title}" → ${e.n}; ${e.found.length ? `heading found on page ${e.found.join(', ')}` : 'heading not found anywhere'}`);
 }
 if (tocO.length) add('OK', 'table of contents', 0, `${tocO.length} entries checked, ${tocO.filter((e) => e.ok).length} match`);
 else if (tocS.length) add('ERROR', 'table of contents missing', 0, `the source has a TOC with ${tocS.length} entries; none found in the output`);

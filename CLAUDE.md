@@ -17,11 +17,13 @@ In-place settings reference: `.claude/skills/rebrand-inplace/SKILL.md` § Step 2
 ```
 node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4]   # whole pipeline, batch scheduling included
     [--fresh]          # start these jobs again from intake (the only way to reset a job)
+    [--continue]       # an escalated or delivered job goes on from its plan + fixed settings files (rebuild from v2, no intake/proofread/Look)
     [--scripts-only]   # scripts trial: no agent call, 0 tokens, nothing written to output/
 node tools/job.mjs status                                                     # jobs/STATUS.md: state, outcomes, tokens, time
 node tools/job.mjs learn <job...>      # what was changed after the system's build (build in jobs/ vs the file in output/), 0 tokens
 node tools/job.mjs regress [job...] [--accept]   # scripts-only builds of finished PDFs vs their targets -> jobs/REGRESS.md;
-                                       # run before and after every tool change; exit 1 = a PDF got worse; --accept saves the baseline
+                                       # run once before a commit of tool changes, never around each edit and never as part of a
+                                       # job; while fixing one PDF: `regress <slug>` only. exit 1 = a PDF got worse; --accept saves the baseline
 bash tools/inplace/run.sh <slug> vN        # in-place build + automated checks (exit 1 = a check failed)
 python -P -E tools/gates.py jobs/<slug> <pdf>   # delivery gate: portal / internal / visual, one exit code
 python -P -E tools/inplace/design.py list <pdf> [page...]  # paint layers per page, to fill design.json
@@ -32,7 +34,8 @@ design decisions in `<pdf>.notes.md`, then rerun with `--fresh`), `paused` (Clau
 after the reset, the job resumes at its step), `escalated` (file "- NOT FINAL"). A finished PDF is never redone without `--fresh`.
 Flow (simple, user 2026-12-08): scripts + proofreader → content check → design scripts + Look → one check (nomenclature,
 colours, layout only) → at most one repair build → script gates → delivery; remaining design remarks go in QA.md, they do not
-block. Pages are rebuilt in HTML only when ordered with `--redesign`.
+block. A file stops only for lost or added content, a legacy name left in, a broken link/font or a PDF Acrobat cannot show;
+a leftover contrast / text-palette / overlap gate and a logo-like colour are remarks, not stops or questions. Pages are rebuilt in HTML only when ordered with `--redesign`.
 Batches run up to 6 light + 3 heavy jobs at once.
 Python is always `python -P -E`. Never read `extract.json`, raw PDFs, workbooks or job HTML (base64) whole.
 

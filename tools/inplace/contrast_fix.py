@@ -36,7 +36,7 @@ def worst(col, patch):
     return min(ratio(lc, float(np.percentile(lb, 5))), ratio(lc, float(np.percentile(lb, 95))))
 
 
-def fix_page(page, bg):
+def fix_page(page, bg, pinned=(), hidden=lambda page, s: False):
     arr = np.frombuffer(bg.samples, np.uint8).reshape(bg.height, bg.width, bg.n)[..., :3]
     todo = []
     for b in page.get_text('rawdict')['blocks']:
@@ -58,6 +58,12 @@ def fix_page(page, bg):
                 if not busy: patch = patch[np.abs(lp - np.median(lp)) <= 0.15]   # judge the plain background, not the icon edge
                 col = [(s['color'] >> k) & 255 for k in (16, 8, 0)]
                 if '#%02X%02X%02X' % tuple(col) not in PALETTE: continue   # kept/Flagged colour: stays as in the source
+                # a colour the user pinned for this area (colour-map region from the answers file; sbcaas p3 map labels
+                # carry the legend's Azure over bright map dots, as in the source) is a decision, not an AA miss
+                o = s['origin']
+                if any(r.get('page') == page.number + 1 and pymupdf.Rect(r['bbox']).contains(pymupdf.Point(o))
+                       and '#%02X%02X%02X' % tuple(col) in {v.upper() for k in ('text', 'text_dark') for v in r.get(k, {}).values()}
+                       for r in pinned): continue
                 # ...and on a kept off-palette background (evolving 2026-12-07: white callouts on orange #FF8536 panels the
                 # user kept became Royal, an unapproved pair): the text keeps the source's pairing
                 med = np.median(patch, axis=0); hue = colorsys.rgb_to_hsv(*(med / 255))[0]
@@ -66,6 +72,9 @@ def fix_page(page, bg):
                 need = 3.0 if large else 4.5
                 now = worst(col, patch)
                 if now >= need: continue
+                # text the source hid (white on white: a template's placeholder, boost p3 2026-12-08 'www.reallygreatsite.com')
+                # stays hidden: making it readable would add content the reader never saw
+                if now < 1.3 and hidden(page, s): continue
                 best = max(CHOICES, key=lambda h: worst(CHOICES[h], patch))
                 # an accent blue (Cobalt/Azure: heading, label, link) on a dark band stays an accent when Azure reads:
                 # white made Prometheus headings and links look like body text (QA 2026-12-04)
@@ -81,7 +90,25 @@ def fix_page(page, bg):
 def main(src, dst):
     doc = pymupdf.open(src)
     bgs = background(doc)
-    regions = [r for p in doc for r in fix_page(p, bgs[p.number])]
+    cm = os.path.join(os.path.dirname(os.path.abspath(src)), 'colour-map.json')   # the job's map, beside the build
+    pinned = [r for r in json.load(open(cm, encoding='utf-8')).get('regions', []) if r.get('pinned')] if os.path.isfile(cm) else []
+    source = os.path.join(os.path.dirname(os.path.abspath(src)), '..', '00-source', 'source.pdf'); S = {}
+
+    def hidden(page, s):
+        if not os.path.isfile(source): return False
+        if not S: S['doc'] = pymupdf.open(source); S['bg'] = background(S['doc'])
+        if page.number >= len(S['doc']): return False
+        arr = np.frombuffer(S['bg'][page.number].samples, np.uint8).reshape(S['bg'][page.number].height, S['bg'][page.number].width, S['bg'][page.number].n)[..., :3]
+        text = ''.join(c['c'] for c in s['chars']).strip()
+        for b in S['doc'][page.number].get_text('dict')['blocks']:
+            for l in b.get('lines', []):
+                for o in l['spans']:
+                    if o['text'].strip() != text or abs(o['origin'][0] - s['origin'][0]) > 3 or abs(o['origin'][1] - s['origin'][1]) > 3: continue
+                    x0, y0, x1, y1 = (int(round(v)) for v in o['bbox'])
+                    patch = arr[max(0, y0):max(y0 + 1, y1), max(0, x0):max(x0 + 1, x1)].reshape(-1, 3)
+                    return bool(len(patch)) and ratio(float(lum(np.array([(o['color'] >> k) & 255 for k in (16, 8, 0)]))), float(np.median(lum(patch)))) < 1.3
+        return False
+    regions = [r for p in doc for r in fix_page(p, bgs[p.number], pinned, hidden)]
     doc.close()
     if not regions:
         pymupdf.open(src).save(dst, garbage=3, deflate=True)

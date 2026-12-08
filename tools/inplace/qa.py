@@ -49,6 +49,21 @@ def spans(page):
                 if s['text'].strip() and s['alpha'] > 0: yield s
 
 
+def under(patch, col, type3):
+    """Background pixels under a span. Redaction leaves Type3 glyphs on the render (from-contact p4 2026-12-08: the
+    heading digit '3.' was compared with its own Cobalt pixels, 1.9:1): drop the pixels in the text's own colour."""
+    if not type3: return patch
+    keep = patch[np.abs(patch.astype(int) - np.array(col)).max(axis=1) > 40]
+    return keep if len(keep) >= 0.1 * len(patch) else patch
+
+
+def type3_fonts(page):
+    return {f[3] for f in page.get_fonts() if f[2] == 'Type3'} | {f[4] for f in page.get_fonts() if f[2] == 'Type3'}
+
+
+assert len(under(np.array([[0, 0, 0]] * 5 + [[255, 255, 255]] * 5, np.uint8), [0, 0, 0], True)) == 5
+
+
 def background(doc, pno, dpi=96):
     """Page render with all text removed: what the text actually sits on."""
     tmp = pymupdf.open(); tmp.insert_pdf(doc, from_page=pno, to_page=pno)
@@ -65,12 +80,13 @@ def source_ratios(src):
     if not os.path.exists(src): return out
     doc = pymupdf.open(src)
     for page in doc:
-        bg, k = background(doc, page.number)
+        bg, k = background(doc, page.number); t3 = type3_fonts(page)
         for s in spans(page):
             x0, y0, x1, y1 = (int(v * k) for v in s['bbox'])
             patch = bg[max(0, y0):max(y0 + 1, y1), max(0, x0):max(x0 + 1, x1)].reshape(-1, 3)
             if not len(patch): continue
             col = [(s['color'] >> sh) & 255 for sh in (16, 8, 0)]
+            patch = under(patch, col, s['font'] in t3 or s['font'].startswith('Type3'))
             lb = lum(patch)
             ref = np.percentile(lb, 20) if lum(col) < np.median(lb) else np.percentile(lb, 80)   # the worst part under the text (was reversed: dc p3 table, p4 map labels passed)
             key = (page.number, s['text'].strip())
@@ -143,6 +159,10 @@ def main(job, out_pdf, qa=None):
     os.makedirs(qa, exist_ok=True)
     rows = []
     src_extract = os.path.join(job, '01-analysis', 'source', 'extract.json')
+    # a source extract older than the extractor compares in another format (2026-12-08: links by object number -> by page)
+    src_pdf = os.path.join(job, '00-source', 'source.pdf')
+    if os.path.exists(src_pdf) and (not os.path.exists(src_extract) or os.path.getmtime(src_extract) < os.path.getmtime(os.path.join(ROOT, 'tools', 'extract.mjs'))):
+        node('tools/extract.mjs', src_pdf, os.path.dirname(src_extract))
     code, line = node('tools/extract.mjs', out_pdf, os.path.join(qa, 'out'))
     out_extract = os.path.join(qa, 'out', 'extract.json')
     if code or not os.path.exists(out_extract): rows.append(('extract output', 'fail', f'extract failed (exit {code}): {line}', None))
@@ -156,17 +176,22 @@ def main(job, out_pdf, qa=None):
 
     doc = pymupdf.open(out_pdf)
     low, low_src, offpal, clash, linkov = [], [], {}, [], []
+    # contrast misses the user accepted, answering the contrast question (decisions.md: "where no approved pair fits the
+    # design, ask"): reported as a warning with the user's reason, never silently (sbcaas p3 2026-12-08: Azure map labels)
+    cmf = os.path.join(job, '02-inplace', 'colour-map.json')
+    accepted = json.load(open(cmf, encoding='utf-8')).get('accept_contrast', []) if os.path.exists(cmf) else []
     src_ratio = source_ratios(os.path.join(job, '00-source', 'source.pdf'))
     src_doc = pymupdf.open(os.path.join(job, '00-source', 'source.pdf')) if os.path.exists(os.path.join(job, '00-source', 'source.pdf')) else None
     src_bg = {}
     for page in doc:
         bg, k = background(doc, page.number)
-        ss = list(spans(page))
+        ss = list(spans(page)); t3 = type3_fonts(page)
         for s in ss:
             x0, y0, x1, y1 = (int(v * k) for v in s['bbox'])
             patch = bg[max(0, y0):max(y0 + 1, y1), max(0, x0):max(x0 + 1, x1)].reshape(-1, 3)
             if not len(patch): continue
             col = [(s['color'] >> sh) & 255 for sh in (16, 8, 0)]
+            patch = under(patch, col, s['font'] in t3 or s['font'].startswith('Type3'))
             lb = lum(patch)
             # judge against the worst 20 % of the background, like contrast-check.mjs
             ref = np.percentile(lb, 20) if lum(col) < np.median(lb) else np.percentile(lb, 80)   # the worst part under the text (was reversed: dc p3 table, p4 map labels passed)
@@ -185,7 +210,10 @@ def main(job, out_pdf, qa=None):
                         sl = lum(sp); was = ratio(float(lum(col)), float(np.percentile(sl, 20) if lum(col) < np.median(sl) else np.percentile(sl, 80)))
                 item = f"p{page.number + 1} {r:.1f}:1 (needs {need}) '{s['text'].strip()[:40]}'"
                 # same text, no worse than in the source: not caused by the rebrand (e.g. white page numbers on a photo)
+                ok = next((x for x in accepted if x.get('page') == page.number + 1 and pymupdf.Rect(x['bbox']).contains(pymupdf.Point(s['origin']))
+                           and '#%06X' % s['color'] == x.get('colour', '').upper()), None)
                 if was is not None and r >= was - 0.2: low_src.append(item + f' (source {was:.1f}:1)')
+                elif ok: low_src.append(item + f" (accepted by the user: {ok.get('why', 'answered')})")
                 else: low.append(item)
             h = '#%02X%02X%02X' % tuple(col)
             # one step off is how a palette colour reads back after it was written with 3 decimals (#144CA7 -> #134BA6,
@@ -212,7 +240,7 @@ def main(job, out_pdf, qa=None):
     offpal = {k: v for k, v in offpal.items() if k not in keep | asked}
     rows.append(('contrast (WCAG AA)', 'fail' if low else 'warning' if low_src else 'pass',
                  f'{len(low)} text spans below AA (worse than the source), e.g. ' + '; '.join(low[:6]) if low
-                 else f'{len(low_src)} spans below AA exactly as in the source (not caused by the rebrand)' if low_src else 'all text spans pass AA', None))
+                 else f'{len(low_src)} spans below AA as in the source or accepted by the user, e.g. ' + '; '.join(low_src[:3]) if low_src else 'all text spans pass AA', None))
     rows.append(('text palette', 'not_applicable' if scope == 'none' else 'fail' if offpal else 'pass',
                  f'{len(offpal)} off-palette text colours: ' + ', '.join(offpal) if offpal else 'all text in palette colours', None))
     rows.append(('overlap / overflow', 'warning' if clash else 'pass', f'{len(clash)} found' if clash else 'none', None))
@@ -231,7 +259,11 @@ def main(job, out_pdf, qa=None):
                                        for pg, box in img_boxes)]
     for pg, box, *_ in (json.load(open(dj, encoding='utf-8')).get('remove_logo', []) if os.path.exists(dj) else []):
         b = pymupdf.Rect(box)   # a fill drawn over the old logo's box = a patch, not a removal
+        # a shape the source already has there is the logo's own backdrop (mobile-first p16 2026-12-08: the white hub
+        # disc of the diagram under the removed Kaleyra mark), not a patch
+        was = [d['rect'] for d in src_doc[pg - 1].get_drawings()] if src_doc and pg <= len(src_doc) else []
         if pg <= len(doc) and any(d.get('fill') and d['rect'].contains(b) and d['rect'].get_area() < 4 * b.get_area()
+                                  and not any(max(abs(u - v) for u, v in zip(d['rect'], w)) < 1 for w in was)
                                   for d in doc[pg - 1].get_drawings()):
             left.append([pg, box, 'patch over it', 0])
     rows.append(('old izo logos removed', 'fail' if left else 'pass',

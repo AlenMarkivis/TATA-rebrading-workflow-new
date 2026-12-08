@@ -16,7 +16,7 @@ import json, pathlib, re, sys
 import pymupdf
 
 import os
-LINK_KEYS = ('kind', 'from', 'uri', 'page', 'to', 'zoom', 'file', 'name')
+LINK_KEYS = ('kind', 'from', 'uri', 'page', 'to', 'zoom', 'file', 'name', 'nameddest')
 
 
 def redact_keep_links(page, **kw):
@@ -59,9 +59,15 @@ def font_of(span):
 
 
 def edits_from_map(path):
-    rows = []
-    for line in open(path, encoding='utf-8'):
-        c = [x.strip() for x in line.split('|')]
+    rows, cells = [], [[x.strip() for x in line.split('|')] for line in open(path, encoding='utf-8')]
+    # a grammar row inside protected text on its line is void (sbcaas p2 2026-12-08: "Toll Free" -> "Toll-Free"
+    # hyphenated the approved name "International Toll Free", protected by a later row)
+    prot = [(c[2], c[3], c[4]) for c in cells if len(c) >= 10 and c[-2] == 'Protected']
+    for c in cells:
+        if len(c) >= 10 and c[6] == 'LANGUAGE' and c[-2] == 'Approved' and any(
+                (p, l) == (c[2], c[3]) and c[4] in o and c[4] != o for p, l, o in prot):
+            rows.append({'id': c[1], 'skip': 'inside protected text'}); c[-2] = 'Void'
+    for c in cells:
         if len(c) < 10 or not re.match(r'^(N|L|F|P)-\d+[a-z]?$', c[1]) or c[-2] != 'Approved': continue
         rid, page, orig, prop = c[1], c[2], c[4], c[5]
         if any('[outlined]' in x for x in c): rows.append({'id': rid, 'skip': 'outlined text: outline_text.py'}); continue
@@ -125,7 +131,11 @@ def following(lines, spans):
         nxt = [l for l in lines if abs(l[0]['size'] - size) < 0.2 and 0.9 * size < l[0]['origin'][1] - y < 1.9 * size
                and abs(l[0]['origin'][0] - x) < 3]
         if not nxt: return out
-        l = min(nxt, key=lambda l: l[0]['origin'][1]); out.append(l); y = l[0]['origin'][1]
+        l = min(nxt, key=lambda l: l[0]['origin'][1])
+        # a blank line ends the paragraph (whatsapp-buttons p5 2026-12-08: Work Sans spacer lines survive the font swap,
+        # and every edit above them was refused as UNSUPPORTED FONT)
+        if not ''.join(s['text'] for s in l).strip(): return out
+        out.append(l); y = l[0]['origin'][1]
 
 
 def preceding(lines, spans):
@@ -146,7 +156,9 @@ def preceding(lines, spans):
         merged = list(l)
         for m in same:
             if -2 <= m[0]['bbox'][0] - merged[-1]['bbox'][2] <= size:
-                if not merged[-1]['text'].endswith(' ') and not m[0]['text'].startswith(' '):
+                # ...when there is a gap: a piece that starts where the other ends continues the word (boost p14
+                # 2026-12-08: "CPaaS" + ", Tata Communications" came out as "CPaaS , Tata")
+                if not merged[-1]['text'].endswith(' ') and not m[0]['text'].startswith(' ') and m[0]['bbox'][0] - merged[-1]['bbox'][2] > 0.12 * size:
                     merged.append(dict(merged[-1], text=' ', chars=[]))   # the gap between the pieces is a word space
                 merged += m
         out.append(merged)
@@ -168,8 +180,26 @@ def draw(page, x, y, chars, tc):
         x += fo.text_length(ch, s['size']) + tc
 
 
-def layout(stream, x0, para_x, measure, tc, k=1.0):
-    """Wrap (char, span) stream onto lines within the measure at size scale k: (lines, None) or (None, reason)."""
+def glued(words, names):
+    """Words that spell one of `names` (the last word may carry punctuation) joined into one unbreakable word."""
+    toks = sorted([n.split() for n in names if len(n.split()) > 1], key=len, reverse=True)   # the full product name first
+    text = lambda w: ''.join(c[0] for c in w)
+    out, i = [], 0
+    while i < len(words):
+        t = next((t for t in toks if i + len(t) <= len(words) and [text(w) for w in words[i:i + len(t) - 1]] == t[:-1]
+                  and text(words[i + len(t) - 1]).startswith(t[-1])), None)
+        if not t: out.append(words[i]); i += 1; continue
+        w = list(words[i])
+        for nxt in words[i + 1:i + len(t)]: w += [(' ', nxt[0][1])] + nxt
+        out.append(w); i += len(t)
+    return out
+
+
+def layout(stream, x0, para_x, measure, tc, k=1.0, glue=()):
+    """Wrap (char, span) stream onto lines within the measure at size scale k: (lines, None) or (None, reason).
+    `glue`: names never broken across lines (user 2026-12-01: company and product name on one line); when a glued
+    name cannot fit, the plain wrap is used."""
+    plain = stream
     if k != 1.0:
         scaled = {}
         stream = [(ch, scaled.setdefault(id(s), dict(s, size=s['size'] * k))) for ch, s in stream]
@@ -178,6 +208,7 @@ def layout(stream, x0, para_x, measure, tc, k=1.0):
         if c[0] == ' ': words.append(cur); cur = []
         else: cur.append(c)
     words.append(cur)
+    if glue: words = glued([w for w in words if w], glue)
     out, cur_line = [], []
     space = lambda s: font_of(s)[2].text_length(' ', s['size']) + tc
     for w in words:
@@ -190,6 +221,7 @@ def layout(stream, x0, para_x, measure, tc, k=1.0):
         cur_line += w
     out.append(cur_line)
     if x0 + width(out[0]) + tc * len(out[0]) > measure + 1 or any(para_x + width(l) + tc * len(l) > measure + 1 for l in out[1:]):
+        if glue: return layout(plain, x0, para_x, measure, tc, k)   # a glued name wider than the line: wrap it plainly
         return None, 'overflow: a word is wider than the measure'
     return out, None
 
@@ -200,10 +232,25 @@ _PAGE = {}  # per-page cache of drawings and text lines (get_drawings is slow on
 def cached(page):
     k = (id(page.parent), page.number)
     if k not in _PAGE:
-        _PAGE[k] = dict(rects=[d['rect'] for d in page.get_drawings()],
+        _PAGE[k] = dict(rects=[d['rect'] for d in page.get_drawings()], images=[pymupdf.Rect(i['bbox']) for i in page.get_image_info()],
                         lines=[(pymupdf.Rect(ln['bbox']), ''.join(x['text'] for x in ln['spans']))
                                for b in page.get_text('dict')['blocks'] for ln in b.get('lines', [])])
     return _PAGE[k]
+
+
+def sub_rects(page):
+    """The rectangles inside compound paths: a table whose cells are one path of line quads (boost p7 2026-12-08)."""
+    c = cached(page)
+    if 'sub' not in c:
+        out = []
+        for d in page.get_drawings():
+            run = []
+            for it in d['items'] + [('end',)]:
+                if it[0] == 'l' and (not run or abs(it[1] - run[-1]) < 0.01): run += [it[1], it[2]] if not run else [it[2]]; continue
+                if len(run) >= 3: out.append(pymupdf.Rect(min(p.x for p in run), min(p.y for p in run), max(p.x for p in run), max(p.y for p in run)))
+                run = [it[1], it[2]] if it[0] == 'l' else []
+        c['sub'] = out
+    return c['sub']
 
 
 def area_free(page, r, text_only=False):
@@ -213,6 +260,43 @@ def area_free(page, r, text_only=False):
     return text_only or not any(d.intersects(r) and not d.contains(r) for d in c['rects'])
 
 
+def push_down(page, lines, ours, top, dy):
+    """Make room on a plain text page: every text line below `top` moves down by dy (maximise p9 2026-12-08: a renamed
+    paragraph needed two more lines, the next paragraph was in the way and half the page was empty). Only when nothing
+    but text and underlines is below, the fonts are installed, the page has the room, and no other column's paragraph
+    would be cut in two. Underlines and link areas follow in design.py (realign_underlines)."""
+    c = cached(page)
+    low = [[s for s in l if s['text'].strip()] for l in lines if l[0]['origin'][1] > top]
+    low = [l for l in low if l]
+    if not low: return True
+    if any(not font_of(s) for l in low for s in l): return False
+    if max(l[0]['bbox'][3] for l in low) + dy > page.rect.height - 36: return False
+    box = pymupdf.Rect(min(l[0]['bbox'][0] for l in low), top, max(l[-1]['bbox'][2] for l in low), max(l[0]['bbox'][3] for l in low))
+    # white (or nearly white) boxes are a Word export's line backgrounds: nothing to see, nothing to move
+    solid = [d['rect'] for d in page.get_drawings() if not (d.get('fill') and min(d['fill']) >= 0.94 and not d.get('color'))]
+    if any(r.y1 > top and r.height > 1.5 and not r.contains(box) for r in solid) or any(r.y1 > top for r in c['images']): return False
+    for l in low:
+        if any(id(u) not in ours and u[0]['origin'][1] <= top and 0 < l[0]['origin'][1] - u[0]['origin'][1] < 1.9 * u[0]['size']
+               and abs(u[0]['origin'][0] - l[0]['origin'][0]) < 3 and abs(u[0]['size'] - l[0]['size']) < 0.2 and ''.join(s['text'] for s in u).strip()
+               for u in lines): return False
+    for l in low: page.add_redact_annot(band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]))
+    redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
+    for l in low: draw(page, l[0]['origin'][0], l[0]['origin'][1] + dy, [(ch, s) for s in l for ch in s['text']], tracking(l))
+    return True
+
+
+def room(page, lines, ours, below, lead, text_only, tight=False):
+    """Space for the extra lines of a re-wrapped paragraph: free as it is, or made by push_down. An extra line set on
+    the blank line before the next paragraph is no room: the two paragraphs would run together."""
+    c = cached(page)
+    gap = pymupdf.Rect(below.x0, below.y1, below.x1, below.y1 + 0.6 * lead)
+    eats = any(not t.strip() and lr.intersects(below) for lr, t in c['lines']) and any(t.strip() and lr.intersects(gap) for lr, t in c['lines'])
+    # [fit:tight] (user-chosen only, 10dlc p11 2026-12-08: a 3-line heading over its intro, graphics below so no push_down):
+    # the extra line may take the blank line; give the gap back with a design.json move of the next paragraph
+    if area_free(page, below, text_only) and (tight or not eats): return True
+    return push_down(page, lines, ours, below.y0, below.height)
+
+
 def free_right(page, spans):
     """Right edge a one-line label can grow to: the next text on its band, else the page margin (mirror of its left)."""
     b = pymupdf.Rect(spans[0]['bbox'][0], spans[0]['bbox'][1], spans[-1]['bbox'][2], spans[-1]['bbox'][3])
@@ -220,6 +304,10 @@ def free_right(page, spans):
     edge = page.rect.width - max(min([r.x0 for r, t in cached(page)['lines'] if t.strip()] + [b.x0]), 20)
     for r, t in cached(page)['lines']:
         if r.x0 >= b.x1 - 1 and r.y0 < b.y1 and r.y1 > b.y0 and t.strip(): edge = min(edge, r.x0 - 6)
+    # a picture or a drawn shape beside the label stops it too (practo cover 2026-12-08: the renamed title ran over the
+    # shield icon and the photo); one that holds the label is its background, not an obstacle
+    for r in cached(page)['rects'] + cached(page)['images']:
+        if r.x0 >= b.x1 - 1 and r.y0 < b.y1 and r.y1 > b.y0 and not r.contains(b): edge = min(edge, r.x0 - 6)
     return edge
 
 
@@ -315,7 +403,17 @@ def apply_edit(page, e):
         new_tail += old_tail[len(e['old']):]
         measure = max([spans[-1]['bbox'][2]] + [l[-1]['bbox'][2] for l in rest]) + 0.5
         right = spans[-1]['bbox'][2]
-        if not rest or spans[0]['size'] >= 12:  # a label or heading may grow into free space (never a body column)
+        # a paragraph's last line (lines above it, none below) is a body line: it wraps at the column the lines above
+        # use, never grows into free space (unified p8 2026-12-08 N-007 ran across the empty right column)
+        prev = preceding(lines, spans) if not rest else []
+        if prev: measure = max([measure] + [l[-1]['bbox'][2] + 0.5 for l in prev])
+        # a table cell's text may use the cell's width, same padding right as left (boost p7 2026-12-08: "an" -> "and"
+        # wrapped a 3-line cell onto 4 lines and onto its border), never past free space
+        pb = pymupdf.Rect(min(l[0]['bbox'][0] for l in [spans] + rest + prev), min(l[0]['bbox'][1] for l in [spans] + rest + prev),
+                          max(l[-1]['bbox'][2] for l in [spans] + rest + prev), max(l[0]['bbox'][3] for l in [spans] + rest + prev))
+        cell = min([r for r in cached(page)['rects'] + sub_rects(page) if r.contains(pb) and r.get_area() < 0.05 * page.rect.get_area()], key=lambda r: r.get_area(), default=None)
+        if cell: measure = max(measure, min([cell.x1 - (pb.x0 - cell.x0)] + [free_right(page, l) for l in [spans] + rest]))
+        if (not rest and not prev) or spans[0]['size'] >= 12:  # a label or heading may grow into free space
             measure = max(measure, min(free_right(page, l) for l in [spans] + rest))
         redact = [band(x0 - 0.2, right + 0.5, spans[0])] + [band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in rest]
         # a whole line of a stacked centred label (ushering p3 cloud: "Cloud Platform Services for" / "Kubernetes® Solutions",
@@ -325,10 +423,28 @@ def apply_edit(page, e):
                 0.5 < abs(l[0]['origin'][1] - y) < 2.2 * sz and abs((l[0]['bbox'][0] + l[-1]['bbox'][2]) / 2 - c) < 2
                 and abs(l[0]['bbox'][0] - spans[0]['bbox'][0]) > 3 for l in orig):
             w = width(new_tail) + tc * len(new_tail); nx = c - w / 2
-            if nx >= 0 and nx + w <= page.rect.width:
-                page.add_redact_annot(band(min(x0, nx) - 0.2, max(right, nx + w) + 0.5, spans[0])); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
-                draw(page, nx, y, new_tail, tc)
-                return 'applied (centred label line re-centred)'
+            lb = pymupdf.Rect(spans[0]['bbox'][0], spans[0]['bbox'][1], right, spans[0]['bbox'][3])
+            # inside its card (banca-widiba p9 "Customer Interaction Platform" ran over the label's outline): the label's
+            # lines are set smaller together, centred (at most 25 %, with [fit:shrink]); else left to the layout below
+            card = min([r for r in cached(page)['rects'] if r.contains(lb) and r.get_area() < 0.5 * page.rect.get_area()],
+                       key=lambda r: r.get_area(), default=None)
+            f = 1.0
+            if card and (nx < card.x0 + 2 or nx + w > card.x1 - 2):
+                f = (card.width - 2 * min(6, max(2, lb.x0 - card.x0))) / w
+                if 'shrink' not in e.get('fit', '') or f < 0.75: f = 0
+            if f and nx >= 0 and nx + w <= page.rect.width:
+                mates = [l for l in orig if 0.5 < abs(l[0]['origin'][1] - y) < 2.2 * sz and (card + (-1, -1, 1, 1)).contains(
+                         pymupdf.Rect(l[0]['bbox'][0], l[0]['bbox'][1], l[-1]['bbox'][2], l[-1]['bbox'][3]))] if f < 1 else []
+                for l in [None] + mates:
+                    t = new_tail if l is None else [(ch, s) for s in l for ch in s['text']]
+                    if f < 1: t = [(ch, dict(s, size=s['size'] * f)) for ch, s in t]
+                    ww = width(t) + tc * f * len(t)
+                    cx = c if l is None else (l[0]['bbox'][0] + l[-1]['bbox'][2]) / 2
+                    s0 = spans[0] if l is None else l[0]
+                    lo, hi = (min(x0, cx - ww / 2), max(right, cx + ww / 2)) if l is None else (l[0]['bbox'][0], l[-1]['bbox'][2])
+                    page.add_redact_annot(band(lo - 0.2, hi + 0.5, s0)); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
+                    draw(page, cx - ww / 2, y if l is None else l[0]['origin'][1], t, tc * f)
+                return 'applied (centred label line re-centred)' if f == 1 else f'applied (centred label set at {f:.0%} in its card)'
         if x0 + width(new_tail) + tc * len(new_tail) <= measure:  # fits on its own line: only that line changes
             page.add_redact_annot(redact[0]); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
             draw(page, x0, y, new_tail, tc)
@@ -353,6 +469,8 @@ def apply_edit(page, e):
             while stream and stream[-1][0] == ' ': stream.pop()
             if not (stream and stream[-1][0] in '-‐'): stream.append((' ', l[0]))
             stream += [(ch, s) for s in l for ch in s['text']]
+        # company and renamed product name kept on one line (user 2026-12-01; unified p8 N-007 split after "Communications")
+        glue = ['Tata Communications'] + ([e['new'][e['new'].find('Tata Communications'):]] if 'Tata Communications' in e['new'] else [])
         fit = e.get('fit', '')
         # Laid out first; nothing is removed unless the result fits (an edit that doesn't fit is NOT DONE, no text lost).
         # fit options (change-map Reason cell, chosen by the advisor): [fit:shrink] scales the paragraph down to 85 %;
@@ -360,6 +478,10 @@ def apply_edit(page, e):
         why = None
         # a shrunk paragraph is re-set from its first line, so all of it shares one size (kotak p6: only the tail was smaller)
         above = preceding(lines, spans) if 'shrink' in fit else []
+        # no lines above (the paragraph runs on from the page before, unified p8 2026-12-08 N-103): still re-set from the
+        # line start, or the words before the edit stay at full size
+        if 'shrink' in fit and not above and i > 0:
+            whole, wx, wy, wmeasure = chars[:i] + stream, spans[0]['origin'][0], y, measure
         if above:
             whole = []
             for l in above:
@@ -371,26 +493,28 @@ def apply_edit(page, e):
             wmeasure = max([measure] + [l[-1]['bbox'][2] + 0.5 for l in above])
         # [fit:shrink-more] (user-chosen only, Power p12 2026-12-05: long name in a narrow cell) goes on down to 70 %
         for k in ([1.0] + [round(1 - 0.03 * j, 2) for j in range(1, 11 if 'shrink-more' in fit else 6)] if 'shrink' in fit else [1.0]):
-            if k < 1 and above:
-                lines_out, why = layout(whole, wx, wx, wmeasure, tc, k)
+            if k < 1 and (above or ('shrink' in fit and i > 0)):
+                lines_out, why = layout(whole, wx, wx, wmeasure, tc, k, glue)
                 if why: continue
                 n_old = len(above) + len(rest)
                 extra = len(lines_out) - n_old - 1
                 if extra > 2: why = f'overflow: needs {extra} extra lines'; continue
                 if extra > 0:
                     below = pymupdf.Rect(wx, wy + lead * k * n_old + 0.3 * lead, wmeasure, wy + lead * k * (n_old + extra) + 0.3 * lead)
-                    if not area_free(page, below, text_only='extra-lines' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
+                    if 'tight' in fit: below.y0 = max(below.y0, max(l[0]['bbox'][3] for l in [spans] + rest))   # a shrunk paragraph's own old lines are not in the way
+                    if not room(page, lines, {id(l) for l in [spans] + rest + above}, below, lead * k, 'extra-lines' in fit, 'tight' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
                 redact = ([band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in above]
                           + [band(spans[0]['bbox'][0] - 0.2, right + 0.5, spans[0])] + redact[1:])
                 x0, y, para_x = wx, wy, wx
                 break
-            lines_out, why = layout(stream, x0, para_x, measure, tc, k)
+            lines_out, why = layout(stream, x0, para_x, measure, tc, k, glue)
             if why: continue
             extra = len(lines_out) - len(rest) - 1
             if extra > 2: why = f'overflow: needs {extra} extra lines'; continue
             if extra > 0:
                 below = pymupdf.Rect(para_x, y + lead * k * len(rest) + 0.3 * lead, measure, y + lead * k * (len(rest) + extra) + 0.3 * lead)
-                if not area_free(page, below, text_only='extra-lines' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
+                if 'tight' in fit: below.y0 = max(below.y0, max(l[0]['bbox'][3] for l in [spans] + rest))   # a shrunk paragraph's own old lines are not in the way
+                if not room(page, lines, {id(l) for l in [spans] + rest + above}, below, lead * k, 'extra-lines' in fit, 'tight' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
             break
         if why and 'cell' in fit:   # [fit:cell]: re-set the paragraph vertically centred inside its table cell
             got = cell_layout(page, spans, rest, stream, x0, para_x, measure, tc, lead, fit)
@@ -425,6 +549,13 @@ def main(src, dst, spec):
     for e in edits:
         if 'skip' in e: skipped.append(f"{e['id']}: {e['skip']}"); continue
         r = apply_edit(doc[e['page'] - 1], e)
+        if not r:
+            # an earlier row re-wrapped the paragraph and the row's words now straddle a line break (maximise p9
+            # 2026-12-08: "account with / Kaleyra"): the changed words alone, nearest the row's own line
+            ow, nw = e['old'].split(' '), e['new'].split(' '); n = len(ow)
+            while len(ow) > 1 and len(nw) > 1 and ow[0] == nw[0]: ow, nw = ow[1:], nw[1:]
+            while len(ow) > 1 and len(nw) > 1 and ow[-1] == nw[-1]: ow, nw = ow[:-1], nw[:-1]
+            if len(ow) < n and len(' '.join(ow)) >= 4: r = apply_edit(doc[e['page'] - 1], dict(e, old=' '.join(ow), new=' '.join(nw)))
         # a heading with the full name that doesn't fit (GlobalRapide p3 2026-12-07 "Tata Communications Managed UCaaS to
         # the Rescue: ...", no room for a 2nd line): when an earlier row already gave the full name, the short name is
         # used ("once per document", user 2026-12-07) and the change map row says so

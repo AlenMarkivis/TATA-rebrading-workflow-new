@@ -19,12 +19,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
 // caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
 // was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, htmlRebuild: false,
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: +process.env.TATA_TOKEN_CAP || 3_000_000 /* env: one job past the cap, only when the user says so */, htmlRebuild: false,
   // the simple flow (user 2026-12-08): content by scripts + proofreader -> content check -> design by scripts + Look ->
   // one Check call -> at most one repair build -> script gates -> delivery. No advisor call, no recheck call, no repair
   // loops. A file whose content gates pass is delivered; design remarks left over go with it as a list (QA.md), they
   // do not hold it back. Only content faults and open client questions do.
-  simple: true, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 550_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 800_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -54,7 +54,9 @@ function sh(cmd, args, { input, ok = [0], onLine, killAfterMs } = {}) {
 const py = (...a) => sh(PY[0], [...PY.slice(1), ...a]);
 // one in-place build; a crash is named in the job's log (regress 2026-12-07: two builds made no PDF and the log said nothing)
 async function buildSh(job, v) {
-  const r = await sh('bash', ['tools/inplace/run.sh', job.slug, v]);
+  // a script build takes about 35 s; a hung one (2026-12-07/08: up to 41 min) is stopped, never waited for
+  const r = await sh('bash', ['tools/inplace/run.sh', job.slug, v], { killAfterMs: CFG.buildMins * 60_000 });
+  if (r.late) log(job, `${v} build stopped after ${CFG.buildMins} min (hung script)`);
   if (!fs.existsSync(path.join(job.dir, `02-inplace/${v}.pdf`))) log(job, `${v} build error: ${(r.err || r.out).trim().split('\n').slice(-4).join(' | ').slice(0, 700)}`);
   return r;
 }
@@ -75,7 +77,8 @@ async function agent(job, role, task, { model, tools, turns }) {
   if (LIMIT) throw Object.assign(new Error(LIMIT), { pause: true });
   const used = job.meta.tokens_total || 0;
   if (used >= CFG.tokenCap) throw Object.assign(new Error(`token cap ${CFG.tokenCap / 1e6}M reached (${(used / 1e6).toFixed(2)}M)`), { escalate: true });
-  const mins = (Date.now() - Date.parse(job.meta.started || job.meta.created)) / 60000, budget = Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
+  // agent time only (user 2026-12-08: files were stopped by the clock while a script build hung or the machine was busy)
+  const mins = (job.meta.calls || []).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
   if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
   // the user's notes for this PDF (<pdf>.notes.md beside the source), given to every role
   const notes = read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md'));
@@ -89,7 +92,7 @@ async function agent(job, role, task, { model, tools, turns }) {
   // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
   const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const seen = {}; const cap = (CFG.callCap[role] || 400_000) * Math.max(1, job.meta.pages.length / 12);
   fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
-  const r = await sh('claude', args, { input: prompt, killAfterMs: Math.min(/builder|patcher/.test(role) ? Infinity : CFG.callMins * 60_000 /* a builder runs builds inside its call */, Math.max(60_000, (budget - mins) * 60_000)), onLine: (l) => {
+  const r = await sh('claude', args, { input: prompt, killAfterMs: Math.min(/patcher/.test(role) ? Infinity : CFG.callMins * 60_000 /* a patcher runs builds inside its call */, Math.max(60_000, (budget - mins) * 60_000)), onLine: (l) => {
     let e; try { e = JSON.parse(l); } catch { return; }
     if (e.type === 'result') { d = e; return; }
     const u = e.type === 'assistant' && e.message?.usage;
@@ -240,6 +243,9 @@ const failText = (g) => g.fixable.map((x) => `- ${x.name}: ${x.detail}`).join('\
 // the user may write; 3 repair rounds on portal failures fixed nothing
 const KNOB = /^(content|contrast|text palette|overlap|link areas|old izo)/i;
 // QA findings with a settings route (team/qa.md fix_via); "user" waits for an answer, anything else is a tool bug
+// design gates that do not stop a delivery in the simple flow (user 2026-12-08: one leftover item is a remark in QA.md,
+// not a rerun); lost content, a legacy name, a broken link or font and invalid colour operators still stop the job
+const SOFT = /^(contrast|text palette|overlap)/i;
 const QA_KNOB = /design|colou?r|change.?map|fit|auto-config|T2/i;
 
 // ---------- the pipeline for one job
@@ -271,10 +277,11 @@ async function runJob(job) {
       // the scripts' plan first (triage-proven fit options, light washes/panels): the advisor reviews it, never starts blank
       const design = JSON.parse((await py('tools/inplace/design.py', 'propose', path.join(J, '02-inplace/v1-text.pdf'))).out || '{}');
       const planF = path.join(J, '05-qa/JOB-PLAN.json');
-      // colours outside the brand family are client questions from the start ("ask, never map"): the scripts plan flags
-      // them, so they never surface later as a palette failure no setting may fix (whitepaper #EC9B31)
+      // a logo-like colour outside the brand family is kept without a question (user 2026-12-08: design decisions do not
+      // hold a file back; decisions.md "Palette only": never asked). Kept, it cannot fail the palette gate (whitepaper
+      // #EC9B31); if it is not a logo, QA remarks on it and the colour map takes it to a blue
       const flagged = (read(path.join(J, '01-analysis/colour-proposal.md'), '').match(/Flagged colours.*?:\*\*\s*(.*)/)?.[1] || '').match(/#[0-9A-F]{6}/gi) || [];
-      if (!(job.meta.reanswer && fs.existsSync(planF))) writeJ(planF, { tiers: Object.fromEntries(tri.pages.map((p) => [String(p.page), p.tier])), fit: job.meta.fit_options || {}, colours: Object.fromEntries(flagged.map((h) => [h.toUpperCase(), 'flag'])), design, answered: {}, builder: [], qa_watch: [], by: 'scripts' });
+      if (!(job.meta.reanswer && fs.existsSync(planF))) writeJ(planF, { tiers: Object.fromEntries(tri.pages.map((p) => [String(p.page), p.tier])), fit: job.meta.fit_options || {}, colours: Object.fromEntries(flagged.map((h) => [h.toUpperCase(), 'keep'])), design, answered: {}, builder: [], qa_watch: [], by: 'scripts' });
       // only real decisions call the advisor (FIX-PLAN item 6): tiers, fit options, open questions, the user's notes.
       // Colours are decided by the colour map + rules/decisions.md (flagged ones are client questions), design layers by
       // design.py propose: confirming those cost 160-260k Opus tokens per job and changed nothing (2026-12-04 runs)
@@ -298,7 +305,10 @@ async function runJob(job) {
         if (design.unblend_photos) p.design.unblend_photos = true;
         writeJ(planF, p);
       }
-      if (!solo && !job.meta.reanswer) {   // Look step (SYSTEM-PLAN step 2): doubtful objects are decided by sight, from rendered options
+      // "design is final" notes: no Look (batch 2026-12-08a: it removed the Teams p1 hero photo); standing fixes come from propose
+      const designFinal = /design is final/i.test(read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md')) || '');
+      if (designFinal) log(job, 'look skipped: design is final');
+      if (!solo && !job.meta.reanswer && !designFinal) {   // Look step (SYSTEM-PLAN step 2): doubtful objects are decided by sight, from rendered options
         const L = path.join(J, '05-qa/look'), src = path.join(J, '02-inplace/v1-text.pdf'), oj = path.join(L, 'objects.json'), cj = path.join(L, 'cand/candidates.json'), lj = path.join(L, 'LOOK.json');
         fs.rmSync(L, { recursive: true, force: true }); fs.mkdirSync(L, { recursive: true });
         await py('tools/inplace/design.py', 'objects', src, oj, path.join(L, 'sheets'));
@@ -306,13 +316,13 @@ async function runJob(job) {
         const cands = readJ(cj, []);
         if (!cands.length) log(job, 'look skipped: no doubtful object');
         else {
-          try { await agent(job, 'look', `Folder: ${rel(L)} (${cands.length} decision(s), ${job.meta.pages.length} page(s)). Write ${rel(L)}/LOOK.json.`, { model: 'sonnet', tools: ['Read', 'Write'], turns: 16 }); }
+          try { await agent(job, 'look', `Folder: ${rel(L)} (${cands.length} decision(s), ${job.meta.pages.length} page(s)). Write ${rel(L)}/LOOK.json.`, { model: 'opus' /* user 2026-12-08: accuracy over tokens; it decides before the first build */, tools: ['Read', 'Write'], turns: 16 }); }
           catch (e) { log(job, `look stopped: ${e.message}`); }
           if (readJ(lj, null)?.decisions) {   // confident decisions -> settings; the rest is listed for the Check step, never guessed
             const p = readJ(planF), tmp = path.join(L, 'design.json'); writeJ(tmp, p.design || {});
             p.design_before_look = p.design || {}; writeJ(path.join(L, 'design.before.json'), readJ(path.join(J, '02-inplace/design.json'), null));
             const r = await py('tools/inplace/design.py', 'decide', oj, cj, lj, tmp);
-            const [done, open] = (r.err || '').split(/^open:$/m).map((x) => (x || '').split('\n').map((l) => l.trim()).filter((l) => /^p\d+\.\S+ (remove|blue|royal|button|ask|keep)/.test(l)));
+            const [done, open] = (r.err || '').split(/^open:$/m).map((x) => (x || '').split('\n').map((l) => l.trim()).filter((l) => /^p\d+\.\S+ (remove|blue|recolour|royal|button|ask|keep)/.test(l)));
             if (r.code === 0) {   // a label read from pixels becomes live text: the content check must expect it (an "(image text)" row)
               const cf = path.join(J, 'approved-change-map.md'), md = read(cf).split('\n'); let at = md.findIndex((l) => /^\|---/.test(l)), k = 0;
               while (at >= 0 && (md[at + 1] || '').startsWith('|')) at++;
@@ -365,10 +375,19 @@ async function runJob(job) {
       if (!solo) await agent(job, 'patcher', `T2 pages: ${pages}. Rebuild command: python -P -E tools/t2.py ${R} ${pages}`, { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
       if (!fs.existsSync(path.join(J, '03-build/t2.pdf'))) throw Object.assign(new Error('T2 build produced no PDF'), { escalate: true });
     });
-    // serious design issues -> the one builder round runs on Opus 4.8 (user, 2026-12-04); otherwise Sonnet
-    const build = async (v, task, serious = false) => {
-      if (serious) log(job, `${v}: serious design issues: builder on ${CFG.models.design}`);
-      await agent(job, 'builder', `Version to build: ${v} (bash tools/inplace/run.sh ${job.slug} ${v}).\n${task}`, { model: serious ? 'design' : 'sonnet', tools: ['Read', 'Edit', 'Write', 'Glob', `Bash(bash tools/inplace/run.sh ${job.slug} *)`, 'Bash(python -P -E tools/*)'], turns: CFG.builderTurns });
+    // the builder decides, the script builds (2026-12-08: 64 of 77 builder calls ran out of turns or tokens running
+    // builds inside the call). It only edits the settings files; one build follows here. Opus, not Sonnet: there is one
+    // try, so it must be right (user 2026-12-08: speed and accuracy over tokens); serious design issues -> Opus 4.8
+    const build = async (v, task, serious = false, noAgent = false) => {
+      if (serious && !noAgent) log(job, `${v}: serious design issues: builder on ${CFG.models.design}`);
+      // a build of this version left by an earlier run must not pass for the builder's (batch 07c 2026-12-08 --continue:
+      // 4 builders hit max turns and the old v3 from the run before was checked and delivered)
+      fs.rmSync(path.join(J, `02-inplace/${v}.pdf`), { force: true });
+      const setF = ['02-inplace/colour-map.json', '02-inplace/design.json'].map((x) => path.join(J, x)), was = setF.map((x) => read(x, null));
+      if (!noAgent) await agent(job, 'builder', `The coordinator builds ${v} after your reply: edit the settings only.
+${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write', 'Glob', 'Bash(python -P -E tools/inplace/design.py list *)', 'Bash(python -P -E tools/zoom.py *)'], turns: CFG.builderTurns });
+      // a settings file the builder left broken would crash the build: the copy from before the call goes back
+      setF.forEach((x, i) => { try { if (fs.existsSync(x)) JSON.parse(read(x)); } catch { if (was[i] === null) fs.rmSync(x, { force: true }); else fs.writeFileSync(x, was[i]); log(job, `${v}: ${path.basename(x)} was left invalid by the builder: restored`); } });
       // the user's colour answers win over the builder (evolving 2026-12-07: the v4 builder emptied `keep` and mapped the
       // oranges the user had answered "keep"): put them back and rebuild when it changed them
       const cmF = path.join(J, '02-inplace/colour-map.json'), cm = readJ(cmF, null);
@@ -435,19 +454,27 @@ async function runJob(job) {
         job.meta.repairs.gate++; save(job);
         return (await build(v, `The plan (05-qa/JOB-PLAN.json) is already applied. Fix these failing gates:\n${failText(g2)}`, serious)).fixable.length;
       });
+      if (CFG.simple && n > 0 && (await check(job, job.meta.version)).fixable.every((x) => SOFT.test(x.name))) break;   // delivered with the remark
       if (n >= g || (CFG.simple && n > 0)) return finish(job, 'escalated', `gates: round ${v} fixed nothing (${n} left): ${failText(await check(job, job.meta.version)).slice(0, 600)}`);
       g = n;
     }
     const ok = await stage(job, 'qa', async () => {
       if (!takeQcRun(job, 'qa')) return 'limit';
       fs.rmSync(path.join(J, '05-qa/QA-FINDINGS.json'), { force: true });
+      // QA fixes what it finds (user 2026-12-09): it saw the page, so it edits the two settings files itself; a second
+      // agent that never saw the page no longer turns its prose into settings. A file it leaves invalid goes back
+      const setQ = ['02-inplace/colour-map.json', '02-inplace/design.json'].map((x) => path.join(J, x)), wasQ = setQ.map((x) => read(x, null));
       // complete = valid JSON with a findings list and a design result per page; a dead or cut-off call is retried once
       // (6 jobs ended "QA wrote no findings file" with 0 tokens, 2026-12-04..07)
       const complete = () => { try { const q = JSON.parse(read(path.join(J, '05-qa/QA-FINDINGS.json'))); return Array.isArray(q.findings) && new Set((q.design_qa || []).map((d) => Number(d.page))).size >= job.meta.pages.length; } catch { return false; } };
       for (let i = 0; i < 2 && !complete(); i++) {
         if (i) log(job, 'QA left no complete findings file: one retry');
-        await agent(job, 'qa', `Output PDF: ${job.meta.final_pdf}. Sheets: ${rel(path.dirname(path.join(ROOT, job.meta.final_pdf)))}/qa/sheet-pNN.png (for T0 jobs 02-inplace/qa). The document has ${job.meta.pages.length} page(s): "design_qa" needs one entry for each.`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)'], turns: 22 });
+        await agent(job, 'qa', `Output PDF: ${job.meta.final_pdf}. Sheets: ${rel(path.dirname(path.join(ROOT, job.meta.final_pdf)))}/qa/sheet-pNN.png (for T0 jobs 02-inplace/qa). The document has ${job.meta.pages.length} page(s): "design_qa" needs one entry for each.`, { model: 'opus', tools: ['Read', 'Write', 'Edit', 'Glob', 'Bash(python -P -E tools/zoom.py *)', 'Bash(python -P -E tools/inplace/design.py list *)'], turns: 30 });
       }
+      let valid = true;
+      setQ.forEach((x, i) => { try { if (fs.existsSync(x)) JSON.parse(read(x)); } catch { valid = false; } });
+      if (!valid) { setQ.forEach((x, i) => (wasQ[i] === null ? fs.rmSync(x, { force: true }) : fs.writeFileSync(x, wasQ[i]))); log(job, 'QA left a settings file invalid: both restored, the builder fixes the findings'); }
+      job.meta.qa_fixed = valid && setQ.some((x, i) => read(x, null) !== wasQ[i]); save(job);
       return complete() ? 'done' : 'no findings file';
     });
     if (ok === 'limit') return finish(job, 'escalated', `QC run limit (${CFG.qcLimit}) reached before QA`);
@@ -493,7 +520,10 @@ async function runJob(job) {
       const v = nextV();
       await stage(job, `repair-qa-${r}`, async () => {
         job.meta.repairs.qa = r; save(job);
-        const list = fixable().map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (where: ${f.where}; fix via ${f.fix_via})`).join('\n');
+        // findings QA already fixed in the settings need no builder: the script builds. The builder gets only the rest
+        const todo = fixable().filter((f) => !(job.meta.qa_fixed && f.fixed_in_settings));
+        if (!todo.length) { log(job, `${v}: QA fixed its ${fixable().length} finding(s) in the settings: script build, no builder`); await build(v, '', false, true); return; }
+        const list = todo.map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (where: ${f.where}; fix via ${f.fix_via})`).join('\n') + (job.meta.qa_fixed ? '\nQA already edited the settings for its other findings: keep those edits.' : '');
         // serious = an open critical/major QA finding fixed through design settings (not wording or the user)
         await build(v, `REPAIR (QA findings). Fix ALL of these through the settings, then make sure the gates still pass:\n${list}`, fixable().some((f) => /design|colour|T2/i.test(f.fix_via || '')));
       });
@@ -515,10 +545,11 @@ async function runJob(job) {
     const forUser = (readJ(path.join(J, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || [])
       .filter((f) => f.status === 'open' && ['critical', 'major'].includes(f.severity) && /user/i.test(f.fix_via || ''));
     if (CFG.simple) {
-      if (final.fixable.length) return finish(job, 'escalated', `gates still failing: ${failText(final).slice(0, 600)}`);
+      const hard = final.fixable.filter((x) => !SOFT.test(x.name)), soft = final.fixable.filter((x) => SOFT.test(x.name));
+      if (hard.length) return finish(job, 'escalated', `gates still failing: ${failText({ fixable: hard }).slice(0, 600)}`);
       if (final.needs_answer) return finish(job, 'needs_answer', 'ready except open client questions (delivery blocked until answered)');
-      const left = [...openMajor(), ...forUser];
-      return finish(job, 'delivered', left.length ? `${left.length} design remark(s) to look at${job.meta.repairs.qa ? ' (one repair build was made; not rechecked)' : ''}: ${left.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 140)}`).join('; ').slice(0, 900)}` : '');
+      const left = [...soft.map((x) => `gate ${x.name}: ${String(x.detail).slice(0, 140)}`), ...[...openMajor(), ...forUser].map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 140)}`)];
+      return finish(job, 'delivered', left.length ? `${left.length} design remark(s) to look at${job.meta.repairs.qa ? ' (one repair build was made; not rechecked)' : ''}: ${left.join('; ').slice(0, 900)}` : '');
     }
     if (!final.fixable.length && !open.length && forUser.length) return finish(job, 'needs_answer', `ready except ${forUser.length} design decision(s) for you: ${forUser.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 300)} (QA suggests: ${String(f.fix_via || '').slice(0, 300)})`).join('; ')}`);
     if (final.fixable.length || open.length || final.visual.status !== 'pass') return finish(job, 'escalated', `after the QA loop: ${final.fixable.length} gate failures, ${open.length} open QA findings`
@@ -711,7 +742,7 @@ else if (cmd === 'run') {
   if (fs.existsSync(QCF)) fs.renameSync(QCF, QCF.replace('.json', `-${Date.now()}.json`));
   qcRuns = 0;
   const opts = { colourScope: flag('--colour-scope', 'all'), redesign: (flag('--redesign', '') || '').split(',').filter(Boolean).map(Number),
-    fresh: rest.includes('--fresh'), scriptsOnly: rest.includes('--scripts-only'), regress: rest.includes('--regress') };
+    fresh: rest.includes('--fresh'), cont: rest.includes('--continue'), scriptsOnly: rest.includes('--scripts-only'), regress: rest.includes('--regress') };
   const pdfs = rest.filter((a, i) => a.toLowerCase().endsWith('.pdf') && !['--colour-scope', '--redesign', '--qc-limit'].includes(rest[i - 1]));
   fs.mkdirSync(JOBS, { recursive: true }); writeJ(NOMCP, { mcpServers: {} });
   const jobs = [];
@@ -720,6 +751,13 @@ else if (cmd === 'run') {
     // a PDF already finished is never redone (user 2026-12-04: "dont redo old pdf"); --fresh is the only way back in
     // a job waiting for answers continues from its plan when the answers (or the notes) changed: no --fresh, no second
     // intake, proofread or advisor call (SYSTEM-PLAN step 3)
+    // --continue (user 2026-12-08): an escalated job, or one delivered with design remarks, goes on from its plan and its
+    // fixed settings files, as a re-answer
+    if (!opts.fresh && opts.cont && ['escalated', 'delivered'].includes(j.meta.state)) {
+      const planF = path.join(j.dir, '05-qa/JOB-PLAN.json'), p = readJ(planF, null);
+      if (p?.design_before_look) { delete p.design_before_look; writeJ(planF, p); }   // the settings as fixed now are the baseline
+      j.meta.state = 'needs_answer'; j.meta.answers_sha = null;
+    }
     if (!opts.fresh && j.meta.state === 'needs_answer' && j.meta.answers_sha !== ansSha(j.meta.source.path)) {
       for (const k of Object.keys(j.meta.stages)) if (!['intake', 'spelling', 'proofread', 'build-v1'].includes(k)) delete j.meta.stages[k];
       Object.assign(j.meta, { state: 'running', reanswer: true, reason: undefined, finished: undefined, started: new Date().toISOString(), repairs: { gate: 0, qa: 0 } }); save(j);

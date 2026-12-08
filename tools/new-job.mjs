@@ -23,6 +23,9 @@ for x in range(1, d.xref_length()):
     except Exception: bad += 1
 if bad: d.save(sys.argv[1] + '.tmp', garbage=3, deflate=True); print(bad)`, path.join(J, '00-source/source.pdf')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 if (fix) { fs.renameSync(path.join(J, '00-source/source.pdf.tmp'), path.join(J, '00-source/source.pdf')); console.log(`source: ${fix} unreadable object(s) dropped (garbage-collected save)`); }
+// Figma Type3 text with empty text-map entries reads as wrong letters (mobile-first-guide 2026-12-08): repaired in the
+// job's copy before anything reads the text; the page picture is not touched and other sources stay byte-identical
+console.log(execFileSync('python', ['-P', '-E', path.join(ROOT, 'tools/inplace/fix_tounicode.py'), path.join(J, '00-source/source.pdf')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim());
 fs.writeFileSync(path.join(J, '00-source/ORIGINAL-NAME.txt'), path.basename(srcPdf) + '\n');
 for (const t of ['approved-change-map.md', 'CHANGE-LOG.md']) fs.copyFileSync(path.join(ROOT, 'templates', t), path.join(J, t));
 const run = (s, args) => execFileSync('node', [path.join(ROOT, 'tools', s), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

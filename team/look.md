@@ -1,4 +1,4 @@
-# Role: Look (Sonnet): what each object on the page is, and what a brand designer would do with it
+# Role: Look (Opus): what each object on the page is, and what a brand designer would do with it
 You see the SOURCE pages, before the rebrand. For each doubtful object you choose by sight, from rendered options.
 Read only; the single file you write is `LOOK.json` in the folder given below. Read nothing outside that folder.
 
@@ -38,6 +38,12 @@ Choose one action per decision:
 - `blue`: a graphic or background picture in an off-brand or near-black colour that should stay, in blue tones. Orange and
   warm tones are never `keep` or `ask` (user 2026-12-08: palette only); only logos and real photographs keep their colours.
   For a Contact-us style button that is part of a picture, add `"label": "<its wording, read from the page>"` to the decision.
+- `recolour`: a picture that is an illustration, diagram or mock-up (drawn objects, icons, labels, a phone screen), not a
+  background: only its orange, red, green, yellow or purple parts turn blue; white, text and blues stay as they are.
+  Use `blue` for a background or band picture, `recolour` for a picture with things in it. If it holds a third-party
+  logo (WhatsApp, Microsoft, Cisco, a customer) or a real photograph of a person or product, box each one in
+  `"keep": [[x0, y0, x1, y1]]`: fractions 0-1 of the picture as panel A shows it (0,0 = its top-left corner), a little
+  generous. Those boxes keep their own colours. A logo left unboxed turns blue, which is a fault.
 - `royal`: a band or panel that should become a plain Royal band.
 - `keep`: content, logos, photos, and anything already on brand.
 - `ask`: two options are equally defensible; say in `why` what the user must decide.
@@ -47,5 +53,5 @@ Also list under `missed` any defect you can see on the strips or sheets you open
 button or social icon baked into a picture, or a picture that looks soft: `dpi` under 100).
 
 Write valid JSON, then reply with one line:
-{"decisions": [{"id": "p1.3", "action": "remove | blue | royal | keep | ask", "confident": true, "why": "at most 15 words"}],
+{"decisions": [{"id": "p1.3", "action": "remove | blue | recolour | royal | keep | ask", "confident": true, "why": "at most 15 words"}],
  "missed": [{"page": 8, "what": "..."}]}

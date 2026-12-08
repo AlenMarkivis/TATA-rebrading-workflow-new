@@ -52,11 +52,14 @@ def dry_run(job):
     src = json.loads((job / 'job.json').read_text(encoding='utf-8')).get('source', {}).get('path', '') if (job / 'job.json').exists() else ''
     ans = pathlib.Path(re.sub(r'\.pdf$', '.answers.json', src, flags=re.I))
     more = ('[fit:shrink-more]',) if src and ans.exists() and json.loads(ans.read_text(encoding='utf-8')).get('fit_shrink_more') else ()
-    for opt in ('[fit:extra-lines]', '[fit:shrink]', '[fit:shrink] [fit:extra-lines]', '[fit:cell]', '[fit:cell] [fit:shrink]') + more:
+    # twice: a row can start to overflow only when another row's option has been applied (boost p14 2026-12-08: N-002
+    # had room until N-001 took its extra line), and then needs the options from the start
+    for opt in 2 * (('[fit:extra-lines]', '[fit:shrink]', '[fit:shrink] [fit:extra-lines]', '[fit:cell]', '[fit:cell] [fit:shrink]') + more):
         todo = [rid for rid, (_, why) in fails.items() if why.startswith('overflow') and rid not in fixes]
         if not todo: break
         still = _run_edits(job, _fit_map(job, text, {**fixes, **{r: opt for r in todo}}))
         fixes.update({r: opt for r in todo if r not in still})
+        for r, v in still.items(): fails.setdefault(r, v)
     if fixes:   # rows on one page share the free space: confirm all the chosen options together, as the build runs them
         for r in _run_edits(job, _fit_map(job, text, fixes)): fixes.pop(r, None)
     (job / '01-analysis' / '_fitmap.md').unlink(missing_ok=True)

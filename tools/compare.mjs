@@ -7,13 +7,15 @@ import fs from 'node:fs';
 import { readJSON, readChangeMap, pageText, countOf, multisetDiff, seqDiff, nameMap, mdEsc, parsePages } from './lib/common.mjs';
 import { words, numbers } from './lib/pdf.mjs';
 // generic labels the user keeps (auto-rules type KEEP): never an "old product name left"
-const KEEP = JSON.parse(fs.readFileSync(new URL('../rules/auto-rules.json', import.meta.url), 'utf8')).rules
-  .filter((r) => r.type === 'KEEP').map((r) => new RegExp(r.find, 'gi'));
+const AUTO = JSON.parse(fs.readFileSync(new URL('../rules/auto-rules.json', import.meta.url), 'utf8'));
+const KEEP = AUTO.rules.filter((r) => r.type === 'KEEP').map((r) => new RegExp(r.find, 'gi'));
 
 const a = process.argv.slice(2);
 const [srcF, outF, mapF, reportF] = a; const htmlI = a.indexOf('--html');
 if (!reportF) { console.error('Usage: compare.mjs <src extract.json> <out extract.json> <change-map.md> <out.md> [--html layout.json]'); process.exit(1); }
 const S = readJSON(srcF), O = readJSON(outF), rows = readChangeMap(mapF), nm = nameMap();
+// the user's own names (auto-rules "names", e.g. Kaleyra -> Customer Experience Platform) are client names too
+for (const x of AUTO.names || []) if (!nm.approvedNames.some((n) => n.name === x.new)) nm.approvedNames.push({ name: x.new, refs: [x.source], ref: x.source });
 const H = htmlI >= 0 ? readJSON(a[htmlI + 1]) : null;
 const PAGES = parsePages(a);
 const R = []; const fail = (sev, check, page, detail) => R.push({ sev, check, page, detail });
@@ -22,8 +24,11 @@ const R = []; const fail = (sev, check, page, detail) => R.push({ sev, check, pa
 const approved = rows.filter((r) => /^approved$/i.test(r.status));
 const notApproved = rows.filter((r) => !/^approved$/i.test(r.status));
 const expected = {}; const sourceTxt = {}; const outTxt = {};
-for (const pg of S.pages) { sourceTxt[pg.page] = pageText(pg.lines); expected[pg.page] = sourceTxt[pg.page]; }
-for (const pg of O.pages) outTxt[pg.page] = pageText(pg.lines);
+// private-use characters stand for glyphs the source gives no character for (fix_tounicode.py: list numbers, bullets kept
+// as drawn): placeholders, not words, so one lost from the hidden text is not lost content (mobile-first p26 2026-12-08)
+const noPua = (t) => t.replace(/[-]/g, ' ');
+for (const pg of S.pages) { sourceTxt[pg.page] = noPua(pageText(pg.lines)); expected[pg.page] = sourceTxt[pg.page]; }
+for (const pg of O.pages) outTxt[pg.page] = noPua(pageText(pg.lines));
 for (const r of rows.filter((r) => /^\((added|image text)\)$/i.test(r.original) && /^(approved|protected)$/i.test(r.status))) expected[r.page] = (expected[r.page] || '') + ' ' + r.proposed; // template additions / image text made live
 for (const r of approved) {
   if (r.original === r.proposed || /^\((added|image text)\)$/i.test(r.original)) continue;
@@ -65,10 +70,12 @@ for (const sp of S.pages) {
 // number: a missing pair that joins (either order) into an extra token cancels out
 function joinSplitNumbers(d) {
   for (const x of [...d.extra]) {
-    if (!/^\d{2,}$/.test(x)) continue;
+    // ...and a name with its superscript mark ("CCaaS" + "TM" -> "CCaaSTM", winning p18 2026-12-08)
+    const tm = /^\w+TM$/.test(x);
+    if (!/^\d{2,}$/.test(x) && !tm) continue;
     const m = d.missing;
     hit: for (let i = 0; i < m.length; i++) for (let j = 0; j < m.length; j++) {
-      if (i !== j && /^\d+$/.test(m[i]) && /^\d+$/.test(m[j]) && m[i] + m[j] === x) {
+      if (i !== j && (tm ? m[j] === 'TM' : /^\d+$/.test(m[i]) && /^\d+$/.test(m[j])) && m[i] + m[j] === x) {
         for (const k of [i, j].sort((a, b) => b - a)) m.splice(k, 1);
         d.extra.splice(d.extra.indexOf(x), 1); break hit;
       }
@@ -77,12 +84,24 @@ function joinSplitNumbers(d) {
   return d;
 }
 
+// a letter-spaced heading reads letter by letter in the source ("I N T R O D U C T I O N") and as one word once re-set
+// in Trebuchet (10dlc p3 / p12 2026-12-08): the same word, so the single letters and the joined word cancel out
+function joinSpacedLetters(d) {
+  for (const x of [...d.extra]) {
+    if (!/^\p{L}{4,}$/u.test(x)) continue;
+    const m = d.missing.flatMap((w) => { const r = /^(.+) ×(\d+)$/.exec(w); return r ? Array(+r[2]).fill(r[1]) : [w]; });   // multisetDiff writes repeats as "I ×2"
+    if (![...x].every((ch) => { const i = m.indexOf(ch); if (i >= 0) m.splice(i, 1); return i >= 0; })) continue;
+    const n = new Map(); m.forEach((w) => n.set(w, (n.get(w) || 0) + 1));
+    d.missing = [...n].map(([w, k]) => (k > 1 ? `${w} ×${k}` : w)); d.extra.splice(d.extra.indexOf(x), 1);
+  }
+  return d;
+}
 const ORDER_RUN = 6, ORDER_SEV = 'WARN';   // WARN until measured on the finished jobs (SYSTEM-PLAN phase 1), then ERROR
 // 3. Words: expected vs output PDF (per page, multiset = order-independent, then sequence for context)
 const hunksOut = {};
 for (const pg of S.pages) {
   const ew = words(expected[pg.page] || ''), ow = words(outTxt[pg.page] || '');
-  const d = joinSplitNumbers(multisetDiff(ew, ow));
+  const d = joinSpacedLetters(joinSplitNumbers(multisetDiff(ew, ow)));
   // capitals are the source's (an all-caps line keeps its edit in caps): a word missing in one case and extra in another is the same word
   for (const w of [...d.missing]) { const i = d.extra.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i >= 0) { d.extra.splice(i, 1); d.missing.splice(d.missing.indexOf(w), 1); } }
   if (d.missing.length) fail('ERROR', 'MISSING words (in source, not in PDF)', pg.page, d.missing.join(', '));
@@ -135,8 +154,11 @@ for (const [p, t] of allOut) {
     const inSource = Object.values(sourceTxt).some((s) => s.includes(phrase) || s.includes(firstWord));
     // the bare company name ends its line and the "X" is the next line/block in reading order (kotak p6 "Tata Communications" / "By
     // modernizing…"): most likely a line break, not a new name, so it is reported, not failed
-    const ls = (O.pages.find((pg) => pg.page === +p)?.lines || []).map((l) => l.text.trim()), next = phrase.split(/\s+/)[2];
-    const lineEnd = ls.some((t) => t.endsWith('Tata Communications')) && ls.some((t) => t.startsWith(next));
+    const ls = (O.pages.find((pg) => pg.page === +p)?.lines || []).map((l) => l.text.trim());
+    // the same when a line ends inside the name ("…Tata Communications Customer Interaction" / "Platform's…", elevating p13
+    // 2026-12-08) and the re-set rest of the paragraph is read later: any split of the phrase over a line end and a line start
+    const w = phrase.split(/\s+/);
+    const lineEnd = w.slice(2).some((x, i) => ls.some((t) => t.endsWith(w.slice(0, i + 2).join(' '))) && ls.some((t) => t.startsWith(x)));
     if (!ok && !inSource) fail(lineEnd ? 'WARN' : 'ERROR', `NEW "Tata Communications X" phrase not in the client list${lineEnd ? ' (across a line break)' : ''}`, +p, phrase);
   }
   // an approved product name that starts with the category term ("Tata Communications DDoS Protection") is not a branded term

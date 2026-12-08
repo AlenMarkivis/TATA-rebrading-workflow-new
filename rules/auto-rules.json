@@ -159,9 +159,21 @@
  "names": [
   {
    "alias": "Kaleyra",
-   "new": "Tata Communications Customer Interaction Platform",
+   "new": "Tata Communications Customer Experience Platform",
    "source": "rules/decisions.md 2026-12-07",
-   "why": "user: Kaleyra as a company or platform name (no product after it) becomes the Customer Interaction Platform"
+   "why": "user: Kaleyra as a company or platform name (no product after it) becomes the Customer Experience Platform (client QC checklist 2026-12-08: Customer Interaction Platform is not on the sheet)"
+  },
+  {
+   "alias": "DIGO",
+   "new": "Tata Communications Programmable Voice",
+   "source": "rules/decisions.md 2026-12-08",
+   "why": "user 2026-12-08 (winning-the-customer-experience-battle p18): bare DIGO, the CPaaS platform, becomes Tata Communications Programmable Voice"
+  },
+  {
+   "alias": "Kaleyra Customer Interaction Suite",
+   "new": "Tata Communications Customer Interaction Suite",
+   "source": "rules/decisions.md 2026-12-08",
+   "why": "user 2026-12-08 (Juniper p7): \"The Kaleyra Customer Interaction Suite (CIS)\" becomes \"The Tata Communications Customer Interaction Suite (CIS)\""
   }
  ]
 }
