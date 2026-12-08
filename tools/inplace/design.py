@@ -150,7 +150,8 @@ def card_in_place(doc, fx, rgb, width, depth=0):
     if st2 != st:
         # the gradient's clip is the card's shape: with no filled path of its own it is filled white and outlined there
         # (Cars24 p2 2026-12-08: the "About" panel came out as bare text). `W B` paints first, then clips
-        if not done and len(re.findall(rb'(?<![\w/*.])W\s+n(?![\w*])', st2)) == 1:
+        # all four corners rounded: a cover card that is open at the top (Cars24 p1) stays plain white
+        if not done and len(re.findall(rb'(?<![\w/*.])W\s+n(?![\w*])', st2)) == 1 and len(re.findall(rb'(?<![\w/*.])c(?![\w*])', re.split(rb'(?<![\w/*.])W\s+n', st2)[0])) >= 4:
             st2 = b'1 1 1 rg %.4f %.4f %.4f RG %.2f w ' % (*rgb, width) + re.sub(rb'(?<![\w/*.])W\s+n(?![\w*])', b'W B', re.sub(rb'/[\w.+-]+\s+gs\b', b'', st2))
             done = True
         doc.update_stream(fx, st2)
