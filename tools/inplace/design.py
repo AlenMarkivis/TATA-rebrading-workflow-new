@@ -585,6 +585,9 @@ def blue_pixels(doc, xref):
     m = offblue_mask(a)
     if not m.any(): return 0
     _, s, v = hsv(a[m])
+    # a bright, saturated red or pink keeps both when only its hue turns: an electric blue (#0055FF) no palette colour
+    # is near (Burjeel p2 2026-12-08). A fully saturated pixel is at most as bright as Cobalt; a pale one may go to white
+    v = np.minimum(v, 0.655 + (1 - s) * 0.345)
     hh = COBALT_HUE / 60; i = int(hh) % 6; f = hh - int(hh)
     p_, q, t = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
     a[m] = np.stack([(v, t, p_), (q, v, p_), (p_, v, t), (p_, q, v), (t, p_, v), (v, p_, q)][i], axis=-1) * 255

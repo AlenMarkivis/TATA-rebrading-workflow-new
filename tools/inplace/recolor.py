@@ -258,6 +258,10 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
                 finally: ctx.forms = outer
                 if fnew != fdata: ctx.doc.update_stream(fx, fnew)
         rgb = rgb_of(tok, nums) if all(k == 'num' for k, _ in operands) else None
+        # a pattern fill (`/P0 scn`: gradient-filled text) is not the colour set before it: text shown in it keeps the
+        # pattern, which the gradient rules recolour (Cars24 p4 2026-12-08: three of four gradient labels were given the
+        # Grey of an earlier black fill, one stayed a gradient)
+        if tok == b'scn' and operands and not all(k == 'num' for k, _ in operands): fill_src, fill_raw = None, None
         if tok in (b'sc', b'scn', b'SC', b'SCN') and len(nums) == 1 and ctx and cspace[tok in (b'SC', b'SCN')] in getattr(ctx, 'reg', ()):
             rgb = [(1 - nums[0]) * 255] * 3   # registration tint -> grey; written back as DeviceRGB below
             tok_rgb = True

@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
 // caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
 // was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, callCap: { proofreader: 80_000, look: 200_000, advisor: 240_000, builder: 270_000, recheck: 240_000, qa: 380_000 } /* one call: about 1.5x the largest good call seen (2026-12-08); a call past it is going nowhere */, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, htmlRebuild: false, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 550_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -70,7 +70,7 @@ async function agent(job, role, task, { model, tools, turns }) {
   if (LIMIT) throw Object.assign(new Error(LIMIT), { pause: true });
   const used = job.meta.tokens_total || 0;
   if (used >= CFG.tokenCap) throw Object.assign(new Error(`token cap ${CFG.tokenCap / 1e6}M reached (${(used / 1e6).toFixed(2)}M)`), { escalate: true });
-  const mins = (Date.now() - Date.parse(job.meta.started || job.meta.created)) / 60000, budget = Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length);
+  const mins = (Date.now() - Date.parse(job.meta.started || job.meta.created)) / 60000, budget = Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
   if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
   // the user's notes for this PDF (<pdf>.notes.md beside the source), given to every role
   const notes = read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md'));
@@ -82,9 +82,9 @@ async function agent(job, role, task, { model, tools, turns }) {
     ...(tools.length ? ['--allowedTools', tools.join(',')] : [])];
   const t0 = Date.now();
   // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
-  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const seen = {}; const cap = CFG.callCap[role] || 400_000;
+  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const seen = {}; const cap = (CFG.callCap[role] || 400_000) * Math.max(1, job.meta.pages.length / 12);
   fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
-  const r = await sh('claude', args, { input: prompt, killAfterMs: Math.max(60_000, (budget - mins) * 60_000), onLine: (l) => {
+  const r = await sh('claude', args, { input: prompt, killAfterMs: Math.min(/builder|patcher/.test(role) ? Infinity : CFG.callMins * 60_000 /* a builder runs builds inside its call */, Math.max(60_000, (budget - mins) * 60_000)), onLine: (l) => {
     let e; try { e = JSON.parse(l); } catch { return; }
     if (e.type === 'result') { d = e; return; }
     const u = e.type === 'assistant' && e.message?.usage;
@@ -202,7 +202,8 @@ async function intake(pdf, opts) {
 }
 
 // ---------- checks on the final (assembled) PDF
-const t2Pages = (job) => job.meta.pages.filter((p) => p.tier === 'T2').map((p) => p.page);
+// pages rebuilt in HTML: only the ones the user ordered (--redesign) while the automatic rebuild is off (CFG.htmlRebuild)
+const t2Pages = (job) => job.meta.pages.filter((p) => p.tier === 'T2' && (CFG.htmlRebuild || (job.meta.redesign || []).includes(p.page))).map((p) => p.page);
 async function finalPdf(job, v) {
   const inplace = path.join(job.dir, `02-inplace/${v}.pdf`);
   const pages = job.meta.stages.t2?.done ? t2Pages(job) : []; // before the T2 stage, check the in-place build alone
@@ -458,6 +459,9 @@ async function runJob(job) {
     if (stuck.length) {
       const pages = [...new Set(stuck.map((f) => Number(f.page)).filter((p) => job.meta.pages.some((q) => q.page === p)))];
       const max = Math.max(2, Math.ceil(job.meta.pages.length / 3));
+      // the HTML page rebuild is off the automatic path (user 2026-12-07, SYSTEM-PLAN: back only if pilots show pages the
+      // in-place operations cannot fix). It made things worse where it ran: Cavell p1 came out almost blank, Banca p10 81 % off
+      if (!CFG.htmlRebuild) return finish(job, 'escalated', `QA findings no setting can fix: ${stuckText(stuck)}`);
       if (!pages.length || pages.length > max) return finish(job, 'escalated', `QA findings with no settings fix on ${pages.length || 'unknown'} page(s) (HTML rebuild limit ${max}): ${stuckText(stuck)}`);
       const rc = await stage(job, 'rebuild-stuck', async () => {
         for (const p of job.meta.pages) if (pages.includes(p.page) && p.tier !== 'T2') { p.tier = 'T2'; p.reasons = [...(p.reasons || []), 'QA finding with no in-place fix: rebuilt in HTML']; }

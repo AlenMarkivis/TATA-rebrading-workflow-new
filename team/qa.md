@@ -10,6 +10,9 @@ images; colours by role; logos untouched (old izo logos deleted via remove_logo,
 solid tiles, white cards with a thin Azure outline, no near-black navies, no washes or textures.
 Fonts: a source whose Trebuchet MS is not embedded renders here in a stand-in face; the build embeds real Trebuchet
 (wider "/" and "|", other glyph shapes). Same font name in source and output = not a finding (Prometheus 2026-12-04).
+The build re-sets every other face in Trebuchet MS on purpose (rules/decisions.md, brand font: user 2026-12-04), serif
+headings and quotes included: a changed typeface is never a finding (Cavell 2026-12-08). Report only what the swap broke:
+text that now overflows, overlaps or lost its weight.
 Budget: 22 turns. Write the JSON by turn 14 at the latest (a missing file = the QC run is wasted), then refine it with
 Edit if turns remain. Write it (valid), then reply with one line:
 {"findings": [{"id": "Q1", "page": 2, "where": "x0,y0,x1,y1 or description", "class": "unintended change | missing content |
