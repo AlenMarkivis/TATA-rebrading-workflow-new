@@ -82,13 +82,14 @@ async function agent(job, role, task, { model, tools, turns }) {
     ...(tools.length ? ['--allowedTools', tools.join(',')] : [])];
   const t0 = Date.now();
   // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
-  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const cap = CFG.callCap[role] || 400_000;
+  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const seen = {}; const cap = CFG.callCap[role] || 400_000;
   fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
   const r = await sh('claude', args, { input: prompt, killAfterMs: Math.max(60_000, (budget - mins) * 60_000), onLine: (l) => {
     let e; try { e = JSON.parse(l); } catch { return; }
     if (e.type === 'result') { d = e; return; }
     const u = e.type === 'assistant' && e.message?.usage;
-    if (u) live += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
+    // one message arrives as several events (one per content block), each with the same usage: counted once per message id
+    if (u) { seen[e.message.id || Object.keys(seen).length] = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0); live = Object.values(seen).reduce((x, y) => x + y, 0); }
     for (const c of (e.type === 'assistant' && e.message?.content) || []) {
       const s = c.type === 'text' ? c.text : c.type === 'tool_use' ? `> ${c.name} ${JSON.stringify(c.input).slice(0, 300)}` : '';
       if (s.trim()) fs.appendFileSync(lf, `[${new Date().toISOString().slice(11, 19)}] ${s.trim()}\n`);
