@@ -552,7 +552,10 @@ const md5 = (f) => crypto.createHash('md5').update(fs.readFileSync(f)).digest('h
 // the user files output folders into sub-folders (output/Cloud/<slug>, 2026-12-07): a job's output stays where its folder is
 function outDir(slug) {
   const flat = path.join(OUT, slug); if (fs.existsSync(flat) || !fs.existsSync(OUT)) return flat;
-  return fs.readdirSync(OUT, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(OUT, e.name, slug)).find((q) => fs.existsSync(q)) || flat;
+  // one or two folders down (output/Cloud/<slug>, output/archive/Cloud/<slug>: user 2026-12-08 archived older jobs)
+  const subs = (d) => fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(d, e.name));
+  const one = subs(OUT);
+  return [...one, ...one.flatMap(subs)].map((d) => path.join(d, slug)).find((q) => fs.existsSync(q)) || flat;
 }
 // the file a build is measured against: tests/targets.json {slug: path} if listed, else the newest PDF in the job's output folder
 function target(slug) {
