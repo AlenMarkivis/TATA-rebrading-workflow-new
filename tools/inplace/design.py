@@ -153,7 +153,8 @@ def card_in_place(doc, fx, rgb, width, depth=0):
         # all four corners rounded: a cover card that is open at the top (Cars24 p1) stays plain white
         if not done and len(re.findall(rb'(?<![\w/*.])W\s+n(?![\w*])', st2)) == 1 and len(re.findall(rb'(?<![\w/*.])c(?![\w*])', re.split(rb'(?<![\w/*.])W\s+n', st2)[0])) >= 4:
             st2 = b'1 1 1 rg %.4f %.4f %.4f RG %.2f w ' % (*rgb, width) + re.sub(rb'(?<![\w/*.])W\s+n(?![\w*])', b'W B', re.sub(rb'/[\w.+-]+\s+gs\b', b'', st2))
-            done = True
+            # its sub-form is the card's shadow: gone, or it gets a second, square outline (Cars24 p2)
+            doc.update_stream(fx, re.sub(rb'/[\w.+-]+\s+Do\b', b'', st2)); return True
         doc.update_stream(fx, st2)
     if depth < 3:
         for x in subforms(doc, fx):

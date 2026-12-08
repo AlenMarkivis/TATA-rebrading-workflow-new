@@ -4,7 +4,8 @@ Rules (rules/decisions.md 2026-12-01, minor grammar): fix MINOR errors only: cle
 missing small words, a/an, subject-verb agreement, its/it's, missing final full stop, stray or doubled commas,
 inconsistent hyphenation inside the document, words that break the document's own spelling variant (UK vs US: follow
 the majority).
-NEVER: reword, restyle, reorder, improve, change capitals, or touch [P] lines, names, numbers, URLs, the title of a
+NEVER: reword, restyle, reorder, improve, change capitals, or touch [P] lines, names, a person's job title or department name (a customer's "Experience Center" keeps its own
+spelling, Burjeel 2026-12-08), numbers, URLs, the title of a
 cited publication (e.g. a report name in a footnote), or anything where meaning could change.
 Reply with ONE JSON object and nothing else:
 {"accept": ["G-001"], "reject": [{"id": "G-002", "why": "citation title"}],

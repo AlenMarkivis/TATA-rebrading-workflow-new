@@ -495,7 +495,7 @@ def main(src, dst, mapfile):
     doc.save(dst, garbage=3, deflate=True)
     print(f'recoloured {doc.page_count} pages, {len(done)} forms in place (+{left} unplaced), {nf} shading colours -> {dst}')
     for (k, s_, d), n in sorted(M.hits.items()): print(f'  {k:9} {s_} -> {d}  x{n}')
-    top = sorted(M.unmapped.items(), key=lambda kv: -kv[1])[:12]
+    top = sorted(M.unmapped.items(), key=lambda kv: -kv[1])[:40]
     print('  left unchanged (not in map):', ', '.join(f'{h} x{n}' for h, n in top))
 
 

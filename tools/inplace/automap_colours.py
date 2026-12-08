@@ -250,6 +250,9 @@ def propose(pdf):
     # a non-blue colour drawn only as one small cluster on <= 2 pages may be a company logo: asked, never mapped
     flagged = sorted(h for h in logo_like(pdf, {h for h in fc if family(h) == 'other' and h not in PALETTE and not skin(h)}) if h not in tc)
     for h in flagged: fill.pop(h, None)
+    # asked only for the 12 most used colours, as before the list grew to 40 (2026-12-08): a rarer logo-like colour is
+    # kept without a question, as it always was
+    flagged = [h for h in flagged if h in list(fc)[:12]]
     keep = sorted({h for h in list(tc) + list(fc) if is_wordmark(h)})
     marks, mark_azure = quote_marks(pdf, {h for h, v in fill.items() if v == WHITE})
     fill.update(mark_azure)
@@ -263,7 +266,10 @@ def propose(pdf):
             if d.get('fill') and d['rect'].get_area() > 0.15 * page.rect.get_area(): panels.add('#%02X%02X%02X' % tuple(round(c * 255) for c in d['fill']))
             for k in used:
                 if d.get(k) and (k == 'fill' or (d.get('width') or 0) <= 1.5): used[k].add('#%02X%02X%02X' % tuple(round(c * 255) for c in d[k]))
-    fill.update({h: ROYAL for h in panels if h in fill and not fill[h] and family(h) == 'neutral' and hls(h)[1] < 0.15 and not is_wordmark(h)})
+    black = {h for h in panels if h in fill and not fill[h] and family(h) == 'neutral' and hls(h)[1] < 0.15 and not is_wordmark(h)}
+    # with the near-black panels Royal, a dark blue on them would vanish (Cavell p4 bar, p6 pie slice #1F6678): Cobalt
+    if black: fill.update({h: COBALT for h, v in fill.items() if v == ROYAL and family(h) == 'blue' and hls(h)[1] >= 0.2})
+    fill.update({h: ROYAL for h in black})
     fill.update({h: AZURE for h, v in fill.items() if v == WHITE and 0.42 <= hls(h)[0] <= 0.72 and max(rgb(h)) - min(rgb(h)) >= 8 and h in used['color'] - used['fill']})   # pale blue by hue: family() calls it neutral
     # a pale grey only ever stroked thin is a table rule (pricing list 2026-12-07: #EBECEC 0.75 pt cell borders went white
     # and the table lost its grid): rules are Azure (decisions.md palette roles)
