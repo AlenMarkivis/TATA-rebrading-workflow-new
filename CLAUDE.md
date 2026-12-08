@@ -30,7 +30,9 @@ python -P -E tools/zoom.py jobs/<slug> <out.pdf> <page> <x0> <y0> <x1> <y1>   # 
 Job endings: `delivered` (final file), `needs_answer` (file "- WAITING FOR ANSWERS": client questions go in `<pdf>.answers.json`,
 design decisions in `<pdf>.notes.md`, then rerun with `--fresh`), `paused` (Claude usage limit: run the same command again
 after the reset, the job resumes at its step), `escalated` (file "- NOT FINAL"). A finished PDF is never redone without `--fresh`.
-A QA finding no in-place setting can fix gets that page rebuilt in HTML and merged (once per job, at most a third of the pages).
+Flow (simple, user 2026-12-08): scripts + proofreader → content check → design scripts + Look → one check (nomenclature,
+colours, layout only) → at most one repair build → script gates → delivery; remaining design remarks go in QA.md, they do not
+block. Pages are rebuilt in HTML only when ordered with `--redesign`.
 Batches run up to 6 light + 3 heavy jobs at once.
 Python is always `python -P -E`. Never read `extract.json`, raw PDFs, workbooks or job HTML (base64) whole.
 

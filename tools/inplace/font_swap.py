@@ -317,6 +317,21 @@ def swap_page(page):
     # the stream order, and baseline order interleaves columns (whitepaper p8 "uptime, an / Cloud-native")
     order = {id(f[2]): k for k, f in enumerate(frags0)}
     joined.sort(key=lambda f: order[id(f[2])])
+    # a narrow source face (Cavell's serif, 2026-12-08) is wider in Trebuchet: its quotes ran into the next panel. A block
+    # whose widest re-set line would pass its source width is set smaller, all lines alike (at most 20 %)
+    seen = set()
+    for lines, i, ln in joined:
+        if id(lines) in seen: continue
+        seen.add(id(lines)); f = 1.0
+        for l in lines:
+            if abs(l['dir'][1]) > 0.01 or any(foreign(s) for s in l['spans'] if s['chars']) or all(keep(s) for s in l['spans']): continue
+            pl = plan_line(l, 'left')
+            if not pl: continue
+            old = l['bbox'][2] - pl[0][0]; new = pl[-1][0] + wlen(pl[-1][1]) - pl[0][0]
+            if old > 20 and new > old * 1.01: f = min(f, old / new)
+        if f < 1:
+            for l in lines:
+                for s in l['spans']: s['size'] *= max(f, 0.8)
     for lines, i, ln in joined:
         if all(keep(s) or all(c['c'].isspace() for c in s['chars']) for s in ln['spans']): continue   # a Calibri space alone is no reason
         if any(foreign(s) for s in ln['spans'] if s['chars']):

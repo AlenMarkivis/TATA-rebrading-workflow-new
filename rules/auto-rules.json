@@ -2,7 +2,7 @@
  "_note": "Standing decisions as rules for tools/inplace/automap.py. Ordered: the first rule that matches a piece of a line wins. Python regex, case-insensitive; text_edit.py keeps the source capitals. Add a rule here when the user makes a standing naming/language decision (and the decision in CLAUDE.md).",
  "rules": [
   {
-   "find": "\\(\\s*formerly\\s+known\\s+as\\s+[^)]{2,60}\\)",
+   "find": "\\(\\s*formerly\\s+(?:known\\s+as\\s+)?[^)]{2,60}\\)",
    "replace": "(drop this note: both names are now the new name)",
    "type": "FLAG",
    "source": "rules/decisions.md 2026-12-07",

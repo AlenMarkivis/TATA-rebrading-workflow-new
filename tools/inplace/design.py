@@ -147,7 +147,13 @@ def card_in_place(doc, fx, rgb, width, depth=0):
     # gs above, so the pale pink->lilac card came out a solid blue gradient under dark text)
     st = doc.xref_stream(fx) or b''
     st2 = re.sub(rb'/[\w.+-]+\s+sh(?![\w*])', b'q 1 1 1 rg -10000 -10000 20000 20000 re f Q', st)
-    if st2 != st: doc.update_stream(fx, st2)
+    if st2 != st:
+        # the gradient's clip is the card's shape: with no filled path of its own it is filled white and outlined there
+        # (Cars24 p2 2026-12-08: the "About" panel came out as bare text). `W B` paints first, then clips
+        if not done and len(re.findall(rb'(?<![\w/*.])W\s+n(?![\w*])', st2)) == 1:
+            st2 = b'1 1 1 rg %.4f %.4f %.4f RG %.2f w ' % (*rgb, width) + re.sub(rb'(?<![\w/*.])W\s+n(?![\w*])', b'W B', re.sub(rb'/[\w.+-]+\s+gs\b', b'', st2))
+            done = True
+        doc.update_stream(fx, st2)
     if depth < 3:
         for x in subforms(doc, fx):
             if doc.xref_get_key(x, 'Subtype')[1] == '/Form': done = card_in_place(doc, x, rgb, width, depth + 1) or done
@@ -1896,7 +1902,11 @@ def blend_images(doc, keys):
             out = (img + (ring - edge) * w).round().clip(0, 255).astype(np.uint8)
             rgb = pymupdf.Pixmap(pymupdf.csRGB, W, H, np.ascontiguousarray(out).tobytes(), False)
             if src.alpha: rgb = pymupdf.Pixmap(rgb, pymupdf.Pixmap(pymupdf.csGRAY, W, H, np.ascontiguousarray(a[..., 3]).tobytes(), False))
-            if 'DCT' in doc.xref_get_key(x, 'Filter')[1] and not src.alpha: page.replace_image(x, stream=rgb.tobytes('jpg', jpg_quality=92))
+            # a separate soft mask (Cavell corner glow 2026-12-08) is lost by replace_image: its hidden black corners
+            # showed as a hard rectangle on six pages
+            sm = doc.xref_get_key(x, 'SMask'); masked = not src.alpha and sm[0] == 'xref'
+            if masked: rgb = pymupdf.Pixmap(rgb, mask_for(doc, sm, rgb))
+            if 'DCT' in doc.xref_get_key(x, 'Filter')[1] and not src.alpha and not masked: page.replace_image(x, stream=rgb.tobytes('jpg', jpg_quality=92))
             else: page.replace_image(x, pixmap=rgb)
             print(f'  image {key} xref {x}: edge #%02X%02X%02X -> page #%02X%02X%02X' % (*[int(v) for v in edge], *[int(v) for v in ring]))
 
@@ -2145,6 +2155,19 @@ def cmd_apply(src, dst, spec):
     for key in cfg.get('crush_black', []): crush_black(doc, image_xref(doc, key))
     drop_shadows(doc, cfg.get('drop_shadows', []))
     if cfg.get('unblend_photos'): unblend_photos(doc)
+    # a photo laid over a band in Overlay turns electric blue (#0050F0) once the band is Royal (Burjeel p2 2026-12-08):
+    # Soft Light keeps the picture's texture between Royal and Cobalt
+    # only on a page whose band picture was set to plain Royal: over a light band Overlay is right (TataCliq p2)
+    n = 0; royal = {x for k, v in cfg.get('gradient_images', {}).items() if v[0] == v[1] for x in art_by_key(doc, k)}
+    for page in doc:
+        if not royal & {im[0] for im in page.get_images(full=True)}: continue
+        t, v = doc.xref_get_key(page.xref, 'Resources/ExtGState')
+        host = int(v.split()[0]) if t == 'xref' else page.xref; pre = '' if t == 'xref' else 'Resources/ExtGState/'
+        for name in doc.xref_get_keys(host) if t == 'xref' else re.findall(r'/([^\s/]+)\s+\d+ 0 R', v):
+            g = doc.xref_get_key(host, pre + name)
+            if g[0] == 'xref' and doc.xref_get_key(int(g[1].split()[0]), 'BM')[1] == '/Overlay':
+                doc.xref_set_key(int(g[1].split()[0]), 'BM', '/SoftLight'); n += 1
+    if n: print(f'  {n} Overlay blend state(s) -> Soft Light')
     # old izo/vayu logos leave the page first: deleted, never painted over (user 2026-12-04). Before any move: a box
     # moved into the logo's place went with it (pricing list 2026-12-07: the footer CTA moved to the margin lost its button)
     for pg, box, kind, *_ in cfg.get('remove_logo', []):
