@@ -9,8 +9,9 @@ In the folder:
 - `cand/candidates.json` and `cand/cand-*.png`: one strip per decision. A = as in the source, B = the object removed
   (the real result), C = in blue tones, D = plain Royal (C and D are rough previews; judge the idea, not the edges).
 
-How to work (few turns): read `cand/candidates.json`, then read ALL the strips in one turn (parallel Read calls), then
-the page sheets you need for context in one more turn, then write the file.
+How to work (3 turns, every extra turn re-reads all the pictures): read `cand/candidates.json`; read ALL the strips in
+one turn (parallel Read calls); write the file. Do not read `objects.json`. Open a page sheet only when a strip alone
+cannot settle a `remove` (at most 2 sheets, in the same turn as the strips if you can tell from the list).
 
 The look to aim for: clean pages; bands in Royal to Cobalt blue; no grid, mosaic, tile, line or texture pattern behind
 content; no near-black navy; no orange, red, green, purple or teal graphics (they become blues); photos of people,
@@ -40,9 +41,9 @@ Choose one action per decision:
 - `royal`: a band or panel that should become a plain Royal band.
 - `keep`: content, logos, photos, and anything already on brand.
 - `ask`: two options are equally defensible; say in `why` what the user must decide.
-A decision for a group applies to every member, so check the members on the sheets before choosing `remove`.
+A decision for a group applies to every member, so choose `remove` for a group only when it is decoration wherever it appears (`members` in candidates.json lists them).
 
-Also list under `missed` any defect you can see on the sheets that no numbered object covers (for example a pattern,
+Also list under `missed` any defect you can see on the strips or sheets you opened that no numbered object covers (for example a pattern,
 button or social icon baked into a picture, or a picture that looks soft: `dpi` under 100).
 
 Write valid JSON, then reply with one line:

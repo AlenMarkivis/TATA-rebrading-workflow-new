@@ -296,7 +296,7 @@ async function runJob(job) {
         const L = path.join(J, '05-qa/look'), src = path.join(J, '02-inplace/v1-text.pdf'), oj = path.join(L, 'objects.json'), cj = path.join(L, 'cand/candidates.json'), lj = path.join(L, 'LOOK.json');
         fs.rmSync(L, { recursive: true, force: true }); fs.mkdirSync(L, { recursive: true });
         await py('tools/inplace/design.py', 'objects', src, oj, path.join(L, 'sheets'));
-        await py('tools/inplace/design.py', 'candidates', src, oj, path.join(L, 'cand'));
+        await py('tools/inplace/design.py', 'candidates', src, oj, path.join(L, 'cand'), '16');   // the 16 largest decisions: every strip is re-read on each later turn of the call
         const cands = readJ(cj, []);
         if (!cands.length) log(job, 'look skipped: no doubtful object');
         else {
