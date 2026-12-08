@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS = path.join(ROOT, 'jobs');
 // caps (FIX-PLAN 2026-12-04): 3M tokens per PDF; time budget 3 min per page (18 min for a 5-6 page PDF, user's bar
 // was ~30 min); at a cap the job stops and its best build goes to output/ marked NOT FINAL
-const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, callCap: { proofreader: 80_000, look: 260_000, advisor: 260_000, builder: 350_000, recheck: 260_000, qa: 420_000 } /* one call: about 1.5x the largest good call seen (2026-12-08); a call past it is going nowhere */, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', design: 'claude-opus-4-8' }, tokenCap: 3_000_000, callCap: { proofreader: 80_000, look: 200_000, advisor: 240_000, builder: 270_000, recheck: 240_000, qa: 380_000 } /* one call: about 1.5x the largest good call seen (2026-12-08); a call past it is going nowhere */, minPerPage: 3, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell

@@ -50,8 +50,12 @@ def fix_page(page, bg):
                 # spread test skipped small text on a plain bubble with an icon edge in its box (voice-apis p10 2026-12-07)
                 if not len(patch): continue
                 lp = lum(patch)
-                if (np.abs(lp - np.median(lp)) > 0.15).mean() > 0.25: continue
-                patch = patch[np.abs(lp - np.median(lp)) <= 0.15]   # judge the plain background, not the icon edge
+                busy = (np.abs(lp - np.median(lp)) > 0.15).mean() > 0.25
+                # two light tones (or two dark ones) are not a photo: the same text colour reads on both, so the span is
+                # judged on its worst part (NBFC p7 2026-12-08: Grey on white + pale blue, 3.9:1, skipped as busy and
+                # left for a builder round every run)
+                if busy and not (np.percentile(lp, 5) > 0.55 or np.percentile(lp, 95) < 0.2): continue
+                if not busy: patch = patch[np.abs(lp - np.median(lp)) <= 0.15]   # judge the plain background, not the icon edge
                 col = [(s['color'] >> k) & 255 for k in (16, 8, 0)]
                 if '#%02X%02X%02X' % tuple(col) not in PALETTE: continue   # kept/Flagged colour: stays as in the source
                 # ...and on a kept off-palette background (evolving 2026-12-07: white callouts on orange #FF8536 panels the
