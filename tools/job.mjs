@@ -302,7 +302,7 @@ async function runJob(job) {
               const cf = path.join(J, 'approved-change-map.md'), md = read(cf).split('\n'); let at = md.findIndex((l) => /^\|---/.test(l)), k = 0;
               while (at >= 0 && (md[at + 1] || '').startsWith('|')) at++;
               for (const [pg, , label] of (readJ(tmp).white_buttons || []).filter((b) => b[2])) {
-                const row = `| D-L${++k} | ${pg} | - | (image text) | ${label} | DESIGN | button label was pixels: redrawn as live text, wording read from the page by the Look step | rules/decisions.md 2026-12-08 | Approved |`;
+                const row = `| DL-${++k} | ${pg} | - | (image text) | ${label} | DESIGN | button label was pixels: redrawn as live text, wording read from the page by the Look step | rules/decisions.md 2026-12-08 | Approved |`;
                 if (at >= 0 && !md.some((l) => l.includes(`| ${pg} | - | (image text) | ${label} |`))) md.splice(++at, 0, row);
               }
               fs.writeFileSync(cf, md.join('\n'));
