@@ -18,7 +18,9 @@ Fonts: a source whose Trebuchet MS is not embedded renders here in a stand-in fa
 (wider "/" and "|", other glyph shapes). Same font name in source and output = not a finding (Prometheus 2026-12-04).
 The build re-sets every other face in Trebuchet MS on purpose (rules/decisions.md, brand font: user 2026-12-04), serif
 headings and quotes included: a changed typeface is never a finding (Cavell 2026-12-08). Report only what the swap broke:
-text that now overflows, overlaps or lost its weight.
+text that now overflows, overlaps or lost its weight (a bold source line set in regular). Trebuchet MS Bold
+is the heaviest face there is: a Black / Heavy / ExtraBold source title set in Trebuchet Bold looks lighter and is NOT a
+finding (automakers p1 2026-12-09: measured, it was true Bold).
 Budget: 30 turns. Write the JSON by turn 14 at the latest (a missing file = the QC run is wasted), then refine it with
 Edit if turns remain, then fix. Write it (valid), then reply with one line:
 {"findings": [{"id": "Q1", "page": 2, "where": "x0,y0,x1,y1 or description", "class": "unintended change | missing content |
@@ -41,6 +43,14 @@ For each open critical/major finding with `fix_via` colour-map or design.json, e
   A picture is named by its pixel size "WxH" (as the entries already in design.json): `"blue_images": ["WxH"]` turns
   its non-blue pixels blue; `"blue_keep": {"WxH": [[fx0, fy0, fx1, fy1]]}` keeps boxes of it (fractions 0-1 of the
   picture) in their own colours, for a logo that turned blue.
+  A `blue_keep` box around a white or grey logo leaves a patch of the old colour: delete that box.
+  `"blue_only": {"WxH": ["purple"]}` limits the change to those colour families (red orange yellow green purple),
+  for a photograph under a coloured overlay. A whole picture flattened to one blue wash with its words, logos or photo
+  lost is `gradient_images`: delete its entry there and use `blue_images` (+ `blue_only` / `blue_keep`) instead.
+  A tile, bar or panel that came out textured, washed or in an off-palette gradient (wave lines, a purple fade): make
+  it one solid colour with `"solid": [[page, op, "#003080"]]` (Royal, or Cobalt beside Royal neighbours) and delete
+  that [page, op] from `flatten`; then map its text to White in `text_dark`. Find op with `design.py list`. This is a
+  settings fix, not `tool` (ccaas-survey 2026-12-09: eight tile findings were left as `tool`).
 Change only what a finding needs; keep both files valid JSON; never touch the change map, a logo or a client question.
 Then set `"fixed_in_settings": true` on each finding you fixed (it stays "open": the build has not run yet). A finding you
 cannot fix with these keys keeps its `fix_via` and no flag. Minor findings are not fixed.

@@ -74,6 +74,9 @@ export async function pageGraphics(page) {
   const ops = await page.getOperatorList();
   const O = pdfjs.OPS;
   const images = []; const colours = new Map();
+  // fonts drawn only as a clipping path (text render mode 4-7: letters that show a picture through them, juniper p1
+  // 2026-12-09): artwork, not live text for the brand-font check
+  const clipFonts = new Set(), seenFonts = new Set(); let mode = 0, font = null;
   let ctm = [1, 0, 0, 1, 0, 0]; const stack = [];
   const mul = (m, n) => [m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
   for (let i = 0; i < ops.fnArray.length; i++) {
@@ -81,6 +84,9 @@ export async function pageGraphics(page) {
     if (fn === O.save) stack.push(ctm);
     else if (fn === O.restore) ctm = stack.pop() || ctm;
     else if (fn === O.transform) ctm = mul(ctm, args);
+    else if (fn === O.setTextRenderingMode) mode = args[0];
+    else if (fn === O.setFont) font = args[0];
+    else if ((fn === O.showText || fn === O.showSpacedText || fn === O.nextLineShowText || fn === O.nextLineSetSpacingShowText) && font) (mode >= 4 ? clipFonts : seenFonts).add(font);
     else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintImageMaskXObject) {
       const x = ctm[4], y = ctm[5], w = Math.hypot(ctm[0], ctm[1]), h = Math.hypot(ctm[2], ctm[3]);
       images.push({ id: typeof args[0] === 'string' ? args[0] : 'inline', x: +x.toFixed(1), yBottom: +y.toFixed(1), w: +w.toFixed(1), h: +h.toFixed(1), srcW: args[1], srcH: args[2] });
@@ -89,7 +95,7 @@ export async function pageGraphics(page) {
       colours.set(hex.toUpperCase(), (colours.get(hex.toUpperCase()) || 0) + 1);
     }
   }
-  return { images, colours: [...colours.entries()].sort((a, b) => b[1] - a[1]) };
+  return { images, colours: [...colours.entries()].sort((a, b) => b[1] - a[1]), clipOnly: [...clipFonts].filter((f) => !seenFonts.has(f)) };
 }
 
 export async function renderPage(page, scale, outFile) {

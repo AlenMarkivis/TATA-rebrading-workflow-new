@@ -35,7 +35,10 @@ Choose one action per decision:
   what is lost: if text, a chart, a diagram, a logo, a photo or a container that holds text disappears in B, it is not `remove`.
   A soft glow or shadow that is the only edge of a white card on a white page is the card's outline: `keep` (InterGlobe
   p3/p4/p6: the user kept it; removed, the card dissolves into the page). Remove a shadow only when it shows as a grey box.
-- `blue`: a graphic or background picture in an off-brand or near-black colour that should stay, in blue tones. Orange and
+- `blue`: a background or band picture in an off-brand or near-black colour that holds NOTHING but colour: a gradient,
+  a glow, a texture, a dark stock backdrop. The whole picture is redrawn in blue tones, so any words, logo, icon or
+  photograph inside it are flattened and lost (juniper p1: a cover picture with the title, two logos and an office
+  photo under a purple overlay came out as one blue wash with no title). If the picture holds any of those: `recolour`. Orange and
   warm tones are never `keep` or `ask` (user 2026-12-08: palette only); only logos and real photographs keep their colours.
   For a Contact-us style button that is part of a picture, add `"label": "<its wording, read from the page>"` to the decision.
 - `recolour`: a picture that is an illustration, diagram or mock-up (drawn objects, icons, labels, a phone screen), not a
@@ -44,6 +47,12 @@ Choose one action per decision:
   logo (WhatsApp, Microsoft, Cisco, a customer) or a real photograph of a person or product, box each one in
   `"keep": [[x0, y0, x1, y1]]`: fractions 0-1 of the picture as panel A shows it (0,0 = its top-left corner), a little
   generous. Those boxes keep their own colours. A logo left unboxed turns blue, which is a fault.
+  Box only a logo in its own colours (WhatsApp green, a customer's coloured mark). A white, black or grey logo needs
+  no box: it does not change, and a box around it keeps the purple or orange behind it (juniper p1: two purple patches).
+  Keep each box tight to the mark itself.
+  If the picture also holds a real photograph (people, an office, a product), add `"only": ["purple"]` with the colour
+  families of the overlay or graphic to change (red, orange, yellow, green, purple; pink and magenta count as purple):
+  the rest of the photograph keeps its colours.
 - `royal`: a band or panel that should become a plain Royal band.
 - `keep`: content, logos, photos, and anything already on brand.
 - `ask`: two options are equally defensible; say in `why` what the user must decide.

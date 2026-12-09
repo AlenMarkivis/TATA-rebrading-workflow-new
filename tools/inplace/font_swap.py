@@ -245,7 +245,10 @@ def alignment(lines, i, shapes):
             # ems, and its full-width body lines were stretched (whatsapp-buttons p2 2026-12-08)
             big = lambda l: max(sp['size'] for sp in l['spans'])
             g = [sum(x) / len(x) / big(l) for l in lines[:-1] if abs(big(l) - big(ln)) < 0.2 for x in [gaps(l)] if x]
-            if i < len(lines) - 1 and abs(x1 - max(b)) < 1.5 and len(g) >= 2 and max(g) > 1.15 * min(g) + 0.01:
+            # at least two lines must reach the right edge: the one widest line of a ragged title always does, and a
+            # display face kerns its word gaps unevenly (automakers p1 2026-12-09: "Landscape    for" stretched to the edge)
+            full = sum(abs(q - max(b)) < 1.5 for q in b[:-1])
+            if i < len(lines) - 1 and abs(x1 - max(b)) < 1.5 and full >= 2 and len(g) >= 2 and max(g) > 1.15 * min(g) + 0.01:
                 return 'justify'
             return 'left'
         c = [(p + q) / 2 for p, q in zip(a, b)]
@@ -357,6 +360,7 @@ def draw_word(page, x, w):
 
 
 def swap_page(page):
+    clip_text = bool(re.search(rb'(?<![\d.])[4-7]\s+Tr(?![A-Za-z])', page.read_contents()))
     shapes = [d['rect'] for d in page.get_drawings() if d['rect'].get_area() < 0.25 * page.rect.get_area()]
     todo, strips, frags, vert = [], [], [], []
     raw = page.get_text('rawdict')['blocks']
@@ -443,6 +447,10 @@ def swap_page(page):
         if all(keep(s) or all(c['c'].isspace() for c in s['chars']) for s in ln['spans']): continue   # a Calibri space alone is no reason
         if any(foreign(s) for s in ln['spans'] if s['chars']):
             continue   # shortcut: lines mixing a symbol font are left as they are; split them when a PDF has one
+        # text used as a clipping path (render mode 4-7: the letters are a window onto a picture, juniper p1 2026-12-09:
+        # the cover's title and award line are white picture seen through SofiaPro glyphs) is not live text to re-set:
+        # taking the glyphs out closed the window and the words vanished from the page
+        if clip_text and all(s.get('alpha') == 0 for s in ln['spans'] if s['chars']) and not any(type3(s) for s in ln['spans']): continue
         if id(ln) in hidden:
             for s in ln['spans']: s['alpha'], s['color'] = 0, 0xFFFFFF   # invisible: any palette colour
         todo.append(plan_line(ln, alignment(lines, i, shapes)))

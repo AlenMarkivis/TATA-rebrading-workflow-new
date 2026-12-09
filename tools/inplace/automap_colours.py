@@ -327,6 +327,12 @@ def propose(pdf):
     # with the near-black panels Royal, a dark blue on them would vanish (Cavell p4 bar, p6 pie slice #1F6678): Cobalt
     if black: fill.update({h: COBALT for h, v in fill.items() if v == ROYAL and family(h) == 'blue' and hls(h)[1] >= 0.2})
     fill.update({h: ROYAL for h in black})
+    # two different source colours must not land on one palette colour side by side (ccaas-survey p6 2026-12-09: the
+    # chart's blue 'High priority' and olive 'Low priority' bars both went Cobalt and the chart lost its meaning): where a
+    # blue and a non-blue both go Cobalt and each is used at least 3 times, the non-blue one takes Royal
+    cob = [h for h, v in fill.items() if v == COBALT and fc.get(h, 0) >= 3]
+    if any(family(h) == 'blue' or is_wordmark(h) for h in cob):
+        fill.update({h: ROYAL for h in cob if family(h) == 'other' and not is_wordmark(h)})
     # the body-text grey also painted as a fill (bullets, rules, text the PDF paints through the fill colour) is not a
     # charcoal band: Grey like the text, or one paragraph comes out half Grey, half Royal (microsoft-teams p2 #3B3C3E,
     # globalrapide-cisco p1 #333333: 3551 chars of body copy, 2026-12-08). A whole panel in it stays Royal

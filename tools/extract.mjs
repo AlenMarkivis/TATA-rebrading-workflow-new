@@ -36,7 +36,7 @@ for (let p = 1; p <= doc.numPages; p++) {
   const g = await pageGraphics(page);
   // font names live in commonObjs after getOperatorList
   const fontIds = [...new Set(tc.items.map((i) => i.fontName).filter(Boolean))];
-  const fonts = fontIds.map((id) => { try { const f = page.commonObjs.get(id); return { id, name: f?.name || id, embedded: !f?.missingFile, family: tc.styles[id]?.fontFamily }; } catch { return { id, name: id, family: tc.styles[id]?.fontFamily }; } });
+  const fonts = fontIds.map((id) => { try { const f = page.commonObjs.get(id); return { id, name: f?.name || id, embedded: !f?.missingFile, family: tc.styles[id]?.fontFamily, ...((g.clipOnly || []).includes(id) ? { clipOnly: true } : {}) }; } catch { return { id, name: id, family: tc.styles[id]?.fontFamily }; } });
   fonts.forEach((f) => fontsAll.set(f.name, f));
   // weight per line from the real font names (Gotham-Bold, TrebuchetMS-Bold…): b = bold/black/heavy/semibold/medium, r = regular, m = mixed
   const W = (n) => (/(bold|black|heavy|semibold|demi|medium|-bd|extrab)/i.test(n || "") ? "b" : "r");

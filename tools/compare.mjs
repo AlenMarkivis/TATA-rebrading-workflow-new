@@ -252,7 +252,12 @@ for (const [p, t] of allOut) {
 }
 // K6: old names in file name / document title / metadata
 const titles = [O.info?.Title, O.file.split(/[\\/]/).pop(), H?.title].filter(Boolean);
-for (const tt of titles) for (const b of ['IZO', 'Vayu', 'Kaleyra', 'Commotion', 'InstaCC', 'Multi-Cloud']) if (new RegExp(`\\b${b}\\b`, 'i').test(tt)) fail('ERROR', 'K6 old name in title/file name/metadata', 0, tt);
+for (const tt of titles) for (const b of ['IZO', 'Vayu', 'Kaleyra', 'Commotion', 'InstaCC', 'Multi-Cloud']) if (new RegExp(`\\b${b}\\b`, 'i').test(tt)) {
+  // a name that waits for the client's answer (a Flagged row, e.g. the end-of-life "InstaCC Dedicated", 2026-12-09) stays in
+  // the title as it stays on the page: an open question, not a content error that ends the job as a tool bug
+  const waits = rows.some((r) => /^flagged$/i.test(r.status) && r.original && tt.toLowerCase().includes(r.original.toLowerCase().replace(/[™®]/g, '')));
+  fail(waits ? 'INFO' : 'ERROR', 'K6 old name in title/file name/metadata', 0, tt + (waits ? ' (a Flagged row: waits for the answer)' : ''));
+}
 if (!O.info?.Title) fail('WARN', 'K6 PDF has no Title metadata', 0, 'Set <title> in the HTML. Chrome uses it as the PDF title.');
 
 // first-mention rule: the first occurrence of each approved name family in the document should be the full name

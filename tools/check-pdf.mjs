@@ -30,6 +30,7 @@ for (const op of O.pages) {
     // Type3 text with glyphs the source gives no character for (fix_tounicode.py marks them with private-use codes: list numbers,
     // bullets; mobile-first-guide 2026-12-08) is kept as the source draws it (font_swap.py): reported, it cannot be re-set
     const holes = /^Type3/.test(f.name) && mine.some((l) => /[\uE000-\uF8FF]/.test(l.text));
+    if (f.clipOnly) { add('INFO', 'clip-path text kept (letters show a picture through them)', op.page, f.name); continue; }
     if (!/trebuchet|symbol|dingbat|wingding/i.test(f.name)) add(iconOnly || tinyRot ? 'INFO' : holes ? 'WARN' : 'ERROR', tinyRot ? 'illustration label font kept (rotated, 5pt or less)' : iconOnly ? 'icon-only font kept' : holes ? 'text kept as drawn (glyphs with no character in the source)' : 'non-Trebuchet font', op.page, `${f.name}${iconOnly || tinyRot || holes ? '' : ' (tools/inplace/font_swap.py re-sets it)'}`);
   }
   if (sp && op.images.length < sp.images.length) add('WARN', 'fewer images than source', op.page, `${sp.images.length} → ${op.images.length} (OK if an image was rebuilt as SVG/HTML; confirm it)`);

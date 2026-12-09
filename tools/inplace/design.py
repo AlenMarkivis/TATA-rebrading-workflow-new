@@ -33,6 +33,7 @@ design.json:
    "flatten": [[page, op]],                      # a form faded by a soft mask under text -> drawn solid (no fade)
    "social_tiles": [[page, [x0,y0,x1,y1]]],     # D1: raster icons in these social link areas -> standard rounded tiles
    "blue_keep": {"WxH": [[fx0,fy0,fx1,fy1]]},     # parts of a blue_images picture that keep their colours (fractions of it)
+   "blue_only": {"WxH": ["purple"]},            # only these colour families of a blue_images picture change: red orange yellow green purple
    "hue_shift": ["WxH"],                         # raster artwork in the old teal: teal hues -> Cobalt (other colours kept)
    "paper":   [[page, op]],                      # a pale patterned full-page image the page needs as its paper -> plain white
    "remove_logo": [[page, [x0,y0,x1,y1], "image|vector|pixels"]],
@@ -195,7 +196,14 @@ def without(data, drop, solid=None, screen=(), page_box=None):
     for i, m in enumerate(ops(data)):
         if i in drop: out.append(data[last:m.start()]); last = m.end()
         elif i in solid:
-            clip = list(CLIP.finditer(data, 0, m.start()))[-1]        # shortcut: rectangular clips only
+            clips = list(CLIP.finditer(data, 0, m.start()))        # shortcut: rectangular clips only
+            # the op's own clip only: the nearest earlier clip can be the page's (ccaas-survey 2026-12-09: twelve tile fills
+            # painted whole pages Royal). A clip over half the page is not a tile or bar: the op is left as it is
+            clip = clips[-1] if clips else None
+            if page_box and clip:
+                pa = abs((page_box[2] - page_box[0]) * (page_box[3] - page_box[1])); w, h = float(clip.group(3)), float(clip.group(4))
+                if abs(w * h) > 0.5 * pa: clip = None
+            if clip is None: print(f'  op {i}: solid skipped (no tile-sized clip of its own)'); continue
             end = data.index(b'Q', m.end()) + 1
             rgb = b' '.join(b'%.4f' % v for v in solid[i])
             full = page_box and bleed([float(v) for v in clip.groups()], page_box)
@@ -589,7 +597,10 @@ def blue_images(doc, skip=()):
     return sorted(out - photos)
 
 
-def blue_pixels(doc, xref, keep=()):
+HUES = {'red': [(345, 360), (0, 15)], 'orange': [(15, 45)], 'yellow': [(45, 70)], 'green': [(70, 150)], 'purple': [(260, 345)]}
+
+
+def blue_pixels(doc, xref, keep=(), only=()):
     """Non-blue pixels -> the Cobalt hue, same saturation and brightness (texture and fades kept, as hue_shift).
     keep: boxes [fx0, fy0, fx1, fy1] as fractions of the picture that stay as they are (design.json "blue_keep": a
     third-party logo inside an illustration, boost p1 2026-12-08: the WhatsApp mark on the rocket keeps its green)."""
@@ -599,6 +610,10 @@ def blue_pixels(doc, xref, keep=()):
     smask = doc.xref_get_key(xref, 'SMask')
     a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[..., :3].copy()
     m = offblue_mask(a)
+    # only: colour families to change (design.json "blue_only": a purple overlay on an office photograph, juniper p1
+    # 2026-12-09: the overlay turns blue, the photograph's wood and skin tones keep their colours)
+    rng = [r for n in only for r in HUES.get(n, [])]
+    if rng: hue = hsv(a)[0]; m &= np.logical_or.reduce([(hue >= lo) & (hue < hi) for lo, hi in rng])
     for x0, y0, x1, y1 in keep: m[int(y0 * pix.height):int(y1 * pix.height), int(x0 * pix.width):int(x1 * pix.width)] = False
     if not m.any(): return 0
     _, s, v = hsv(a[m])
@@ -1460,6 +1475,10 @@ def panel(page, bbox):
     not (vayu-edge-brief p4/p6/p8 2026-12-07: every node got a white fill and an Azure outline)."""
     big = [d for d in page.get_drawings() if d.get('fill') and (d['rect'] & bbox).get_area() >= 0.5 * bbox.get_area()]
     # the mesh itself is one path of 150 segments over the whole box: line art, not a panel (a panel is a simple shape)
+    # a circle (a stat disc or its shadow: automakers p7 2026-12-09, square Azure boxes cut through the discs) is no card:
+    # a square box, filled by curves only, covering about pi/4 of it
+    disc = lambda d: abs(d['rect'].width - d['rect'].height) < 0.1 * d['rect'].width and all(it[0] == 'c' for it in d['items']) and len(d['items']) >= 4
+    if big and all(disc(d) for d in big): return False
     return any(len(d['items']) <= 16 for d in big) and not any(len(d['items']) > 60 for d in big)
 
 
@@ -2565,7 +2584,7 @@ def cmd_apply(src, dst, spec):
     blend_images(doc, cfg.get('blend_images', []))
     for key, px in cfg.get('feather', {}).items(): feather(doc, key, px)
     for key in cfg.get('blue_images', []):
-        for x in art_by_key(doc, key): print(f'  image {key}: {blue_pixels(doc, x, cfg.get("blue_keep", {}).get(key, ()))} non-blue pixels -> Cobalt hue')
+        for x in art_by_key(doc, key): print(f'  image {key}: {blue_pixels(doc, x, cfg.get("blue_keep", {}).get(key, ()), cfg.get("blue_only", {}).get(key, ()))} non-blue pixels -> Cobalt hue')
     for key in cfg.get('hue_shift', []):
         for x in art_by_key(doc, key): print(f'  image {key}: {hue_shift(doc, x)} teal pixels -> Cobalt')
     for page in doc:
@@ -2691,6 +2710,12 @@ def cmd_apply(src, dst, spec):
     print('design ->', dst)
 
 
+def _light(hexcol):
+    """A picture whose mean colour is light (luminance over 0.6)."""
+    if not (isinstance(hexcol, str) and re.fullmatch(r'#[0-9A-Fa-f]{6}', hexcol)): return False
+    r, g, b = (int(hexcol[i:i + 2], 16) / 255 for i in (1, 3, 5)); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6
+
+
 def decide(objs, cands, look, cfg):
     """The Look step's confident decisions -> design.json settings (cfg is changed in place). Returns (applied, open):
     open = what no setting can do yet or the agent was not sure of; it goes to the Check step / the user, never guessed.
@@ -2704,7 +2729,16 @@ def decide(objs, cands, look, cfg):
         if d.get('label'):
             for b in cfg.get('white_buttons', []):
                 if b[0] == by.get(d['id'], {}).get('page') and len(b) == 2: b.append(d['label']); done.append(f"{d['id']} button label \"{d['label']}\"")
-        if act == 'keep': continue
+        if act == 'keep':
+            # a confident keep outranks the scripts' own `remove` / `card` for that layer (flexible-suite p2/p3 2026-12-09:
+            # propose dropped two near-white full-page pictures that held the cards, bullets and button; Look had said keep)
+            if d.get('confident'):
+                for oid in members.get(d['id'], [d['id']]):
+                    o = by.get(oid)
+                    if o and isinstance(o.get('op'), int) and any(r[:2] == [o['page'], o['op']] for r in cfg.get('remove', []) + cfg.get('card', [])):
+                        for k in ('remove', 'card'): cfg[k] = [r for r in cfg.get(k, []) if r[:2] != [o['page'], o['op']]]
+                        cfg.setdefault('keep_ops', []).append([o['page'], o['op']]); done.append(f'{oid} keep (scripts wanted it removed)')
+            continue
         if act == 'ask' or not d.get('confident'): left.append(f"{d['id']} {act}: {d.get('why', '')}"); continue
         for oid in members.get(d['id'], [d['id']]):
             o = by.get(oid)
@@ -2714,6 +2748,10 @@ def decide(objs, cands, look, cfg):
             elif act == 'remove':
                 row = next((r for r in cfg.setdefault('grid_paths', []) if r[0] == pg), None) or cfg['grid_paths'].append([pg, []]) or cfg['grid_paths'][-1]
                 row[1] = sorted(set(row[1]) | {int(op[1:])})
+            elif act == 'blue' and o.get('image') and _light(o.get('colour')):
+                # a light picture (white page background with a few rules, flexible-suite p1 2026-12-09) under a Royal->Azure
+                # ramp turns flat Azure: only its non-blue pixels go blue, white stays white
+                if o['image'] not in cfg.setdefault('blue_images', []): cfg['blue_images'].append(o['image'])
             elif act in ('royal', 'blue') and o.get('image'): cfg.setdefault('gradient_images', {})[f"{o['image']}@{pg}"] = ['#003080', '#003080' if act == 'royal' else '#00AAFF']
             elif act == 'recolour' and o.get('image'):
                 # an illustration: only its non-blue pixels turn blue (blue_pixels), white, text and blues stay; the Look
@@ -2721,6 +2759,8 @@ def decide(objs, cands, look, cfg):
                 # mark went blue under a whole-picture ramp). Boxes are fractions of the picture, padded 3 %
                 if o['image'] not in cfg.setdefault('blue_images', []): cfg['blue_images'].append(o['image'])
                 cfg.get('gradient_images', {}).pop(f"{o['image']}@{pg}", None)
+                fam = [n for n in d.get('only') or [] if n in HUES]
+                if fam: cfg.setdefault('blue_only', {})[o['image']] = fam
                 for b in d.get('keep') or []:
                     if isinstance(b, list) and len(b) == 4 and all(isinstance(v, (int, float)) and -0.01 <= v <= 1.01 for v in b) and b[0] < b[2] and b[1] < b[3]:
                         cfg.setdefault('blue_keep', {}).setdefault(o['image'], []).append([round(max(0, b[0] - .03), 3), round(max(0, b[1] - .03), 3), round(min(1, b[2] + .03), 3), round(min(1, b[3] + .03), 3)])
@@ -2761,6 +2801,14 @@ if __name__ == '__main__':
     assert 'Watch now' in d[0].get_text() and len(d[0].get_drawings()) >= 2 and not any(dr['rect'].y0 < 200 for dr in d[0].get_drawings())   # a text link is never tiled
     cr = {}; assert decide([dict(id='p1.0', page=1, op=0, image='9x9')], [], {'decisions': [dict(id='p1.0', action='recolour', confident=True, keep=[[.5, .5, .7, .7], [2, 0, 1, 1]])]}, cr) == (['p1.0 recolour'], [])
     assert cr == {'blue_images': ['9x9'], 'blue_keep': {'9x9': [[.47, .47, .73, .73]]}}, cr
+    bd = pymupdf.open(); bp = bd.new_page(width=40, height=20); ba = np.zeros((20, 40, 3), np.uint8); ba[:, :20] = (150, 60, 160); ba[:, 20:] = (200, 140, 60)
+    bp.insert_image(bp.rect, pixmap=pymupdf.Pixmap(pymupdf.csRGB, 40, 20, ba.tobytes(), False)); bx = bp.get_images()[0][0]
+    assert blue_pixels(bd, bx, (), ('purple',)) == 400   # the purple half only; the orange (wood) half stays
+    bo = np.frombuffer(pymupdf.Pixmap(bd, bx).samples, np.uint8).reshape(20, 40, 3); assert tuple(bo[5, 30]) == (200, 140, 60) and bo[5, 5][2] > bo[5, 5][0], bo[5, 5]
+    ck = {'remove': [[2, 0], [3, 1]], 'card': [[2, 5]]}
+    decide([dict(id='p2.0', page=2, op=0, image='9x9', colour='#E5F1F7'), dict(id='p1.0', page=1, op=0, image='9x9', colour='#FAFAFA')], [],
+           {'decisions': [dict(id='p2.0', action='keep', confident=True), dict(id='p1.0', action='blue', confident=True)]}, ck)
+    assert ck == {'remove': [[3, 1]], 'card': [[2, 5]], 'keep_ops': [[2, 0]], 'blue_images': ['9x9']}, ck
     untint_selftest()
     ps_selftest()
     white_buttons_selftest(); unmatte_selftest()

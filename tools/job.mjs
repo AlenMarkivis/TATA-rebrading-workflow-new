@@ -24,7 +24,7 @@ const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', de
   // one Check call -> at most one repair build -> script gates -> delivery. No advisor call, no recheck call, no repair
   // loops. A file whose content gates pass is delivered; design remarks left over go with it as a list (QA.md), they
   // do not hold it back. Only content faults and open client questions do.
-  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 800_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 1_000_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -75,8 +75,10 @@ function takeQcRun(job, kind) {
 let LIMIT = '';   // set when Claude reports the account's usage limit: every job pauses before its next agent call
 async function agent(job, role, task, { model, tools, turns }) {
   if (LIMIT) throw Object.assign(new Error(LIMIT), { pause: true });
-  const used = job.meta.tokens_total || 0;
-  if (used >= CFG.tokenCap) throw Object.assign(new Error(`token cap ${CFG.tokenCap / 1e6}M reached (${(used / 1e6).toFixed(2)}M)`), { escalate: true });
+  // this run's tokens only (a --continue run is not charged for the runs before it), and 0.25M a page above 12 pages
+  // (ccaas-survey 2026-12-09: 15 pages stopped at 3M over three runs)
+  const used = job.meta.tokens_total || 0, jobCap = Math.max(CFG.tokenCap, 250_000 * job.meta.pages.length), mine = used - (job.meta.tokens_run_start || 0);
+  if (mine >= jobCap) throw Object.assign(new Error(`token cap ${(jobCap / 1e6).toFixed(2)}M reached (${(mine / 1e6).toFixed(2)}M this run)`), { escalate: true });
   // agent time only (user 2026-12-08: files were stopped by the clock while a script build hung or the machine was busy)
   const mins = (job.meta.calls || []).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
   if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
@@ -445,6 +447,9 @@ ${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write',
     // A round that fixes nothing stops the job with its blocker (often a wrong check: for us to fix, not the builder);
     // the token cap and time budget in agent() are the hard stops.
     const nextV = () => `v${parseInt(String(job.meta.version).slice(1), 10) + 1}`;
+    // a leftover contrast / text-palette / overlap gate is a remark in the simple flow: QA sees it and can fix it in the
+    // settings; no builder round for it (ccaas-survey 2026-12-09: three Opus builder calls ran out of turns on contrast)
+    if (CFG.simple && g > 0 && (await check(job, job.meta.version)).fixable.every((x) => SOFT.test(x.name))) { log(job, 'only remark gates fail: no builder round, QA next'); g = 0; }
     while (g > 0) {
       const v = nextV();
       const g2 = await check(job, job.meta.version);
@@ -517,7 +522,7 @@ ${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write',
     }
     // QA loop: fix every open critical/major finding -> gates -> recheck, until none is left or a round fixes nothing
     for (let open = fixable().length, r = 1; open > 0; r++) {
-      const v = nextV();
+      const v = nextV(), before = job.meta.version;
       await stage(job, `repair-qa-${r}`, async () => {
         job.meta.repairs.qa = r; save(job);
         // findings QA already fixed in the settings need no builder: the script builds. The builder gets only the rest
@@ -527,6 +532,15 @@ ${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write',
         // serious = an open critical/major QA finding fixed through design settings (not wording or the user)
         await build(v, `REPAIR (QA findings). Fix ALL of these through the settings, then make sure the gates still pass:\n${list}`, fixable().some((f) => /design|colour|T2/i.test(f.fix_via || '')));
       });
+      // nobody looks again after the repair build, so a script compares it with the build before: a page that changed
+      // over 35 % of its picture is a fix gone wrong (ccaas-survey 2026-12-09: tile fills painted whole pages Royal), and
+      // the build before is delivered instead, with the findings as remarks
+      if (job.meta.version !== before && fs.existsSync(path.join(J, `02-inplace/${before}.pdf`))) {
+        const dj = path.join(J, 'logs/repair-diff.json');
+        await py('tools/pagediff.py', path.join(J, `02-inplace/${before}.pdf`), path.join(J, `02-inplace/${job.meta.version}.pdf`), dj);
+        const wild = (readJ(dj, { pages: [] }).pages || []).filter((p) => p.changed > 35);
+        if (wild.length) { log(job, `${job.meta.version}: the repair changed page(s) ${wild.map((p) => `${p.page} (${p.changed}%)`).join(', ')} too much: ${before} is kept`); job.meta.repair_rolled_back = wild.map((p) => p.page); await check(job, before); }
+      }
       if (CFG.simple) break;   // one repair build; what it left is listed for the user, not chased
       const rc = await stage(job, `recheck-${r}`, async () => {
         if (!takeQcRun(job, 'recheck')) return 'limit';
@@ -548,8 +562,14 @@ ${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write',
       const hard = final.fixable.filter((x) => !SOFT.test(x.name)), soft = final.fixable.filter((x) => SOFT.test(x.name));
       if (hard.length) return finish(job, 'escalated', `gates still failing: ${failText({ fixable: hard }).slice(0, 600)}`);
       if (final.needs_answer) return finish(job, 'needs_answer', 'ready except open client questions (delivery blocked until answered)');
-      const left = [...soft.map((x) => `gate ${x.name}: ${String(x.detail).slice(0, 140)}`), ...[...openMajor(), ...forUser].map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 140)}`)];
-      return finish(job, 'delivered', left.length ? `${left.length} design remark(s) to look at${job.meta.repairs.qa ? ' (one repair build was made; not rechecked)' : ''}: ${left.join('; ').slice(0, 900)}` : '');
+      // a finding QA fixed in the settings and the kept repair build applied is not listed as open: it was written about the
+      // build before (ccaas-survey 2026-12-09: 9 "wave tile" remarks, all solid in the delivered v3)
+      const applied = (f) => job.meta.repairs.qa && !job.meta.repair_rolled_back && job.meta.qa_fixed && f.fixed_in_settings;
+      const major = [...openMajor(), ...forUser], done = major.filter(applied);
+      const left = [...soft.map((x) => `gate ${x.name}: ${String(x.detail).slice(0, 140)}`), ...major.filter((f) => !applied(f)).map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 140)}`)];
+      const note = [left.length ? `${left.length} design remark(s) to look at${job.meta.repair_rolled_back ? ` (the repair build broke page(s) ${job.meta.repair_rolled_back.join(', ')}: the build before it is delivered)` : ''}: ${left.join('; ').slice(0, 900)}` : '',
+        done.length ? `${done.length} QA finding(s) fixed by the repair build, not rechecked: ${done.map((f) => `${f.id} p${f.page}`).join(', ')}` : ''];
+      return finish(job, 'delivered', note.filter(Boolean).join('. '));
     }
     if (!final.fixable.length && !open.length && forUser.length) return finish(job, 'needs_answer', `ready except ${forUser.length} design decision(s) for you: ${forUser.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 300)} (QA suggests: ${String(f.fix_via || '').slice(0, 300)})`).join('; ')}`);
     if (final.fixable.length || open.length || final.visual.status !== 'pass') return finish(job, 'escalated', `after the QA loop: ${final.fixable.length} gate failures, ${open.length} open QA findings`
@@ -760,7 +780,7 @@ else if (cmd === 'run') {
     }
     if (!opts.fresh && j.meta.state === 'needs_answer' && j.meta.answers_sha !== ansSha(j.meta.source.path)) {
       for (const k of Object.keys(j.meta.stages)) if (!['intake', 'spelling', 'proofread', 'build-v1'].includes(k)) delete j.meta.stages[k];
-      Object.assign(j.meta, { state: 'running', reanswer: true, reason: undefined, finished: undefined, started: new Date().toISOString(), repairs: { gate: 0, qa: 0 } }); save(j);
+      Object.assign(j.meta, { state: 'running', reanswer: true, reason: undefined, finished: undefined, started: new Date().toISOString(), repairs: { gate: 0, qa: 0 }, repair_rolled_back: undefined, tokens_run_start: j.meta.tokens_total || 0 }); save(j);
       log(j, 'new answers: continuing from the plan (no restart)');
     }
     if (!opts.fresh && ['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'].includes(j.meta.state)) { console.log(`skipped (already ${j.meta.state}${j.changed ? '; NOTE: the source PDF has changed since, use --fresh to redo it' : ''}): ${j.slug}`); return; }

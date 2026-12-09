@@ -40,6 +40,7 @@ def fix_page(page, bg, pinned=(), hidden=lambda page, s: False):
     arr = np.frombuffer(bg.samples, np.uint8).reshape(bg.height, bg.width, bg.n)[..., :3]
     todo = []
     for b in page.get_text('rawdict')['blocks']:
+        seen = []   # (span, patch, need, new colour or None, line x0): every span of the block that was judged
         for l in b.get('lines', []):
             for s in l['spans']:
                 chars = [c for c in s['chars'] if not c['c'].isspace()]
@@ -71,7 +72,7 @@ def fix_page(page, bg, pinned=(), hidden=lambda page, s: False):
                 large = s['size'] >= 18 or (s['size'] >= 14 and (s['flags'] & 16 or 'bold' in s['font'].lower()))
                 need = 3.0 if large else 4.5
                 now = worst(col, patch)
-                if now >= need: continue
+                if now >= need: seen.append((s, patch, need, None, l['bbox'][0])); continue
                 # text the source hid (white on white: a template's placeholder, boost p3 2026-12-08 'www.reallygreatsite.com')
                 # stays hidden: making it readable would add content the reader never saw
                 if now < 1.3 and hidden(page, s): continue
@@ -79,7 +80,24 @@ def fix_page(page, bg, pinned=(), hidden=lambda page, s: False):
                 # an accent blue (Cobalt/Azure: heading, label, link) on a dark band stays an accent when Azure reads:
                 # white made Prometheus headings and links look like body text (QA 2026-12-04)
                 if '#%02X%02X%02X' % tuple(col) in ('#144CA7', '#00AAFF') and best == '#FFFFFF' and worst(AZURE, patch) >= need: best = '#00AAFF'
-                if worst(CHOICES.get(best, AZURE), patch) >= need: todo.append((s, best, l['bbox'][0]))
+                seen.append((s, patch, need, best if worst(CHOICES.get(best, AZURE), patch) >= need else None, l['bbox'][0]))
+        # one paragraph, one colour (automakers p3 2026-12-09: white intro on a band that fades paler came out lines 1-2
+        # White, lines 3-4 Royal). Where spans of one source colour and size in a block got different answers, all take
+        # the colour that reads on every line (the source colour, White or Royal); where none does, the source colour
+        # stays on all of them, as the source had it
+        groups = {}
+        for e in seen: groups.setdefault((e[0]['color'], round(e[0]['size'])), []).append(e)
+        for (c0, _), es in groups.items():
+            # only on one background that fades (line-to-line steps under 0.25 in luminance): lines on two separate
+            # panels keep their own answers
+            med = [float(np.median(lum(e[1]))) for e in es]
+            if len({e[3] for e in es}) > 1 and max(abs(p - q) for p, q in zip(med, med[1:])) < 0.25:
+                cands = {'#%06X' % c0: [(c0 >> k) & 255 for k in (16, 8, 0)], **CHOICES}
+                fit = lambda h: min(worst(cands[h], e[1]) / e[2] for e in es)
+                one = max(cands, key=fit)
+                if fit(one) < 1: one = '#%06X' % c0
+                es = [(e[0], e[1], e[2], None if one == '#%06X' % c0 else one, e[4]) for e in es]
+            todo += [(e[0], e[3], e[4]) for e in es if e[3]]
     # a region per span: its own colour -> the new one, for text shown in its box (a text op starts on its left edge; a hair inside elsewhere, so neighbours stay)
     # from the line's left edge: a mid-line span is often shown by a text op that starts at the line start (prometheus
     # p7 "Cortex:"); only this colour is mapped, so the rest of the line keeps its own

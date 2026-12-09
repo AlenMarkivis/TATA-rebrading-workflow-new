@@ -42,11 +42,22 @@ def blocks_of(page):
         if lines: yield lines
 
 
+def _aliases(raw):
+    """Name-map aliases as written, plus the parts of a joined one ('InstaCC/ INstaCC Cloud / Kaleyra CCaaS') with a
+    double-capital typo mended ('INstaCC' -> 'InstaCC'): "InstaCC Cloud" was no alias, so only "InstaCC" matched (2026-12-09)"""
+    out = []
+    for a in raw:
+        for p in [a] + ([x.strip() for x in a.split('/')] if '/' in a else []):
+            for q in (p, re.sub(r'^([A-Z])([A-Z])([a-z])', lambda m: m[1] + m[2].lower() + m[3], p)):
+                if q and q not in out: out.append(q)
+    return out
+
+
 def load_rules():
     rules = [dict(r, rx=re.compile(r['find'], re.I)) for r in json.load(open(ROOT / 'rules/auto-rules.json', encoding='utf-8'))['rules']]
     nm = json.load(open(ROOT / 'reference/name-map.json', encoding='utf-8'))
     names = [dict(alias=a, new=m.get('clientName') or m['proposed'], status=m['status'], ref=m['ref'], why=m.get('why', ''))
-             for m in nm['mappings'] if m['status'] in ('CHANGE', 'FLAG') for a in m['aliases'] if len(a) >= 4]
+             for m in nm['mappings'] if m['status'] in ('CHANGE', 'FLAG') for a in _aliases(m['aliases']) if len(a) >= 4]
     names += [dict(alias=f['from'], new=f['to'], status='CHANGE', ref=f['ref'], why='portal spelling') for f in nm.get('spellingFixes', [])]
     # the user's own names (rules/auto-rules.json "names"): a bare brand word the portal map has no row for
     local = json.load(open(ROOT / 'rules/auto-rules.json', encoding='utf-8')).get('names', [])
@@ -59,6 +70,9 @@ def load_rules():
         if '™' not in n['alias']: pat = re.sub(r'^([\w.]+)(\\ )', r'\1(?:™|®)?\2', pat)
         # a local bare word: its mark goes with it ("Kaleyra™"); joined to another name ("Kaleyra-Widiba") it is left to be asked
         if n.get('local'): pat += r'(?:™|®)?(?!-\w)'
+        # any old name's own mark goes with it: kept, it brands the new generic term (juniper 2026-12-09: "Our CCaaS™");
+        # the only new names with a mark (SafePass®) carry their own
+        elif not pat.endswith(('™', ')?')): pat += r'(?:™|®)?'
         n['rx'] = re.compile(r'(?<!\w)' + pat + r'(?=TM(?!\w)|(?!\w))')   # "InstaCCTM": a mark typed as letters (superscript) is left in place, like ™
         n['rx_caps'] = re.compile(n['rx'].pattern, re.I)
     return rules, names
@@ -89,7 +103,9 @@ def hits(text, rules, names, prev='', same_block=False):
             # a bare brand word is the platform only with no product after it (user 2026-12-07): in running text a
             # capitalised word after it is a product ("such as Kaleyra Verify", sms-marketing-trends p5 2026-12-08), which
             # no rule names: left to the leftover check below, which flags it and asks
-            if n.get('local') and re.match(r'\s+[A-Z][a-z]', text[b:]) and re.search(r'\b[a-z]+\s+$', text[:a]): continue
+            # the same for a one-word name-map alias (juniper p4 2026-12-09: "InstaCC Assure" became "our CCaaS Assure", an
+            # invented product): its known products are longer aliases, matched first; any other capitalised word after it is asked
+            if (n.get('local') or ' ' not in n['alias']) and re.match(r'(?:™|®|TM)?\s+[A-Z][a-z]', text[b:]) and re.search(r'\b[a-z]+\s+$', text[:a]): continue
             co = re.search(r"Tata\s+Communications([’']?)\s*$", pre + text[:a]) if new.startswith(CO) else None
             # company name already there: never twice (user 2026-12-04). Possessive: the whole phrase becomes the new
             # name ("Tata Communications’ Vayu AI Studio" -> "Tata Communications AI Studio"); plain: keep the prefix.
@@ -389,6 +405,7 @@ def selftest():
     assert ed('IZO™+ MULTI', 'CLOUD CONNECT') == [('IZO™+', 'Tata Communications', '')]  # split name, edit fits line 1
     assert ed('IZO+™ SD-WAN') == [('IZO+™ SD-WAN', 'SD-WAN', '')]
     assert ed('IZO™ Global VPN') == [('IZO™', 'Tata Communications', '')]
+    assert all('™' in o for o, n_, _ in ed('With InstaCC™, our clients')), ed('With InstaCC™, our clients')  # the mark goes with the old name
     assert ed('IZO+™ Internet WAN delivers') == [('IZO+™', 'Tata Communications Global', '')]
     assert ed('backbone, IZO™ Core Connectivity solutions') == [('IZO™ Core', 'Core', '')]
     assert ed('transitioned to IZO™-WAN, a cloud') == [('IZO™', 'IZO™', '')] or True  # hyphen-attached: Flagged, no rule

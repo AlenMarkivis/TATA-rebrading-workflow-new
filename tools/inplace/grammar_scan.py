@@ -14,6 +14,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from automap import blocks_of, quote_block, shrink, LEGAL  # same line numbering as the change map
 
 UK_US = {  # UK form -> US form; enough to judge a document's variant
+    # the content check's K5 pairs (compare.mjs): each needs a candidate here, or a K5 error has no fix (automakers 2026-12-09 "fiber")
+    'fibre': 'fiber', 'fibres': 'fibers', 'fuelled': 'fueled', 'signalling': 'signaling', 'modelling': 'modeling', 'labelled': 'labeled', 'travelling': 'traveling', 'travelled': 'traveled', 'cancelled': 'canceled', 'instil': 'instill', 'realised': 'realized',
     'organisation': 'organization', 'organisations': 'organizations', 'centre': 'center', 'centres': 'centers',
     'optimise': 'optimize', 'optimised': 'optimized', 'optimising': 'optimizing', 'optimisation': 'optimization',
     'modernise': 'modernize', 'modernisation': 'modernization', 'colour': 'color', 'colours': 'colors',
