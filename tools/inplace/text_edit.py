@@ -84,7 +84,9 @@ def keep_case(old, new, caps=None):
     """User 2026-12-03: the source's capitalisation is format, not wording. ALL-CAPS stays all caps; a word that is
     in the source keeps the source's casing; only new/changed words come from the map."""
     if caps is None: caps = any(c.isalpha() for c in old) and old.upper() == old   # caps: judged on the whole source line
-    if caps: return new.upper()
+    # a term with fixed mixed capitals (CCaaS, CPaaS, SaaS) keeps them on an all-caps line: "CCAAS" is no word and the
+    # content check reads it as extra (instacc 2026-12-09, "TATA COMMUNICATIONS CCaaS")
+    if caps: return re.sub(r'[A-Za-z]+', lambda m: m.group(0) if re.fullmatch(r'[A-Z]+[a-z]+[A-Z]+[a-z]*', m.group(0)) else m.group(0).upper(), new)
     olds = [w for w in re.findall(r'[A-Za-z0-9™®]+', old)]
     out, k = [], 0
     for tok in re.split(r'([A-Za-z0-9™®]+)', new):
@@ -92,6 +94,9 @@ def keep_case(old, new, caps=None):
         if hit is not None: out.append(olds[hit]); k = hit + 1
         else: out.append(tok)
     return ''.join(out)
+
+
+assert keep_case('INSTACC DEDICATED', 'Tata Communications CCaaS') == 'TATA COMMUNICATIONS CCaaS' and keep_case('IZO WAN', 'Global WAN') == 'GLOBAL WAN'
 
 
 assert keep_case('NETWORK FABRIC', 'Network Fabric') == 'NETWORK FABRIC'
@@ -115,11 +120,32 @@ def lines_of(page):
     return out
 
 
+def joined(lines):
+    """Word pieces of one justified line joined back into one line. font_swap sets a justified line word by word and
+    MuPDF then reads each wide-spaced word as a line of its own, so a name over several words was never found (revenue-
+    cycle p1 2026-12-09: "Communications' InstaCC(TM) Cloud" left in). Only for apply_edit: lines_of keeps the source
+    count that the change map's Line ids use."""
+    nxt = {}
+    for l in lines:
+        if not l[-1]['text'].endswith(' '): continue
+        e, y, sz = l[-1]['bbox'][2], l[-1]['origin'][1], l[-1]['size']
+        m = min((m for m in lines if m is not l and id(m) not in nxt.values() and abs(m[0]['origin'][1] - y) < 0.3
+                 and abs(m[0]['size'] - sz) < 0.2 and 0 <= m[0]['bbox'][0] - e < 2 * sz), key=lambda m: m[0]['bbox'][0], default=None)
+        if m is not None: nxt[id(l)] = id(m)
+    by_id, tails, out = {id(l): l for l in lines}, set(nxt.values()), []
+    for l in lines:
+        if id(l) in tails: continue
+        cur, k = list(l), id(l)
+        while k in nxt: k = nxt[k]; cur += by_id[k]
+        out.append(cur)
+    return out
+
+
 def tracking(spans):
     """Extra advance per character the source line uses (letter spacing / justification)."""
     chars = [(ch, s) for s in spans for ch in s['text']]
     natural = width(chars)
-    real = spans[-1]['bbox'][2] - spans[0]['origin'][0]
+    real = sum(s['bbox'][2] - s['origin'][0] for s in spans)   # inside spans: gaps between joined() word pieces are word spacing
     return (real - natural) / max(1, len(chars) - 1) if abs(real - natural) > 0.3 else 0.0
 
 
@@ -164,11 +190,21 @@ def preceding(lines, spans):
         out.append(merged)
 
 
-def band(x0, x1, s):
+def band(x0, x1, s, right=0.5, stop=float('inf')):
     """Redaction area for one line: a thin strip through the letters' middle. The full bbox of a tightly set line
-    overlaps the next line's glyphs, and the redaction then deletes that line too (whitepaper p6 "Connect (MCC)")."""
-    oy = s['origin'][1]
-    return pymupdf.Rect(x0, oy - 0.6 * s['size'], x1, oy - 0.2 * s['size'])
+    overlaps the next line's glyphs, and the redaction then deletes that line too (whitepaper p6 "Connect (MCC)").
+    The side margins (0.2 pt left, `right` pt right) shrink with the size: in 0.38 pt text a glyph is 0.1 pt wide and a
+    fixed 0.2 pt took the "o " before the match (instacc-cloud p4 2026-12-09: "migrating t our CCaaS")."""
+    oy, k = s['origin'][1], min(1.0, s['size'] / 8)
+    return pymupdf.Rect(x0 - 0.2 * k, oy - 0.6 * s['size'], min(x1 + right * k, stop - 0.01), oy - 0.2 * s['size'])
+
+
+def next_glyph(lines, spans, right):
+    """x of the first glyph of another line that starts at the line's end inside its band (a raised "TM" after the
+    name: webexcontact p1 2026-12-09, the 0.5 pt margin took its T and left "CCaaS M")."""
+    oy, sz = spans[0]['origin'][1], spans[0]['size']
+    return min((c['bbox'][0] for l in lines if l is not spans for t in l for c in t['chars'] if right - 0.01 <= c['bbox'][0] < right + 0.5
+                and c['bbox'][1] < oy - 0.2 * sz and c['bbox'][3] > oy - 0.6 * sz), default=float('inf'))
 
 
 def draw(page, x, y, chars, tc):
@@ -279,7 +315,7 @@ def push_down(page, lines, ours, top, dy):
         if any(id(u) not in ours and u[0]['origin'][1] <= top and 0 < l[0]['origin'][1] - u[0]['origin'][1] < 1.9 * u[0]['size']
                and abs(u[0]['origin'][0] - l[0]['origin'][0]) < 3 and abs(u[0]['size'] - l[0]['size']) < 0.2 and ''.join(s['text'] for s in u).strip()
                for u in lines): return False
-    for l in low: page.add_redact_annot(band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]))
+    for l in low: page.add_redact_annot(band(l[0]['bbox'][0], l[-1]['bbox'][2], l[0]))
     redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
     for l in low: draw(page, l[0]['origin'][0], l[0]['origin'][1] + dy, [(ch, s) for s in l for ch in s['text']], tracking(l))
     return True
@@ -363,7 +399,7 @@ _ORIG = {}   # (doc, page) -> its lines before the first edit: a re-centred neig
 
 
 def apply_edit(page, e):
-    lines = lines_of(page)
+    lines = joined(lines_of(page))
     orig = _ORIG.setdefault((id(page.parent), page.number), lines)   # first edit on the page: still the source
     order = exact_first(lines, e['old'])
     if e.get('at'):   # the anchored line first; others only when it is gone (e.g. a second-line part already redrawn)
@@ -415,7 +451,7 @@ def apply_edit(page, e):
         if cell: measure = max(measure, min([cell.x1 - (pb.x0 - cell.x0)] + [free_right(page, l) for l in [spans] + rest]))
         if (not rest and not prev) or spans[0]['size'] >= 12:  # a label or heading may grow into free space
             measure = max(measure, min(free_right(page, l) for l in [spans] + rest))
-        redact = [band(x0 - 0.2, right + 0.5, spans[0])] + [band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in rest]
+        redact = [band(x0, right, spans[0], stop=next_glyph(lines, spans, right))] + [band(l[0]['bbox'][0], l[-1]['bbox'][2], l[0]) for l in rest]
         # a whole line of a stacked centred label (ushering p3 cloud: "Cloud Platform Services for" / "Kubernetes® Solutions",
         # both centred): the new line is centred on the old line's centre, not drawn from its left edge
         c = (spans[0]['bbox'][0] + right) / 2; sz = spans[0]['size']
@@ -442,7 +478,7 @@ def apply_edit(page, e):
                     cx = c if l is None else (l[0]['bbox'][0] + l[-1]['bbox'][2]) / 2
                     s0 = spans[0] if l is None else l[0]
                     lo, hi = (min(x0, cx - ww / 2), max(right, cx + ww / 2)) if l is None else (l[0]['bbox'][0], l[-1]['bbox'][2])
-                    page.add_redact_annot(band(lo - 0.2, hi + 0.5, s0)); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
+                    page.add_redact_annot(band(lo, hi, s0)); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
                     draw(page, cx - ww / 2, y if l is None else l[0]['origin'][1], t, tc * f)
                 return 'applied (centred label line re-centred)' if f == 1 else f'applied (centred label set at {f:.0%} in its card)'
         if x0 + width(new_tail) + tc * len(new_tail) <= measure:  # fits on its own line: only that line changes
@@ -459,7 +495,7 @@ def apply_edit(page, e):
                 w = width(full) + tc * len(full)
                 nx = (box.x0 + box.x1) / 2 - w / 2
                 if nx >= box.x0 + min(8, lb.x0 - box.x0):
-                    page.add_redact_annot(band(lb.x0 - 0.2, right + 0.5, spans[0])); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
+                    page.add_redact_annot(band(lb.x0, right, spans[0], stop=next_glyph(lines, spans, right))); redact_keep_links(page, images=0, graphics=0, text=0); _PAGE.clear()
                     draw(page, nx, y, full, tc)
                     return 'applied (centred line re-centred in its box)'
         para_x = rest[0][0]['origin'][0] if rest else spans[0]['origin'][0]
@@ -503,8 +539,8 @@ def apply_edit(page, e):
                     below = pymupdf.Rect(wx, wy + lead * k * n_old + 0.3 * lead, wmeasure, wy + lead * k * (n_old + extra) + 0.3 * lead)
                     if 'tight' in fit: below.y0 = max(below.y0, max(l[0]['bbox'][3] for l in [spans] + rest))   # a shrunk paragraph's own old lines are not in the way
                     if not room(page, lines, {id(l) for l in [spans] + rest + above}, below, lead * k, 'extra-lines' in fit, 'tight' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
-                redact = ([band(l[0]['bbox'][0] - 0.2, l[-1]['bbox'][2] + 0.5, l[0]) for l in above]
-                          + [band(spans[0]['bbox'][0] - 0.2, right + 0.5, spans[0])] + redact[1:])
+                redact = ([band(l[0]['bbox'][0], l[-1]['bbox'][2], l[0]) for l in above]
+                          + [band(spans[0]['bbox'][0], right, spans[0])] + redact[1:])
                 x0, y, para_x = wx, wy, wx
                 break
             lines_out, why = layout(stream, x0, para_x, measure, tc, k, glue)

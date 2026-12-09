@@ -366,6 +366,9 @@ def recolor_functions(doc, M, skip=()):
             st = doc.xref_stream(x)
             if bits != '8' or len(rng) != 6 or not st or len(st) % 3:
                 print(f'  NOTE sampled shading function xref {x} not recoloured (not 8-bit RGB)'); continue
+            ends = ramp(st, M.look('fill', list(st[:3]), quiet=True), M.look('fill', list(st[-3:]), quiet=True))
+            if ends:   # both end colours mapped: the fade is laid again between them (instacc p1 2026-12-09: purple bubble kept)
+                doc.update_stream(x, ends); changed += 1; continue
             out, n = bytearray(st), 0
             for k in range(0, len(st), 3):
                 h, s_, v = colorsys.rgb_to_hsv(*(c / 255 for c in st[k:k + 3]))
@@ -373,6 +376,23 @@ def recolor_functions(doc, M, skip=()):
                     out[k:k + 3] = bytes(round(c * 255) for c in colorsys.hsv_to_rgb(217 / 360, s_, v)); n += 1
             if n: doc.update_stream(x, bytes(out)); changed += 1
     return changed
+
+
+def ramp(st, A, B):
+    """An 8-bit RGB sample table whose first and last colours map to A and B (hex): each sample keeps its place along the
+    old fade (projection onto first->last) and takes that place between A and B. None when an end is not mapped."""
+    if not A or not B: return None
+    a, b, A, B = st[:3], st[-3:], hexrgb(A), hexrgb(B)
+    d = [y - x for x, y in zip(a, b)]; dd = sum(v * v for v in d)
+    out = bytearray()
+    for k in range(0, len(st), 3):
+        t = min(1, max(0, sum((c - x) * v for c, x, v in zip(st[k:k + 3], a, d)) / dd)) if dd else 0
+        out += bytes(round(p + t * (q - p)) for p, q in zip(A, B))
+    return bytes(out)
+
+
+assert ramp(bytes([64, 49, 94] * 2 + [16, 62, 97] * 2), '#003080', '#144CA7') == bytes([0, 48, 128] * 2 + [20, 76, 167] * 2)
+assert ramp(bytes([1, 2, 3] * 4), '#003080', None) is None
 
 
 def mesh_colours(t, data, bf, bc, bpc, nc):

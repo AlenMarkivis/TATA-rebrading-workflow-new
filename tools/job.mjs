@@ -349,7 +349,7 @@ async function runJob(job) {
       }; withAnswers();
       const a = await py('tools/plan_apply.py', 'plan', J); log(job, a.out.trim() || a.err.trim());
       if (ans.colours || ans.rows) {   // answered: Flagged rows become Approved, their questions (and colour questions) are closed
-        const cf = path.join(J, 'approved-change-map.md'); const done = new Map(); const by = 'answered by the user 2026-12-04';
+        const cf = path.join(J, 'approved-change-map.md'); const done = new Map(); const by = `answered by the user ${new Date().toISOString().slice(0, 10)}`;
         const md = read(cf).split('\n').map((l) => {   // F- rows come before the Q- rows that point at them
           const c = l.split('|').map((x) => x.trim());
           // a Protected row the user says is not a quote (kotak 2026-12-04: italic narrative auto-protected) is answered the same way
