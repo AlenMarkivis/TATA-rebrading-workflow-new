@@ -17,7 +17,9 @@ $PY tools/inplace/text_edit.py "$I/$V-colours.pdf" "$I/$V-text.pdf" "$J/approved
 # first, then edit (both rows applied in the test); the usual order stays for every other PDF
 if grep -q "UNSUPPORTED FONT" "$I/$V-edits.log"; then
   pg=$(grep "UNSUPPORTED FONT" "$I/$V-edits.log" | sed -n 's/.* p\([0-9]*\):.*/\1/p' | sort -u | paste -sd, -)   # those pages only
-  $PY tools/inplace/font_swap.py "$I/$V-colours.pdf" "$I/$V-swapped.pdf" "$pg"
+  # hidden placeholder rows go first: once re-set, the hidden text shares the visible text's font (multichannel p20)
+  $PY tools/inplace/text_edit.py hidden "$I/$V-colours.pdf" "$I/$V-hid.pdf" "$J/approved-change-map.md" > /dev/null
+  $PY tools/inplace/font_swap.py "$I/$V-hid.pdf" "$I/$V-swapped.pdf" "$pg"; rm -f "$I/$V-hid.pdf"
   $PY tools/inplace/text_edit.py "$I/$V-swapped.pdf" "$I/$V-text.pdf" "$J/approved-change-map.md"; rm -f "$I/$V-swapped.pdf"
 fi
 rm -f "$I/$V-edits.log"

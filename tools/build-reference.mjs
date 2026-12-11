@@ -67,7 +67,8 @@ for (const r of portRows) {
   void sheetApproved;
   mappings.push({
     old: oldName,
-    aliases: [...new Set([oldName, ...oldName.split(/\s*\/\s*|\n|,\s(?=[A-Z])/).map(clean)])].filter((a) => a.length >= 3),
+    // sources drop the "for": "GlobalRapide Microsoft Teams Rooms" is R35, not bare GlobalRapide (user 2026-12-10: the sheet wins)
+    aliases: [...new Set([oldName, ...oldName.split(/\s*\/\s*|\n|,\s(?=[A-Z])/).map(clean)].flatMap((a) => /^(GlobalRapide|Kaleyra) for /.test(a) ? [a, a.replace(' for ', ' ')] : [a]))].filter((a) => a.length >= 3),
     proposed, clientName: exactClient || null, status, why, statusRaw, ref: `Portfolio!${r.sheet}!R${r.row}`,
   });
 }

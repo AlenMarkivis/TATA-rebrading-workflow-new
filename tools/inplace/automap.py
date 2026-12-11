@@ -23,6 +23,7 @@ assert not IZO.search('Horizontal scaling') and IZO.search('IZO™ WAN') and IZO
 # other legacy sub-brands (NAME-MAP K3): one left with no rule is Flagged and asked, never guessed
 # a mark typed as letters follows the name ("InstaCCTM", winning-the-customer-experience-battle p18 2026-12-08)
 LEGACY = re.compile(r'\b(?:Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE|DIGO)(?=TM\b|\b)', re.I)
+GR_PRODUCT = r'(?:™|®|TM)?\s+(?:cloud|voice|enterprise|portal|sip|teams|microsoft|webex|calling|rooms|direct|operator|number|pbx|training|collaboration|fpaas|byoc|mvoip|managed)\b'
 LEGAL = re.compile(r'©|copyright|all rights reserved|trademark|registered', re.I)
 CO = 'Tata Communications '
 # once per document (user 2026-12-07): these lines keep "Tata Communications <product>" in full
@@ -62,6 +63,10 @@ def load_rules():
     # the user's own names (rules/auto-rules.json "names"): a bare brand word the portal map has no row for
     local = json.load(open(ROOT / 'rules/auto-rules.json', encoding='utf-8')).get('names', [])
     names += [dict(alias=x['alias'], new=x['new'], status='CHANGE', ref=x['source'], why=x.get('why', ''), local=True) for x in local]
+    # a kept name written in other capitals ("Tata Communications DDoS protection"): the name map's capitals, as the portal
+    # check R-4.1 asks (decisions.md 2026-12-03 "Name-map capitals for product names"; defenders-ddos 2026-12-10)
+    names += [dict(alias=x[len(CO):], new=x[len(CO):], status='CHANGE', ref=m['ref'], why='name-map capitals', case=True)
+              for m in nm['mappings'] if m['status'] == 'KEEP' for x in _aliases(m['aliases']) if x.startswith(CO)]
     names.sort(key=lambda n: -len(n['alias']))
     for n in names:
         pat = re.escape(n['alias'])
@@ -75,10 +80,11 @@ def load_rules():
         elif not pat.endswith(('™', ')?')): pat += r'(?:™|®)?'
         n['rx'] = re.compile(r'(?<!\w)' + pat + r'(?=TM(?!\w)|(?!\w))')   # "InstaCCTM": a mark typed as letters (superscript) is left in place, like ™
         n['rx_caps'] = re.compile(n['rx'].pattern, re.I)
+        if n.get('case'): n['rx'] = n['rx_caps']
     return rules, names
 
 
-def hits(text, rules, names, prev='', same_block=False):
+def hits(text, rules, names, prev='', same_block=False, nxt=''):
     """[(start, end, new, kind, info)] in one piece of text; earlier rules win overlaps. prev = the previous line on the
     page (a name split over lines: "Tata" / "Communications’ Vayu AI"); it counts for the sentence only in the same block."""
     pre = prev.rstrip() + ' ' if prev.strip() else ''
@@ -100,18 +106,30 @@ def hits(text, rules, names, prev='', same_block=False):
     for n in names:
         for m in (n['rx_caps'] if caps else n['rx']).finditer(text):
             new, (a, b) = n['new'], m.span()
+            if n.get('case'):  # only right after the company name, never in an all-caps heading (as the portal check)
+                if m[0] != new and m[0].upper() != m[0] and re.search(r'Tata\s+Communications\s+$', pre + text[:a]) and free(a, b):
+                    used.append((a, b)); out.append((a, b, new, n['status'], n))
+                continue
             # a bare brand word is the platform only with no product after it (user 2026-12-07): in running text a
             # capitalised word after it is a product ("such as Kaleyra Verify", sms-marketing-trends p5 2026-12-08), which
             # no rule names: left to the leftover check below, which flags it and asks
             # the same for a one-word name-map alias (juniper p4 2026-12-09: "InstaCC Assure" became "our CCaaS Assure", an
             # invented product): its known products are longer aliases, matched first; any other capitalised word after it is asked
             if (n.get('local') or ' ' not in n['alias']) and re.match(r'(?:™|®|TM)?\s+[A-Z][a-z]', text[b:]) and re.search(r'\b[a-z]+\s+$', text[:a]): continue
-            co = re.search(r"Tata\s+Communications([’']?)\s*$", pre + text[:a]) if new.startswith(CO) else None
+            # bare GlobalRapide is R16 only with no product after it, on this line or the next, any case (user 2026-12-10: the
+            # sheet wins; "GLOBALRAPIDE MICROSOFT TEAMS DIRECT ROUTING", "GlobalRapide Portal", "GlobalRapide cloud voice"): asked
+            after = text[b:] if text[b:].strip() else ' ' + nxt.lstrip()
+            if n['alias'].lower() == 'globalrapide' and (re.match(r'(?:™|®|TM)?\s+[A-Z][a-z]', after) or re.match(GR_PRODUCT, after, re.I)): continue
+            # the new name's own last word already follows: it goes with the old name, never twice (instacc / revenue-
+            # cycle p5 2026-12-09: "Leader for InstaCC™ CCaaS solution" became "our CCaaS CCaaS solution")
+            dup = new.split() and re.match(r'(?:™|®|TM)?\s+' + re.escape(new.split()[-1]) + r'(?!\w)', text[b:])
+            if dup: b += dup.end()
+            co = re.search(r"Tata\s+Communications([’']?)\s*$", pre + text[:a], re.I) if new.startswith(CO) else None   # all-caps title (zebra 2026-12-09)
             # company name already there: never twice (user 2026-12-04). Possessive: the whole phrase becomes the new
             # name ("Tata Communications’ Vayu AI Studio" -> "Tata Communications AI Studio"); plain: keep the prefix.
             # Split over lines: from "Communications" on this line; all of it on the previous line: build() drops the ’ there
             ci = co.start() - len(pre) if co else 0
-            ck = (pre + text[:a]).rfind('Communications') - len(pre) if co else -1
+            ck = (pre + text[:a]).lower().rfind('communications') - len(pre) if co else -1
             if co and co[1] and ci >= 0 and free(ci, b): a = ci
             elif co and co[1] and ck >= 0 and free(ck, b): a, new = ck, new[len('Tata '):]
             elif co: new = new[len(CO):]
@@ -147,14 +165,15 @@ def hits(text, rules, names, prev='', same_block=False):
     return res
 
 
-def shrink(text, a, b, new, count=None):
+def shrink(text, a, b, new, count=None, exact=False):
     """Smallest edit: drop the words old and new share at the end and start, and widen to the left until the old
     text is unique on the page (`count`; text_edit.py edits the first match on the page, bottom-up)."""
     count = count or text.count
+    k = (lambda w: w) if exact else str.lower  # exact: a capitals fix keeps the word it changes
     ow, nw = text[a:b].split(' '), new.split(' ') if new else []
     # keep one shared word: a map cell can't hold a leading/trailing space, so "IZO™+ Multi" -> "Multi", not "IZO™+ " -> ""
-    while len(ow) > 1 and len(nw) > 1 and ow[-1].lower() == nw[-1].lower(): ow.pop(); nw.pop()
-    while len(ow) > 1 and len(nw) > 1 and ow[0].lower() == nw[0].lower(): a += len(ow.pop(0)) + 1; nw.pop(0)
+    while len(ow) > 1 and len(nw) > 1 and k(ow[-1]) == k(nw[-1]): ow.pop(); nw.pop()
+    while len(ow) > 1 and len(nw) > 1 and k(ow[0]) == k(nw[0]): a += len(ow.pop(0)) + 1; nw.pop(0)
     b, new = a + len(' '.join(ow)), ' '.join(nw)
     while a > 0 and (count(text[a:b]) > 1 or text[a] == ' '): a -= 1; new = text[a] + new
     # widened: start on a word, never mid-word (redacting from "n" of "on" clipped the "o": hackathon p3)
@@ -174,6 +193,14 @@ def italic_run(blocks, j):
     return ' '.join(t for k in range(a, b + 1) for t, _, _ in blocks[k])
 
 
+def testimonial(text):
+    """Italic text that speaks in the first person (cars24 / dksh testimonials, no marks). An italic call to action with
+    an email or web address is not one (red-cross p6 2026-12-09: "Reach out to Kaleyra ... contact us at sales@...")."""
+    # centred CTA lines are blocks of their own (x differs), so the opening words count too, not only the address
+    cta = re.match(r"\s*(?:reach out|contact|get in touch|talk to|visit|write to|learn more|to (?:know|learn|find out) more)\b", text, re.I)
+    return bool(re.search(r"\b(?:we|our|us|I|my|me)\b", text)) and not cta and not re.search(r"\S@\S|www\.|https?://", text)
+
+
 def quote_block(lines):
     """A testimonial block: ends with a "-Name, Title" line, or quotes a passage. (Italic lines count as quotes too.)
     A short quoted term (pricing list 2026-12-07: SLA heading (“Service Availability Target” or “SLT”)) is a definition, not a quote."""
@@ -188,7 +215,7 @@ def line_edits(text, nxt, rules, names, count=None, prev='', same_block=False, r
     """Edits for one line given the next line of its block: [(a, b, new, kind, info, old_full, head)].
     head = the start of the next line that the edit also removes ('' when the edit stays in this line).
     repeat(text, a, b, new, kind) -> (a, b, new): build()'s once-per-document check, on the whole name before shrink."""
-    own = hits(text, rules, names, prev, same_block)
+    own = hits(text, rules, names, prev, same_block, nxt)
     cut = len(text.rstrip()); joined = text[:cut] + ' ' + nxt.lstrip()
     cross = [h for h in hits(joined, rules, names, prev, same_block) if h[0] < cut < h[1] and h[3] != 'leftover'
              # a longer name over the line break wins over a shorter one inside it (yinson p2 2026-12-07: "GlobalRapide for" /
@@ -199,7 +226,7 @@ def line_edits(text, nxt, rules, names, count=None, prev='', same_block=False, r
     for a, b, new, kind, info in sorted(own + cross, key=lambda h: h[0]):
         if repeat and kind in ('rule', 'CHANGE'): a, b, new = repeat(joined, a, b, new, kind)
         old_full = joined[a:b]
-        a2, b2, new2 = shrink(joined, a, b, new, count)
+        a2, b2, new2 = shrink(joined, a, b, new, count, bool(info and info.get('case')))
         if b2 <= cut: out.append((a2, b2, new2, kind, info, old_full, ''))
         else:
             lead = len(nxt) - len(nxt.lstrip())
@@ -237,16 +264,19 @@ def build(pdf, rules, names):
                 if prod.lower() in named and not keep: pend.append(prod); return a, b, prod
                 named.add(prod.lower()); return a, b, new
             m = re.search(r'Tata\s+Communications\s+$', text[:a])
-            full = new if new.startswith(CO) else (CO + new if m and new.strip() else None)
+            # the possessive "Tata Communications’ SD-WAN" is the full name too: a repeat is "our SD-WAN" (e-book p14
+            # 2026-12-09: it read "Our Tata Communications’ SD-WAN")
+            pos = re.match(r"Tata Communications[’'] ", new)
+            full = new if new.startswith(CO) or pos else (CO + new if m and new.strip() else None)
             if not full: return a, b, new
-            prod = full[len(CO):]
+            prod = full[pos.end():] if pos else full[len(CO):]
             # shortcut: product variants are a fixed list (brief p6 Edge Cloud Private / Prime ...); add new ones here
             var = re.match(r'\s+(?:Prime|Proximate|Private|Metal)\b', text[b:])
             seen_as = (prod + (var[0] if var else '')).lower()
             if seen_as not in named or keep: named.update({prod.lower(), seen_as}); return a, b, new
             # "Tata Communications for Microsoft Teams" has no product noun: "our for ..." can't be said, the full name stays (yinson)
             if re.match(r'(?:for|with|on|by|in)\b', prod, re.I): return a, b, new
-            a2 = a if new.startswith(CO) else m.start()
+            a2 = a if new.startswith(CO) or pos else m.start()
             w = our(text, a2, lead, text.upper() == text)
             if w is None: return a, b, new
             turned.add(text[a2:b]); return a2, b, (w + ' ' + prod).strip()
@@ -255,6 +285,8 @@ def build(pdf, rules, names):
         blocks, li, seen, prev, prev_loc, pprev, prev_key = list(blocks_of(page)), 0, set(), '', '', '', None
         size = {(t, round(ln['spans'][0]['origin'][0]), round(ln['spans'][0]['origin'][1])):
                 (max(sp['size'] for sp in ln['spans']), all(sp['flags'] & 16 or 'Bold' in sp['font'] for sp in ln['spans'] if sp['text'].strip()))
+                for b in page.get_text('dict')['blocks'] for ln in b.get('lines', []) if ln['spans'] for t in [''.join(sp['text'] for sp in ln['spans'])]}
+        ends = {(t, round(ln['spans'][0]['origin'][0]), round(ln['spans'][0]['origin'][1])): ln['bbox'][2]
                 for b in page.get_text('dict')['blocks'] for ln in b.get('lines', []) if ln['spans'] for t in [''.join(sp['text'] for sp in ln['spans'])]}
         texts = list({k: k[0] for bl in blocks for _, _, k in bl}.values())  # one copy of a duplicate text layer
         count = lambda s: sum(t.count(s) for t in texts)
@@ -292,17 +324,25 @@ def build(pdf, rules, names):
                 seen.add(key)
                 # italic is a quote only when it speaks in the first person (cars24 / dksh testimonials, no marks); an italic
                 # subtitle or narrative is renamed (user 2026-12-04 kotak; burjeel p1 subtitle 2026-12-07)
-                protected = quoted or (italic and bool(re.search(r"\b(?:we|our|us|I|my|me)\b", ibt)))
+                protected = quoted or (italic and testimonial(ibt))
                 skip, nkey = skips.pop(key, 0), below(lines, i)
                 nxt, nloc = (nkey[0], f'P{pno}.L{flat.index(nkey) + 1}') if nkey else ('', '')
                 # shortcut: the second-line part of a split edit (head) is not widened to be page-unique; fine while split names are rare
                 sz_, bold = size.get(key, (body, False))
                 # a bold block that is no sentence (dc-dynamic p3 table header "IZO DC Dynamic / Connectivity") is a heading
-                keep = keep_full(text, sz_, lines[0][0], bold and not lines[-1][0].rstrip().endswith(('.', '!', '?')))
+                # ...and a bold line with a plain line after it in the same block (e-book p14 2026-12-09: the bold
+                # "Tata Communications IZO™ SDWAN" heading shared its block with the "Challenge" paragraph)
+                head_ = bold and i + 1 < len(lines) and not text.rstrip().endswith(('.', '!', '?')) and (
+                    not size.get(lines[i + 1][2], (0, True))[1] or abs(lines[i + 1][2][1] - key[1]) > 40)   # plain, or another column
+                keep = keep_full(text, sz_, lines[0][0], head_ or bold and not lines[-1][0].rstrip().endswith(('.', '!', '?')))
                 # sentence start: the line above counts only when it continues into this line (same column, next baseline)
                 # (and has the same font: a heading above starts a new sentence, brief p7 "End-to-end managed services")
                 lead = prev if prev_key and size.get(prev_key) == size.get(key) and (
                     i > 0 or abs(prev_key[1] - key[1]) <= 40 and 0 < key[2] - prev_key[2] <= 20) else ''
+                # a bold run is its own block on the same baseline (isansys p2 2026-12-09: "Isansys uses " + "Tata
+                # Communications Kaleyra" became "uses Our ..."): the text ending just left of it continues the sentence
+                left = [k for k in flat if i == 0 and abs(k[2] - key[2]) <= 1 and k[1] < key[1] and -2 <= key[1] - ends.get(k, -99) <= 12]
+                if left: lead = max(left, key=lambda k: k[1])[0]
                 pend = []
                 edits = line_edits(text, nxt, rules, names, count, prev, i > 0, repeat_fn(keep, prev, lead, pend))
                 for prod in ([] if skip else pend[:1]):   # skip: the line above's split edit already took "Tata" (kotak p6)
@@ -331,7 +371,8 @@ def build(pdf, rules, names):
                         add('P', (pno, loc, old_full, old_full, 'PROTECTED', 'customer quote or legal text: kept as source', 'rules/01', 'Protected')); continue
                     # a name inside a link (secure-cloud-backup 2026-12-07: ".../vayu-cloud-for-enterprise/...") is a URL: protected
                     # by golden rule 2, never a client question; a renamed path would break the link
-                    if any(u.start() < b and a < u.end() for u in re.finditer(r'(?:https?://|www\.)\S+|\S*/\S*/\S*', text)):
+                    # a bare domain too (5-ways-banking p1 2026-12-09: "Kaleyra.com" became "...Experience Platform.com")
+                    if any(u.start() < b and a < u.end() for u in re.finditer(r'(?:https?://|www\.)\S+|\S*/\S*/\S*|[\w.-]+\.(?:com|net|org|io|co|in|ai|eu|uk|biz|info)\b\S*', text, re.I)):
                         add('P', (pno, loc, old_full, old_full, 'PROTECTED', 'inside a URL: kept as source', 'CLAUDE.md golden rule 2', 'Protected')); continue
                     if kind in ('rule', 'CHANGE'):
                         rule = kind == 'rule'
@@ -400,12 +441,16 @@ def selftest():
     assert ed('an IZO™ Cloud Object Storage platform') == [('an IZO™', 'a', '')]
     assert ed('IZOTM+ Multi Cloud Connect with') == [('IZOTM+', 'Tata Communications', '')]
     assert ed('with IZO™+ SD WAN to') == [('IZO™+ SD WAN', 'Tata Communications’ SD-WAN', '')]
-    assert ed('our Tata Communications Global VPN') == []  # already the new name
+    assert ed('our Tata Communications Global VPN') == []
+    assert ed('TATA COMMUNICATIONS GLOBALRAPIDE') == [('GLOBALRAPIDE', 'Managed UCaaS', '')]  # zebra title: name never doubled  # already the new name
     assert ed('Tata Communications IZO™+ Multi Cloud Connect, built') == [('IZO™+ Multi', 'Multi', '')]
     assert ed('IZO™+ MULTI', 'CLOUD CONNECT') == [('IZO™+', 'Tata Communications', '')]  # split name, edit fits line 1
     assert ed('IZO+™ SD-WAN') == [('IZO+™ SD-WAN', 'SD-WAN', '')]
     assert ed('IZO™ Global VPN') == [('IZO™', 'Tata Communications', '')]
     assert all('™' in o for o, n_, _ in ed('With InstaCC™, our clients')), ed('With InstaCC™, our clients')  # the mark goes with the old name
+    t = 'Leader for InstaCC™ CCaaS solution'; t2 = t
+    for o, n_, _ in ed(t): t2 = t2.replace(o, n_, 1)
+    assert 'CCaaS CCaaS' not in t2 and 'InstaCC' not in t2, t2   # the new name's last word follows: not twice
     assert ed('IZO+™ Internet WAN delivers') == [('IZO+™', 'Tata Communications Global', '')]
     assert ed('backbone, IZO™ Core Connectivity solutions') == [('IZO™ Core', 'Core', '')]
     assert ed('transitioned to IZO™-WAN, a cloud') == [('IZO™', 'IZO™', '')] or True  # hyphen-attached: Flagged, no rule
@@ -416,6 +461,8 @@ def selftest():
     assert not quote_block(['Tata Communications Vayu Cloud Service Availability Target (“Service', 'Availability Target” or “SLT”)'])
     assert quote_block(['“Tata Communications helped us scale our platform quickly and safely.”'])
     bl = [[('The visibility Kaleyra™ Phone provides has', True, ('a', 298, 177))], [('helped us streamline', True, ('b', 299, 191))], [('Prakash Thakur,', False, ('c', 299, 250))]]
+    assert testimonial('helped us streamline') and not testimonial('Reach out to Kaleyra to know how our platform can help, contact us at sales@kaleyra.com.')
+    assert not testimonial('Reach out to Kaleyra to know how our Cloud-based communication platform can')
     assert 'helped us' in italic_run(bl, 0) and italic_run(bl, 2) == 'Prakash Thakur,'
 
 

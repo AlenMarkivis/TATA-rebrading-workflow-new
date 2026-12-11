@@ -31,6 +31,13 @@ for (const op of O.pages) {
     // bullets; mobile-first-guide 2026-12-08) is kept as the source draws it (font_swap.py): reported, it cannot be re-set
     const holes = /^Type3/.test(f.name) && mine.some((l) => /[\uE000-\uF8FF]/.test(l.text));
     if (f.clipOnly) { add('INFO', 'clip-path text kept (letters show a picture through them)', op.page, f.name); continue; }
+    // only on text across the page edge that the source has there too: a print slug kept as drawn (e-book p13/p14
+    // 2026-12-09: stray "B0BC25" colour code; font_swap.py leaves edge text as the source draws it)
+    const edge = (l, pg) => l.x < 2 || l.x + l.w > pg.widthPt - 2 || l.y > pg.heightPt - 2 || l.y - l.size < 2;
+    const short = f.name.replace(/^[A-Z]{6}[+]/, '');
+    if (mine.length && mine.every((l) => edge(l, op)) && sp && sp.lines.some((l) => edge(l, sp) && (l.fontNames || []).includes(short))) {
+      add('INFO', 'slug text at the page edge kept as in the source', op.page, f.name); continue;
+    }
     if (!/trebuchet|symbol|dingbat|wingding/i.test(f.name)) add(iconOnly || tinyRot ? 'INFO' : holes ? 'WARN' : 'ERROR', tinyRot ? 'illustration label font kept (rotated, 5pt or less)' : iconOnly ? 'icon-only font kept' : holes ? 'text kept as drawn (glyphs with no character in the source)' : 'non-Trebuchet font', op.page, `${f.name}${iconOnly || tinyRot || holes ? '' : ' (tools/inplace/font_swap.py re-sets it)'}`);
   }
   if (sp && op.images.length < sp.images.length) add('WARN', 'fewer images than source', op.page, `${sp.images.length} → ${op.images.length} (OK if an image was rebuilt as SVG/HTML; confirm it)`);
@@ -85,8 +92,13 @@ for (const l of outLinks) if (!srcLinks.some((u) => u.replace(/\/$/, '') === l.u
 
 // Printed page numbers (decision 2026-12-01): a bare number (or "Page N", "N / M", "N of M") in the top 10% or bottom 15% of the page.
 const pageNo = (pg) => {
-  const c = pg.lines.filter((l) => l.size <= 14 && (l.y > pg.heightPt * 0.85 || l.y < pg.heightPt * 0.1))
-    .map((l) => l.text.trim().match(/^(?:page\s*)?0*(\d{1,3})(?:\s*(?:\/|of)\s*\d{1,3})?$/i)).filter(Boolean);
+  // a footnote mark is not a page number (threat-report q3-2024 p4 2026-12-11: superscript "8" after "other files" at 87%)
+  const sup = (l) => pg.lines.some((o) => o !== l && o.size > l.size * 1.2 && /\p{L}/u.test(o.text) && Math.abs(o.y - l.y) < o.size && l.x >= o.x - 2 && l.x <= o.x + o.w + 2);
+  const foot = pg.lines.filter((l) => l.size <= 14 && (l.y > pg.heightPt * 0.85 || l.y < pg.heightPt * 0.1) && !sup(l));
+  const c = foot.map((l) => l.text.trim().match(/^(?:page\s*)?0*(\d{1,3})(?:\s*(?:\/|of)\s*\d{1,3})?$/i)).filter(Boolean);
+  // no bare number: the number at the end of a footer line (multichannel p10-20 2026-12-09: font_swap.py joins the
+  // source's separate "12" to "© 2023 Kaleyra Inc. All rights reserved." on the same baseline)
+  if (!c.length) c.push(...foot.map((l) => l.text.trim().match(/\D\s+0*(\d{1,3})$/)).filter(Boolean));
   return c.length === 1 ? +c[0][1] : c.length > 1 ? +c.sort((a, b) => a[0].length - b[0].length)[0][1] : null;
 };
 const offs = [];

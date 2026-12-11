@@ -38,7 +38,8 @@ if (mapFile && fs.existsSync(mapFile)) {
   for (const r of readChangeMap(mapFile)) {
     if (/approved/i.test(r.status) && r.proposed) expected.add(r.proposed.toLowerCase());
     // rows the scripts protected under rules/01 (never a row an agent added: that would let a repair hide a legacy name)
-    if (/protect/i.test(r.status) && r.type === 'PROTECTED' && r.source === 'rules/01' && r.original) kept.push({ page: r.page, text: words(r.original) });
+    // + automap's URL rows (golden rule 2, decisions 2026-12-07: "visit kaleyra.com" stays; us-guide-to-mms 2026-12-10)
+    if (/protect/i.test(r.status) && r.type === 'PROTECTED' && (r.source === 'rules/01' || (r.source === 'CLAUDE.md golden rule 2' && /inside a URL/.test(r.reason))) && r.original) kept.push({ page: r.page, text: words(r.original) });
     // a name the user answered "keep" (job.mjs writes "answered by the user" on the row; Schindler 2026-12-08 JAMVEE note)
     else if (/approved/i.test(r.status) && r.original && r.original === r.proposed && /answered by the user/i.test(r.reason)) kept.push({ page: r.page, text: words(r.original) });
     if (/flag/i.test(r.status) && r.original) { expected.add(r.original.toLowerCase()); flagged.add(r.original.toLowerCase()); }
@@ -48,7 +49,12 @@ if (mapFile && fs.existsSync(mapFile)) {
 const isExpected = (f) => f.match && ([...expected].some((e) => e.includes(f.match.toLowerCase()))
   || [...flagged].some((e) => ` ${f.match.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${e.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `)));
 
-const isAccepted = (f) => !!f.match && kept.some((k) => (!f.page || k.page === f.page) && ` ${k.text} `.includes(` ${words(f.match)} `));
+// placeholder digits already in the source (ten-questions 2026-12-09: sample numbers "(833) XXXX 0011") are numbers we never change
+// a "sentence breaks" hit whose passage reads the same in the source is the source's text (threat-report jan-mar-25 p7
+// 2026-12-11: "SharePoint, and .NET Framework"); a break our rename made is not in the source, so it still blocks
+const sq = (t) => (t || '').replace(/[…\s]+/g, ' ').trim();
+const inSource = (f) => f.excerpt && original.some((p) => p.page === f.page && sq(p.text).includes(sq(f.excerpt)));
+const isAccepted = (f) => (f.rule === 'R-8.9' && f.origin === 'PRE-EXISTING') || (f.rule === 'R-6.2' && f.origin === 'PRE-EXISTING' && inSource(f)) || !!f.match && kept.some((k) => (!f.page || k.page === f.page) && ` ${k.text} `.includes(` ${words(f.match)} `));
 
 const s = res.summary;
 let md = `# Portal rulebook check (rulebook ${rules.RULEBOOK_VERSION}, name map ${names.NAME_MAP_VERSION})\n\n`;

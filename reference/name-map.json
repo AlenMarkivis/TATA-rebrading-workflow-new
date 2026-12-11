@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-11-26T07:33:28.523Z",
+ "builtAt": "2026-12-10T10:15:28.570Z",
  "portalNameMap": "1.1, 21 November 2026",
  "approvedNames": [
   {
@@ -2789,8 +2789,11 @@
    "old": "GlobalRapide for Microsoft Teams Operator Connect / Kaleyra for Microsoft Teams Operator Connect",
    "aliases": [
     "GlobalRapide for Microsoft Teams Operator Connect / Kaleyra for Microsoft Teams Operator Connect",
+    "GlobalRapide Microsoft Teams Operator Connect / Kaleyra for Microsoft Teams Operator Connect",
     "GlobalRapide for Microsoft Teams Operator Connect",
-    "Kaleyra for Microsoft Teams Operator Connect"
+    "GlobalRapide Microsoft Teams Operator Connect",
+    "Kaleyra for Microsoft Teams Operator Connect",
+    "Kaleyra Microsoft Teams Operator Connect"
    ],
    "proposed": "Tata Communications for Microsoft Teams Operator Connect",
    "clientName": "Tata Communications for Microsoft Teams Operator Connect",
@@ -2803,8 +2806,11 @@
    "old": "GlobalRapide for Microsoft Teams Direct Routing / Kaleyra for Microsoft Teams Direct Routing",
    "aliases": [
     "GlobalRapide for Microsoft Teams Direct Routing / Kaleyra for Microsoft Teams Direct Routing",
+    "GlobalRapide Microsoft Teams Direct Routing / Kaleyra for Microsoft Teams Direct Routing",
     "GlobalRapide for Microsoft Teams Direct Routing",
-    "Kaleyra for Microsoft Teams Direct Routing"
+    "GlobalRapide Microsoft Teams Direct Routing",
+    "Kaleyra for Microsoft Teams Direct Routing",
+    "Kaleyra Microsoft Teams Direct Routing"
    ],
    "proposed": "Tata Communications for Microsoft Teams Direct Routing",
    "clientName": "Tata Communications for Microsoft Teams Direct Routing",
@@ -2817,8 +2823,11 @@
    "old": "GlobalRapide for Microsoft Teams Rooms / Kaleyra for Microsoft Teams Rooms",
    "aliases": [
     "GlobalRapide for Microsoft Teams Rooms / Kaleyra for Microsoft Teams Rooms",
+    "GlobalRapide Microsoft Teams Rooms / Kaleyra for Microsoft Teams Rooms",
     "GlobalRapide for Microsoft Teams Rooms",
-    "Kaleyra for Microsoft Teams Rooms"
+    "GlobalRapide Microsoft Teams Rooms",
+    "Kaleyra for Microsoft Teams Rooms",
+    "Kaleyra Microsoft Teams Rooms"
    ],
    "proposed": "Tata Communications for Microsoft Teams Rooms",
    "clientName": "Tata Communications for Microsoft Teams Rooms",
@@ -2831,8 +2840,11 @@
    "old": "GlobalRapide for Webex Suite / Kaleyra for Webex Suite",
    "aliases": [
     "GlobalRapide for Webex Suite / Kaleyra for Webex Suite",
+    "GlobalRapide Webex Suite / Kaleyra for Webex Suite",
     "GlobalRapide for Webex Suite",
-    "Kaleyra for Webex Suite"
+    "GlobalRapide Webex Suite",
+    "Kaleyra for Webex Suite",
+    "Kaleyra Webex Suite"
    ],
    "proposed": "Tata Communications for Webex Suite",
    "clientName": "Tata Communications for Webex Suite",
@@ -2845,8 +2857,11 @@
    "old": "GlobalRapide for Webex Calling / Kaleyra for Webex Calling",
    "aliases": [
     "GlobalRapide for Webex Calling / Kaleyra for Webex Calling",
+    "GlobalRapide Webex Calling / Kaleyra for Webex Calling",
     "GlobalRapide for Webex Calling",
-    "Kaleyra for Webex Calling"
+    "GlobalRapide Webex Calling",
+    "Kaleyra for Webex Calling",
+    "Kaleyra Webex Calling"
    ],
    "proposed": "Tata Communications for Webex Calling",
    "clientName": "Tata Communications for Webex Calling",
@@ -2859,8 +2874,11 @@
    "old": "GlobalRapide for Webex Calling India / Kaleyra for Webex Calling India",
    "aliases": [
     "GlobalRapide for Webex Calling India / Kaleyra for Webex Calling India",
+    "GlobalRapide Webex Calling India / Kaleyra for Webex Calling India",
     "GlobalRapide for Webex Calling India",
-    "Kaleyra for Webex Calling India"
+    "GlobalRapide Webex Calling India",
+    "Kaleyra for Webex Calling India",
+    "Kaleyra Webex Calling India"
    ],
    "proposed": "Tata Communications for Webex Calling - India",
    "clientName": "Tata Communications for Webex Calling - India",
@@ -2873,8 +2891,11 @@
    "old": "GlobalRapide for Webex Calling Meetings / Kaleyra for Webex Meetings",
    "aliases": [
     "GlobalRapide for Webex Calling Meetings / Kaleyra for Webex Meetings",
+    "GlobalRapide Webex Calling Meetings / Kaleyra for Webex Meetings",
     "GlobalRapide for Webex Calling Meetings",
-    "Kaleyra for Webex Meetings"
+    "GlobalRapide Webex Calling Meetings",
+    "Kaleyra for Webex Meetings",
+    "Kaleyra Webex Meetings"
    ],
    "proposed": "Tata Communications for Webex Meetings",
    "clientName": "Tata Communications for Webex Meetings",
@@ -2887,8 +2908,11 @@
    "old": "GlobalRapide for Webex Calling Wholesale / Kaleyra for Webex Wholesale",
    "aliases": [
     "GlobalRapide for Webex Calling Wholesale / Kaleyra for Webex Wholesale",
+    "GlobalRapide Webex Calling Wholesale / Kaleyra for Webex Wholesale",
     "GlobalRapide for Webex Calling Wholesale",
-    "Kaleyra for Webex Wholesale"
+    "GlobalRapide Webex Calling Wholesale",
+    "Kaleyra for Webex Wholesale",
+    "Kaleyra Webex Wholesale"
    ],
    "proposed": "Tata Communications for Webex Wholesale",
    "clientName": "Tata Communications for Webex Wholesale",
@@ -3543,8 +3567,11 @@
    "old": "GlobalRapide for Microsoft Teams / Kaleyra for Microsoft Teams",
    "aliases": [
     "GlobalRapide for Microsoft Teams / Kaleyra for Microsoft Teams",
+    "GlobalRapide Microsoft Teams / Kaleyra for Microsoft Teams",
     "GlobalRapide for Microsoft Teams",
-    "Kaleyra for Microsoft Teams"
+    "GlobalRapide Microsoft Teams",
+    "Kaleyra for Microsoft Teams",
+    "Kaleyra Microsoft Teams"
    ],
    "proposed": "Tata Communications for Microsoft Teams",
    "clientName": "Tata Communications for Microsoft Teams",
@@ -3557,8 +3584,11 @@
    "old": "GlobalRapide for Webex / Kaleyra for Webex",
    "aliases": [
     "GlobalRapide for Webex / Kaleyra for Webex",
+    "GlobalRapide Webex / Kaleyra for Webex",
     "GlobalRapide for Webex",
-    "Kaleyra for Webex"
+    "GlobalRapide Webex",
+    "Kaleyra for Webex",
+    "Kaleyra Webex"
    ],
    "proposed": "Tata Communications for Webex",
    "clientName": "Tata Communications for Webex",

@@ -10,7 +10,7 @@ baseline, with the size, letter spacing and colours measured from the removed gl
 outline-edits.json:
   {"edits": {"L-003": {"box": [x0,y0,x1,y1],     # covers the whole source line's glyphs (nothing else)
                        "bold": false,            # or "bold_upto": 17 (a bold run-in: first 17 chars of old and new)
-                       "align": "left",          # "right": keep the right ink edge (right-aligned labels)
+                       "align": "left",          # "right": keep the right ink edge; "center": keep the centre (badges)
                        "wrap": 243, "lead": 12,  # optional: wrap the new text at this width onto extra baselines
                        "size": 10, "track": 0}},  # optional: fix size/letter spacing when the fit is poor (kerning)
    "move":  [{"page": 3, "box": [x0,y0,x1,y1], "dy": 12}],   # shift every path fill inside box down by dy pt
@@ -82,7 +82,7 @@ def units(doc, page):
 
 def glyphs_in(us, box):
     """Units whose centre is inside box, small enough to be glyphs, in x order, duplicates (same box) dropped."""
-    sel = [u for u in us if box.contains((u['r'].tl + u['r'].br) / 2) and u['r'].width < 30 and u['r'].height < 30]
+    sel = [u for u in us if box.contains((u['r'].tl + u['r'].br) / 2) and u['r'].width < 60 and u['r'].height < 60]   # a 50 pt cover title (instacc p1 2026-12-10) is glyphs too
     uniq = []
     for u in sorted(sel, key=lambda u: u['r'].x0):
         if not any(abs(u['r'].x0 - v['r'].x0) < .3 and abs(u['r'].y1 - v['r'].y1) < .3 and abs(u['r'].x1 - v['r'].x1) < .3 for v in uniq):
@@ -176,7 +176,9 @@ def apply(src, dst, cmap, spec):
                 if ch != ' ': ci += 1
             width = sum(FONT[b].text_length(c, size) + track for c, b, _ in new) - track
             old_w = sum(FONT[b].text_length(c, size) + track for c, b in old) - track
-            x = pen + (old_w - width if e.get('align') == 'right' else 0)
+            x = pen + (old_w - width) * {'right': 1, 'center': 0.5}.get(e.get('align'), 0)
+            if e.get('align', 'left') == 'left':   # keep the left ink edge (instacc p1: a fitted pen sat 6 pt right of it)
+                c0 = next((c, b) for c, b, _ in new if c != ' '); x = gl[0]['r'].x0 - size * ink(*c0)[0]
             lines = wrap([(c, b) for c, b, _ in new], e['wrap'], size, track) if e.get('wrap') else [[(c, b) for c, b, _ in new]]
             k = 0
             for n, ln in enumerate(lines):

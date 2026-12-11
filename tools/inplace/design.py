@@ -11,6 +11,7 @@ design.json:
    "card":    [[page, op], [page, op, [x0,y0,x1,y1]], ...],   # drop the pale fill, draw a rounded outline at its
                                                     #   area (measured, or the given rect when the fill fades out)
    "outline": {"color": "#00AAFF", "width": 0.75, "radius": 8},
+   "outline_rects": [[page, [x0,y0,x1,y1]], ...],   # thin rounded outline for inline cards whose fill was mapped white
    "gradient_images": {"2552x1138": ["#003080", "#144CA7"]},   # image WxH (or xref) -> [dark, light]: luminance mapped onto the ramp;
                                                     #   add "visible" to take the range from SMask-opaque pixels only
    "solid":   [[page, op, "#003080"]],          # faded/masked fill in a rectangle -> one solid palette colour
@@ -33,6 +34,7 @@ design.json:
    "flatten": [[page, op]],                      # a form faded by a soft mask under text -> drawn solid (no fade)
    "social_tiles": [[page, [x0,y0,x1,y1]]],     # D1: raster icons in these social link areas -> standard rounded tiles
    "blue_keep": {"WxH": [[fx0,fy0,fx1,fy1]]},     # parts of a blue_images picture that keep their colours (fractions of it)
+   "blue_images": ["WxH!"],                     # "!": recolour the picture even when it reads as a photo (use with blue_only)
    "blue_only": {"WxH": ["purple"]},            # only these colour families of a blue_images picture change: red orange yellow green purple
    "hue_shift": ["WxH"],                         # raster artwork in the old teal: teal hues -> Cobalt (other colours kept)
    "paper":   [[page, op]],                      # a pale patterned full-page image the page needs as its paper -> plain white
@@ -40,6 +42,7 @@ design.json:
    "shading_stops": [[page, op, {"#FF8636": "#144CA7"}]],   # one sh op's gradient stops in a colour -> another  # old izo logos (logos.py find): deleted, never covered
    "move": [[page, [x0,y0,x1,y1], dx, dy]],     # what is inside the box (paths, text, link) moves (user layout fix)
    "drop_shadows": [[page, "Fm1"]],             # a tile/panel form's soft-masked shadow layer is removed (grey boxes in browsers)
+   "warm_keep": ["#RRGGBB"],                     # gradient stops warm_gradients leaves as they are (skin, hair)
    "unblend_photos": true,                      # photos drawn in Overlay/Multiply/... over a gradient -> Normal (own colours)
    "white_buttons": [[page, [x0,y0,x1,y1]]],    # contact button on a dark band -> white, band-colour text; add "label" as 3rd value for a button that is pixels
                                                  #   (raster pixels or vector paths; propose fills it from the links)
@@ -48,7 +51,8 @@ design.json:
    "blend_images": ["WxH"],                     # dark background image whose navy no longer matches the recoloured page:
                                                  #   its edge colour (and similar pixels) -> the page colour around it
    "overlay": [[page, op, "#003080", 0.55]],    # translucent palette panel right after op (a background photo), under the
-                                                 #   text; optional 5th item [x0,y0,x1,y1] limits it (default: the page)
+                                                 #   text; optional 5th item [x0,y0,x1,y1] limits it (default: the page);
+                                                 #   optional 6th item: corner radius in pt (rounded box like the cards)
    "chart_marks": [[page, [x0,y0,x1,y1], {"hatch": "#FFFFFF", "outline": "#00AAFF"}]],  # chart series (one filled path, box ±1 pt) -> stripes / outline on top
    "feather": {"WxH": 40}}                       # image edges inside the page fade out over N pt; [N, [x0,y0,x1,y1]] when a clip cuts it
 A card that is a form with a filled path is made in place: its fills become white and are stroked in the outline colour,
@@ -245,6 +249,15 @@ def effect(doc, pno, xref, data, i, thr=6):
     return bbox, float(lum_with), float(lum_without)
 
 
+def mosaic_tiles(page, mm):
+    """Op indices that draw one tile of a sliced picture: on a page with over 200 ops, an image under 128 px on both
+    sides. Each op test is a full-page render (baker p3 2026-12-09: 4,426 tiles, 10 min per step); a tile alone is no
+    decision (its picture's colours are the colour map's)."""
+    if len(mm) <= 200: return set()
+    small = {im[7].encode() for im in page.get_images(full=True) if im[2] < 128 and im[3] < 128}
+    return {i for i, m in enumerate(mm) if m.group(2) == b'Do' and m.group(1) in small}
+
+
 def cmd_list(src, *pages):
     doc = pymupdf.open(src)
     want = {int(p) for p in pages}   # optional page numbers: the whole PDF takes minutes (evolving 2026-12-07: builder ran out of turns)
@@ -360,7 +373,9 @@ def objects(doc, final=None):
             finally: doc.update_stream(fx, fdata, compress=0)
 
         try:
-            for i, m in enumerate(ops(data)):
+            mm = ops(data); tiles = mosaic_tiles(page, mm)
+            for i, m in enumerate(mm):
+                if i in tiles: continue
                 doc.update_stream(xref, without(data, {i}), compress=0)
                 fx = fxof(m.group(1))
                 o = row(i, 'shading' if m.group(2) == b'sh' else 'form', m.group(1).decode(), render(doc[pno]), fx)
@@ -597,7 +612,9 @@ def blue_images(doc, skip=()):
     return sorted(out - photos)
 
 
-HUES = {'red': [(345, 360), (0, 15)], 'orange': [(15, 45)], 'yellow': [(45, 70)], 'green': [(70, 150)], 'purple': [(260, 345)]}
+# violet: blue-purple inside the blue band, reached only by naming it in blue_only (fraud one-pager 2026-12-09: #5D4D86 tile, hue 257)
+HUES = {'red': [(345, 360), (0, 15)], 'orange': [(15, 45)], 'yellow': [(45, 70)], 'green': [(70, 150)], 'purple': [(260, 345)],
+        'violet': [(245, 260)]}
 
 
 def blue_pixels(doc, xref, keep=(), only=()):
@@ -613,7 +630,8 @@ def blue_pixels(doc, xref, keep=(), only=()):
     # only: colour families to change (design.json "blue_only": a purple overlay on an office photograph, juniper p1
     # 2026-12-09: the overlay turns blue, the photograph's wood and skin tones keep their colours)
     rng = [r for n in only for r in HUES.get(n, [])]
-    if rng: hue = hsv(a)[0]; m &= np.logical_or.reduce([(hue >= lo) & (hue < hi) for lo, hi in rng])
+    if rng:   # named families replace the off-blue test (same pixels for every family outside the blue band)
+        hue, s0, v0 = hsv(a); m = (s0 >= 0.15) & (v0 >= 0.15) & np.logical_or.reduce([(hue >= lo) & (hue < hi) for lo, hi in rng])
     for x0, y0, x1, y1 in keep: m[int(y0 * pix.height):int(y1 * pix.height), int(x0 * pix.width):int(x1 * pix.width)] = False
     if not m.any(): return 0
     _, s, v = hsv(a[m])
@@ -1266,8 +1284,9 @@ def propose(src):
         texts = [pymupdf.Rect(l['bbox']) for b in page.get_text('dict')['blocks'] for l in b.get('lines', [])
                  if ''.join(s['text'] for s in l['spans']).strip()]
         pics = [r for x in page.get_images(full=True) for r in page.get_image_rects(x[0])]
-        mm = ops(data)
+        mm = ops(data); tiles = mosaic_tiles(page, mm)
         for i, m in enumerate(mm):
+            if i in tiles: continue
             img = m.group(1).startswith(b'Im')
             bbox, lw, lo = effect(doc, page.number, xref, data, i)
             if bbox is None: continue
@@ -1282,6 +1301,11 @@ def propose(src):
                 # it hides, so it becomes plain white instead
                 out['paper'].append([page.number + 1, i]); continue
             under = sum((bbox & t).get_area() for t in texts if bbox.intersects(t)) / max(bbox.get_area(), 1)
+            if m.group(2) == b'sh' and share < 0.002 and under > 0.8:
+                # a gradient painted through one letter's outline, over the same live letter (revenue-cycle / instacc p4
+                # KPI figures 2026-12-09): font_swap re-sets the text in Trebuchet and the Gotham-shaped gradient stayed
+                # beside it, a ghost "100%". The live text carries the figure; the gradient twin goes
+                out['remove'].append([page.number + 1, i]); continue
             dark, light = effect.range
             fx = forms.get(m.group(1))
             # measured on dc p3: dark cells reach 78-98, the light middle column 128-169 (stays a fade: dark text reads)
@@ -1443,18 +1467,29 @@ def logo_band(doc, src, cfg):
     blue = [int(cfg.get('blue', '#3C85C6')[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     for page in doc:
         if page.number == sp.number and not cfg.get('src'): continue
+        # "to": {..., "only": true}: those pages only, the rest keep no band (a Kaleyra logo replaced where it stood)
+        if (cfg.get('to') or {}).get('only') and page.number + 1 not in cfg['to']['pages']: continue
         for b in map(pymupdf.Rect, cfg.get('remove', [])):   # a thin rule: unpainted in the stream; the rest: redacted
             if not (b.height < 2 and unpaint_line(doc, page, b.x0, (b.y0 + b.y1) / 2, tol=1)): page.add_redact_annot(b, fill=False)
         redact_keep_links(page, images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
                           text=pymupdf.PDF_REDACT_TEXT_NONE)
-        pix = page.get_pixmap(clip=band + (-4, -4, 4, 4), dpi=36)
+        # "to": {"pages": [...], "boxes": [[x0,y0,x1,y1], ...]}: on those pages each logo is scaled into its box (aspect kept,
+        # top-left anchored) instead of the cover position (5-ways-banking 2026-12-09: headings and art fill the top of
+        # every inner page; the band goes where the removed Kaleyra logo was, on the dark footer)
+        to = cfg.get('to')
+        if to and page.number + 1 in to['pages']:
+            fit = lambda a, t: (lambda s: pymupdf.Matrix(s, 0, 0, s, t.x0 - a.x0 * s, t.y0 - a.y0 * s))(min(t.width / a.width, t.height / a.height))
+            place = {tuple(bx): fit(bx, pymupdf.Rect(t)) for bx, t in zip(boxes, to['boxes'])}
+            area = boxes[0] * place[tuple(boxes[0])]; [area.include_rect(bx * place[tuple(bx)]) for bx in boxes[1:]]
+        else: place, area = None, band
+        pix = page.get_pixmap(clip=area + (-4, -4, 4, 4), dpi=36)
         a = np.frombuffer(pix.samples, np.uint8).reshape(-1, pix.n)[:, :3].astype(float)
         col = (1, 1, 1) if dark(np.median(a, axis=0)) else blue
         # a band that stops short of the page edge (mobile-first p19/p22/p25 2026-12-08: Royal to x 547, the white symbol
         # at 514-555 ran onto the white margin, "TAT"): that logo moves left until it is 6 pt inside the band
         row = lambda bx: [dark(page.get_pixmap(clip=(x, bx.y0, x + 1, bx.y1), dpi=18).pixel(0, 0)[:3]) for x in range(int(bx.x0), int(min(bx.x1 + 6, page.rect.x1 - 1)))]
-        shift = {}
-        for bx in boxes:
+        shift = place or {}
+        for bx in boxes if not place else []:
             r = row(bx); k = next((i for i, v in enumerate(r) if v != r[0]), len(r))
             shift[tuple(bx)] = pymupdf.Matrix(1, 0, 0, 1, min(0, int(bx.x0) + k - 6 - bx.x1) if k < len(r) and col == (1, 1, 1) else 0, 0)
         sh = page.new_shape()
@@ -1547,7 +1582,8 @@ def remove_logo(page, box, kind):
         n = 0
         for img in page.get_images(full=True):
             rects = page.get_image_rects(img[0])
-            if rects and all(r.contains(x) for x in rects): page.delete_image(img[0]); n += 1
+            # mostly inside, not wholly: `design.py list` gives the ink area, smaller than the placement (ricoh p5 2026-12-09)
+            if rects and all((r & x).get_area() >= 0.8 * x.get_area() for x in rects): page.delete_image(img[0]); n += 1
         return f'{n} image(s)'
     before = sum(1 for d in page.get_drawings() if r.contains(d['rect']))
     page.add_redact_annot(r, fill=False)
@@ -1584,6 +1620,7 @@ def keep_rows(doc, xref, y0, y1):
     h0 = pymupdf.Pixmap(doc, xref).height   # y0..y1 are image rows; a mask at another resolution (kotak p4: 2x) is scaled
     for x in (xref, sm):
         pix = pymupdf.Pixmap(doc, x)
+        if pix.alpha: pix = pymupdf.Pixmap(pix, 0)   # the base image comes with its SMask merged in: 4 bytes per pixel striped the logo
         a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)
         out = np.zeros_like(a) if x == sm else np.full_like(a, 255)
         r0, r1 = y0 * pix.height // h0, y1 * pix.height // h0
@@ -1593,12 +1630,43 @@ def keep_rows(doc, xref, y0, y1):
         doc.update_stream(x, out.tobytes(), compress=True)
 
 
+def unshare_annots(doc):
+    """garbage=3 saves merge identical link objects of different pages into one: a delete_link on one page then removed
+    the link on the other too (fraud-prevention p1/p2 2026-12-09). Each page gets its own copy."""
+    seen = set()
+    for page in doc:
+        t, v = doc.xref_get_key(page.xref, 'Annots')
+        if t != 'array': continue
+        new = []
+        for x in map(int, re.findall(r'(\d+) 0 R', v)):
+            if x in seen:
+                n = doc.get_new_xref(); doc.update_object(n, doc.xref_object(x)); doc.xref_set_key(n, 'P', f'{page.xref} 0 R'); x = n
+            seen.add(x); new.append(x)
+        doc.xref_set_key(page.xref, 'Annots', '[' + ' '.join(f'{x} 0 R' for x in new) + ']')
+
+
+def unshare_selftest():
+    d = pymupdf.open()
+    for _ in range(2): d.new_page().insert_link({'kind': 2, 'from': pymupdf.Rect(10, 10, 50, 20), 'uri': 'https://a.b/'})
+    x = d.xref_get_key(d[0].xref, 'Annots')[1]; d.xref_set_key(d[1].xref, 'Annots', x)   # p2 shares p1's link object
+    d = pymupdf.open('pdf', d.tobytes()); unshare_annots(d); d[0].delete_link(d[0].get_links()[0])
+    assert len(pymupdf.open('pdf', d.tobytes())[1].get_links()) == 1
+
+
 def dedupe_links(page):
+    # a link over a large area that holds a much smaller link to the same URL is a stray copy (flipkart p6 2026-12-09: a
+    # footer-wide Twitter link over the Twitter icon and four other links): the icon's link stays, the copy goes
+    for l in page.get_links():
+        if l.get('uri') and any(m is not l and m.get('uri') == l['uri'] and l['from'].contains(m['from'])
+                                and l['from'].get_area() > 4 * m['from'].get_area() for m in page.get_links()):
+            print(f"  p{page.number + 1} dropped stray large link {l['uri']}"); page.delete_link(l)
     links = page.get_links()
     groups = []
     for l in links:
         r = l['from']
-        g = next((g for g in groups if any((r & m['from']).get_area() > 0.3 * min(r.get_area(), m['from'].get_area())
+        # stacked copies are about the same size: a share of the larger one (flipkart p6 2026-12-09: a footer-wide Twitter
+        # link swallowed the "click here" link inside it and its URL was lost)
+        g = next((g for g in groups if any((r & m['from']).get_area() > 0.3 * max(r.get_area(), m['from'].get_area())
                                            for m in g)), None)
         (g.append(l) if g else groups.append([l]))
     for g in groups:
@@ -1709,14 +1777,18 @@ def images_by_key(doc, key):
     key, _, pg = key.partition('@')   # "WxH@page": only the pictures of that size drawn on that page (NBFC: every page
     w, h = key.split('x')             # is a 1786x2526 picture; "blue" for the cover must not recolour the white pages)
     on = {i[0] for i in doc[int(pg) - 1].get_images(full=True)} if pg else None
-    return [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, 'Subtype')[1] == '/Image'
-            and doc.xref_get_key(x, 'Width')[1] == w and doc.xref_get_key(x, 'Height')[1] == h
-            and doc.xref_get_key(x, 'ColorSpace')[1] != '/DeviceGray' and (on is None or x in on)]
+    def key_of(x, k):   # an object insert_text reserved but has not written yet cannot be read (SOC 2026-12-11: xref 604)
+        try: return doc.xref_get_key(x, k)[1]
+        except Exception: return None
+    return [x for x in range(1, doc.xref_length()) if key_of(x, 'Subtype') == '/Image'
+            and key_of(x, 'Width') == w and key_of(x, 'Height') == h
+            and key_of(x, 'ColorSpace') != '/DeviceGray' and (on is None or x in on)]
 
 
 def art_by_key(doc, key):
     """images_by_key for recolour settings: a photo that shares the size keeps its colours (Burjeel p3 2026-12-07: photo
     and mosaic band both 1756x389; xrefs are renumbered by the build, so a setting cannot name one by xref)."""
+    if key.endswith('!'): return images_by_key(doc, key[:-1])   # "WxH!": a photo recoloured on purpose, with blue_only (purple glows in case-study photos, user 2026-12-10)
     def art(x):
         try: pix = pymupdf.Pixmap(doc, x)
         except Exception: return True
@@ -1725,7 +1797,8 @@ def art_by_key(doc, key):
     xs = images_by_key(doc, key)
     if '@' in key:   # "WxH@page" naming that page's full-page background: recoloured even when it reads as a photo (tx-hub p3/p4 2026-12-08)
         pg = doc[int(key.partition('@')[2]) - 1]
-        full = lambda x: any((r & pg.rect).get_area() >= 0.9 * pg.rect.get_area() for r in pg.get_image_rects(x))
+        # half the page or more: a background (ricoh p6 2026-12-09: the light-streak picture fills the right 64 %)
+        full = lambda x: any((r & pg.rect).get_area() >= 0.5 * pg.rect.get_area() for r in pg.get_image_rects(x))
         return [x for x in xs if full(x) or art(x)]
     return xs if 'x' not in key else [x for x in xs if art(x)]
 
@@ -2082,6 +2155,14 @@ def relabel_royal(page, spans):
         print(f'    label "{sp["text"]}" redrawn Royal')
 
 
+def is_box_shape(items):
+    """A path drawn as a box: a rectangle / quad item, or at least two straight sides."""
+    return any(i[0] in ('re', 'qu') for i in items) or sum(i[0] == 'l' for i in items) >= 2
+
+
+assert is_box_shape([('re',)]) and is_box_shape([('l',), ('c',), ('l',), ('c',)]) and not is_box_shape([('c',)] * 14)
+
+
 def button_areas(doc):
     """Social and contact link areas on a dark band: [[page, [x0,y0,x1,y1]]] for white_buttons."""
     out = []
@@ -2100,6 +2181,11 @@ def button_areas(doc):
             # footer CTA on a dark band is white (user 2026-12-07): any palette-blue button with a label, not only Azure
             if not f or min(max(abs(a - b) for a, b in zip(f, c)) for c in ((0, 0.6667, 1), (0.0784, 0.298, 0.6549), (0, 0.1882, 0.502))) > 0.05 \
                     or not (40 <= rr.width <= 160 and 12 <= rr.height <= 32) or rr.y0 < 0.8 * p.rect.height: continue
+            # a button has straight sides (box, rounded box, pill); an all-curve shape is artwork (ddos battle story
+            # 2026-12-10: a hero's Azure boots near the foot of a tall page were painted as a white button)
+            if not is_box_shape(d['items']): continue
+            # ...and a label: an empty Azure box is a shape (de-risking p6 2026-12-11: a timeline arrow went white)
+            if not p.get_text('text', clip=rr).strip(): continue
             # Royal/Cobalt: only a box labelled like a CTA (k8sgpt p3: a Royal code box near the foot is no button)
             if f[2] < 0.9 and not CTA_LABEL.match(p.get_text('text', clip=rr)): continue
             shot = shot or p.get_pixmap(dpi=72); r = [round(v, 1) for v in rr]
@@ -2173,6 +2259,59 @@ def matte_alpha(img, edge, lo=15, hi=42):
         if (g == reach).all(): break
         reach = g
     return np.where(reach, ((d - lo) / (hi - lo)).clip(0, 1) * 255, 255).astype(np.uint8)
+
+
+CLIP_IMG = re.compile(rb'(?<![\w/])q\s+((?:(?:[-\d.]+\s+){2,6}[mlcvy]\s+|h\s+|(?:[-\d.]+\s+){4}re\s+)+)W\*?\s+n\s+q\s+((?:[-\d.]+\s+){6})cm\s+/([\w.+-]+)\s+Do')
+
+
+def straight_clip(doc, page_no, key):
+    """The clip path right before a picture of `key` on page_no -> the picture's own box (Genesys p8/p23 2026-12-09: a
+    ragged brush clip on the photo edge read as a distorted image once the band was Royal; the edge is then faded with
+    "feather"). -> pictures changed."""
+    page = doc[page_no - 1]; x = page_stream(doc, page); data = doc.xref_stream(x)
+    names = {i[7]: i[0] for i in page.get_images(full=True)}   # resource name -> xref
+    want = set(images_by_key(doc, key)); n = 0
+    def repl(m):
+        nonlocal n
+        if names.get(m.group(3).decode()) not in want: return m.group(0)
+        a, b, c, d, e, f = (float(v) for v in m.group(2).split())
+        xs = [e, e + a, e + c, e + a + c]; ys = [f, f + b, f + d, f + b + d]
+        n += 1
+        return m.group(0).replace(m.group(1), b'%.3f %.3f %.3f %.3f re\n' % (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)), 1)
+    new = CLIP_IMG.sub(repl, data)
+    if n: doc.update_stream(x, new)
+    print(f'  p{page_no} image {key}: {n} ragged clip(s) -> its straight box')
+    return n
+
+
+def soft_white_edge(doc, key, px):
+    """A photo whose white surround is baked in (Genesys p20/p21 2026-12-09: a ragged JPEG edge on the white page): the
+    white reached from its border goes transparent (matte_alpha) and the alpha is blurred over px pixels, so the ragged
+    edge blends into the page. -> pictures changed."""
+    n = 0
+    for x in images_by_key(doc, key):
+        src = pymupdf.Pixmap(doc, x)
+        if src.colorspace and src.colorspace.n != 3: src = pymupdf.Pixmap(pymupdf.csRGB, src)
+        W, H = src.width, src.height
+        rgb = np.frombuffer(src.samples, np.uint8).reshape(H, W, src.n)[..., :3]
+        al = matte_alpha(rgb.astype(np.float32), np.array([255, 255, 255], np.float32)).astype(np.float32)
+        for axis in (0, 1):   # box blur twice ~ a soft ramp
+            for _ in range(2):
+                c = np.cumsum(np.pad(al, [(px, px + 1) if k == axis else (0, 0) for k in (0, 1)], mode='edge'), axis=axis)
+                al = (np.take(c, range(2 * px + 1, c.shape[axis]), axis=axis) - np.take(c, range(0, c.shape[axis] - 2 * px - 1), axis=axis)) / (2 * px + 1)
+        page = next((p for p in doc if p.get_image_rects(x)), None)
+        if page is None: continue
+        base = pymupdf.Pixmap(pymupdf.csRGB, W, H, np.ascontiguousarray(rgb).tobytes(), False)
+        page.replace_image(x, pixmap=pymupdf.Pixmap(base, pymupdf.Pixmap(pymupdf.csGRAY, W, H, al.clip(0, 255).round().astype(np.uint8).tobytes(), False)))
+        n += 1
+    print(f'  image {key}: white surround -> soft transparent edge ({px} px) on {n} picture(s)')
+    return n
+
+
+def soft_edge_selftest():
+    img = np.full((40, 40, 3), 255, np.float32); img[10:, 15:] = (40, 60, 90)   # white corner, dark photo
+    al = matte_alpha(img, np.array([255, 255, 255], np.float32))
+    assert al[0, 0] == 0 and al[30, 30] == 255, al
 
 
 def unmatte(doc, x, edge):
@@ -2419,6 +2558,7 @@ def overlay(doc, items):
     2026-12-07 europe p1: "need an overlay on bg image so content is visible"). The box (page points, top-left
     origin) defaults to the page. Adds no Do/sh op, so the other settings' op numbers stay valid."""
     for p, i, hexc, alpha, *box in items:
+        rad = float(box[1]) if len(box) > 1 else 0
         page = doc[p - 1]; xref = page_stream(doc, page); data = doc.xref_stream(xref)
         m = ops(data)[i]
         ctm, stack = pymupdf.Matrix(1, 0, 0, 1, 0, 0), []   # CTM at the op: replay q/Q/cm before it
@@ -2434,7 +2574,17 @@ def overlay(doc, items):
         if t == 'xref': doc.xref_set_key(int(v.split()[0]), 'GSoverlay', f'{gs} 0 R')
         else: doc.xref_set_key(page.xref, 'Resources/ExtGState/GSoverlay', f'{gs} 0 R')
         rgb = ' '.join('%.4f' % (int(hexc[k:k + 2], 16) / 255) for k in (1, 3, 5))
-        ins = f' q /GSoverlay gs {rgb} rg {pdf.x0:.3f} {pdf.y0:.3f} {pdf.width:.3f} {pdf.height:.3f} re f Q '.encode()
+        if rad > 0:   # rounded corners (hybrid-wan 2026-12-10: boxes to match the source's rounded cards): 4 Bezier arcs
+            q0 = pymupdf.Rect(r.x0, h - r.y1, r.x1, h - r.y0); rad = min(rad, q0.width / 2, q0.height / 2); k = rad * 0.5523
+            x0, y0, x1, y1 = q0
+            seg = [('m', [(x0 + rad, y0)]), ('l', [(x1 - rad, y0)]), ('c', [(x1 - rad + k, y0), (x1, y0 + rad - k), (x1, y0 + rad)]),
+                   ('l', [(x1, y1 - rad)]), ('c', [(x1, y1 - rad + k), (x1 - rad + k, y1), (x1 - rad, y1)]),
+                   ('l', [(x0 + rad, y1)]), ('c', [(x0 + rad - k, y1), (x0, y1 - rad + k), (x0, y1 - rad)]),
+                   ('l', [(x0, y0 + rad)]), ('c', [(x0, y0 + rad - k), (x0 + rad - k, y0), (x0 + rad, y0)])]
+            path = ' '.join(' '.join('%.3f %.3f' % tuple(pymupdf.Point(*pt) * ~ctm) for pt in pts) + ' ' + op for op, pts in seg)
+            ins = f' q /GSoverlay gs {rgb} rg {path} h f Q '.encode()
+        else:
+            ins = f' q /GSoverlay gs {rgb} rg {pdf.x0:.3f} {pdf.y0:.3f} {pdf.width:.3f} {pdf.height:.3f} re f Q '.encode()
         doc.update_stream(xref, data[:m.end()] + ins + data[m.end():])
         print(f'  p{p} op {i}: {hexc} overlay at {alpha:.0%} over {tuple(round(v) for v in r)}')
 
@@ -2480,6 +2630,7 @@ def cmd_apply(src, dst, spec):
     o = cfg.get('outline', {})
     col = pymupdf.sRGB_to_pdf(int(o.get('color', '#00AAFF')[1:], 16))
     doc = pymupdf.open(src)
+    unshare_annots(doc)
     overlay(doc, cfg.get('overlay', []))   # first: it adds no op, so later settings keep the `list` op numbers
     shading_stops(doc, cfg.get('shading_stops', []))
     for pg, idx in cfg.get('grid_paths', []):   # path paint numbers: recolour and text edits keep the paint order
@@ -2493,22 +2644,36 @@ def cmd_apply(src, dst, spec):
         # first and last: a user answer is appended to the scripts' pair by the list merge in job.mjs (3 values crashed the
         # build of two delivered PDFs, found by regress 2026-12-07); the answer is the last one
         lo_c, hi_c = ([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in (cfg['warm_gradients'][0], cfg['warm_gradients'][-1]))
+        from recolor import non_rgb_shading
+        cmy, other = non_rgb_shading(doc)   # DeviceN CMY stops: RGB = 1 - CMY both ways (revenue-cycle p4 2026-12-09: pale pills went peach)
+        inv = [False]
+        keep = [[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in cfg.get('warm_keep', [])]
         def warm_sub(m):
             v = [float(t) for t in m.group(2).split()]
+            # CMYK stops as RGB and back (ddos-protection p1/p2 2026-12-11: a teal-to-purple CMYK title panel was left)
+            cmyk = len(v) == 4 and not inv[0]
+            if cmyk: v = [(1 - t) * (1 - v[3]) for t in v[:3]]
             if len(v) != 3: return m.group(0)
+            if inv[0]: v = [1 - t for t in v]
+            # skin and hair keep their colours (ddos battle story 2026-12-10: a face's #EBBF85..#D27D49 shading went Cobalt)
+            if any(max(abs(t - k) for t, k in zip(v, kc)) < 0.01 for kc in keep): return m.group(0)
             hh, ll, ss = colorsys.rgb_to_hls(*v)
             # user 2026-12-07 "only blue as the graphic colours": every saturated non-blue stop (orange, red, green,
             # purple...), not only the warm ones; blues (150-260 deg) and greys keep
-            if 150 <= hh * 360 <= 260 or ss < 0.2 or max(v) - min(v) < 0.11: return m.group(0)
+            # teal (150-190 deg) is no palette blue: it maps too (user rule "no teal"; ddos-protection 2026-12-11)
+            if 190 <= hh * 360 <= 260 or ss < 0.2 or max(v) - min(v) < 0.11: return m.group(0)
             # a pale stop is a light panel, not artwork: white (Cars24 p2 pink card went Cobalt under dark text, 1.1:1)
-            if ll >= 0.8: return m.group(1) + ' [ 1 1 1 ]'
+            if ll >= 0.8: return m.group(1) + (' [ 0 0 0 0 ]' if cmyk else ' [ 0 0 0 ]' if inv[0] else ' [ 1 1 1 ]')
             t = min(1, max(0, (ll - 0.2) / 0.5))
-            return m.group(1) + ' [ ' + ' '.join('%.4f' % (a + (b - a) * t) for a, b in zip(lo_c, hi_c)) + ' ]'
+            out = [a + (b - a) * t for a, b in zip(lo_c, hi_c)]
+            if cmyk: return m.group(1) + ' [ ' + ' '.join('%.4f' % (1 - c) for c in out) + ' 0 ]'
+            return m.group(1) + ' [ ' + ' '.join('%.4f' % ((1 - c) if inv[0] else c) for c in out) + ' ]'
         n = 0
         for x in range(1, doc.xref_length()):
             try: ob = doc.xref_object(x)
             except Exception: continue
-            if '/PatternType 2' not in ob and '/FunctionType 2' not in ob: continue
+            if '/PatternType 2' not in ob and '/FunctionType 2' not in ob or x in other: continue
+            inv[0] = x in cmy
             o2 = re.sub(r'(/C[01])\s*\[([^\]]*)\]', warm_sub, ob)
             if o2 != ob: doc.update_object(x, o2); n += 1
         print(f'  warm gradients -> blue: {n} objects')
@@ -2559,6 +2724,21 @@ def cmd_apply(src, dst, spec):
     # moved into the logo's place went with it (pricing list 2026-12-07: the footer CTA moved to the margin lost its button)
     for pg, box, kind, *_ in cfg.get('remove_logo', []):
         print(f'  p{pg} izo logo removed ({kind}): {remove_logo(doc[pg - 1], pymupdf.Rect(box), kind)}')
+    # "label": [[page, [x0,y0,x1,y1], "text"]]: a removed legacy logo's card takes the new name (red-cross p3 2026-12-09:
+    # the Kaleyra logo left an empty diagram card). Royal Trebuchet bold, centred, at most 2 lines; needs a change-map
+    # row "(image text)" -> text so the content check expects the words
+    for pg, box, text in cfg.get('label', []):
+        page, r = doc[pg - 1], pymupdf.Rect(box); font = pymupdf.Font(fontfile='C:/Windows/Fonts/trebucbd.ttf')
+        words = text.split(); lines = [text]
+        if font.text_length(text, 0.42 * r.height) > 0.9 * r.width:   # two lines, split nearest the middle
+            k = min(range(1, len(words)), key=lambda k: abs(font.text_length(' '.join(words[:k]), 1) - font.text_length(' '.join(words[k:]), 1)))
+            lines = [' '.join(words[:k]), ' '.join(words[k:])]
+        fs = min(0.42 * r.height / len(lines), 0.85 * r.width / max(font.text_length(l, 1) for l in lines))
+        for i, l in enumerate(lines):
+            y = (r.y0 + r.y1) / 2 + (i - (len(lines) - 1) / 2) * 1.2 * fs + 0.35 * fs
+            page.insert_text(((r.x0 + r.x1 - font.text_length(l, fs)) / 2, y), l, fontsize=fs, fontname='TrebucBd',
+                             fontfile='C:/Windows/Fonts/trebucbd.ttf', color=ROYAL_RGB)
+        print(f'  p{pg} label "{text}" in {box}')
     move_boxes(doc, cfg.get('move', []))
     for pno, box, dx, dy in cfg.get('move', []):   # social tiles / buttons inside a moved box move with it (pricing footer)
         for k in ('social_tiles', 'white_buttons'):
@@ -2582,6 +2762,8 @@ def cmd_apply(src, dst, spec):
     white_buttons(doc, [a for a in wb if a[:2] not in cfg.get('social_tiles', [])])   # an icon once
     navy_on_gradient(doc, cfg)
     blend_images(doc, cfg.get('blend_images', []))
+    for pg, key in cfg.get('straight_clip', []): straight_clip(doc, pg, key)   # before feather: the fade needs the straight box
+    for key, px in cfg.get('soft_white_edge', {}).items(): soft_white_edge(doc, key, px)
     for key, px in cfg.get('feather', {}).items(): feather(doc, key, px)
     for key in cfg.get('blue_images', []):
         for x in art_by_key(doc, key): print(f'  image {key}: {blue_pixels(doc, x, cfg.get("blue_keep", {}).get(key, ()), cfg.get("blue_only", {}).get(key, ()))} non-blue pixels -> Cobalt hue')
@@ -2589,7 +2771,8 @@ def cmd_apply(src, dst, spec):
         for x in art_by_key(doc, key): print(f'  image {key}: {hue_shift(doc, x)} teal pixels -> Cobalt')
     for page in doc:
         p = page.number + 1
-        if cfg.get('dedupe_links'): dedupe_links(page)
+        # after insert_link get_links() is stale (xref 0) until reload: trim_links then wiped the new link (fraud-prevention p2)
+        if cfg.get('dedupe_links'): dedupe_links(page); page = doc.reload_page(page)
         if cfg.get('trim_links'): trim_links(page)
         for pg, box, spec in cfg.get('chart_marks', []):
             if pg == p: print(f'  p{p} chart marks {spec}: {chart_marks(page, box, spec)} path(s)')
@@ -2705,7 +2888,20 @@ def cmd_apply(src, dst, spec):
     social_vector(doc, cfg.get('social_tiles', []))
     src_pdf = pathlib.Path(src).resolve().parents[1] / '00-source/source.pdf'
     if src_pdf.exists(): realign_underlines(doc, pymupdf.open(src_pdf))
-    if src_pdf.exists() and cfg.get('logo_band'): logo_band(doc, pymupdf.open(src_pdf), cfg['logo_band'])
+    lb = cfg.get('logo_band')   # a list: one placement per set of pages (leonardo 2026-12-10: where each Kaleyra logo was)
+    for c in (lb if isinstance(lb, list) else [lb] if lb else []):
+        if src_pdf.exists(): logo_band(doc, pymupdf.open(src_pdf), c)
+    for item in cfg.get('outline_rects', []):
+        pg, box, *style = item
+        if not 1 <= pg <= len(doc): continue
+        r = pymupdf.Rect(box)
+        if r.is_empty or r.width < 2 or r.height < 2: continue
+        opt = style[0] if style else {}
+        ink = opt.get('color', '#00AAFF')
+        col = tuple(int(ink[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        doc[pg - 1].draw_rect(r, color=col,
+                              width=opt.get('width', 0.75),
+                              radius=opt.get('radius', 8) / min(r.width, r.height))
     doc.save(dst, garbage=3, deflate=True)
     print('design ->', dst)
 
@@ -2811,7 +3007,7 @@ if __name__ == '__main__':
     assert ck == {'remove': [[3, 1]], 'card': [[2, 5]], 'keep_ops': [[2, 0]], 'blue_images': ['9x9']}, ck
     untint_selftest()
     ps_selftest()
-    white_buttons_selftest(); unmatte_selftest()
+    white_buttons_selftest(); unmatte_selftest(); unshare_selftest()
     cf ={'white_buttons': [[2, [0, 0, 9, 9]]], 'grid_paths': [[1, [4]]]}
     assert decide([dict(id='p1.3', page=1, op=3), dict(id='p1.k2', page=1, op='k2'), dict(id='p2.0', page=2, op=0, image='10x10'), dict(id='p2.1/k1', page=2, op='k1')],
                   [dict(id='p1.3', members=['p1.3', 'p1.k2'])],

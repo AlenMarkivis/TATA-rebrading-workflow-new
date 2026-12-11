@@ -15,7 +15,10 @@ const [srcF, outF, mapF, reportF] = a; const htmlI = a.indexOf('--html');
 if (!reportF) { console.error('Usage: compare.mjs <src extract.json> <out extract.json> <change-map.md> <out.md> [--html layout.json]'); process.exit(1); }
 const S = readJSON(srcF), O = readJSON(outF), rows = readChangeMap(mapF), nm = nameMap();
 // the user's own names (auto-rules "names", e.g. Kaleyra -> Customer Experience Platform) are client names too
-for (const x of AUTO.names || []) if (!nm.approvedNames.some((n) => n.name === x.new)) nm.approvedNames.push({ name: x.new, refs: [x.source], ref: x.source });
+for (const x of AUTO.names || []) if (x.client_sheet !== false && !nm.approvedNames.some((n) => n.name === x.new)) nm.approvedNames.push({ name: x.new, refs: [x.source], ref: x.source });
+// a user name that is not on the client sheet ("client_sheet": false) is expected text, never lost content, but it is asked
+// every time (user 2026-12-09, "Tata Communications Video API")
+const offSheet = (AUTO.names || []).filter((x) => x.client_sheet === false).map((x) => x.new);
 const H = htmlI >= 0 ? readJSON(a[htmlI + 1]) : null;
 const PAGES = parsePages(a);
 const R = []; const fail = (sev, check, page, detail) => R.push({ sev, check, page, detail });
@@ -27,21 +30,45 @@ const expected = {}; const sourceTxt = {}; const outTxt = {};
 // private-use characters stand for glyphs the source gives no character for (fix_tounicode.py: list numbers, bullets kept
 // as drawn): placeholders, not words, so one lost from the hidden text is not lost content (mobile-first p26 2026-12-08)
 const noPua = (t) => t.replace(/[-]/g, ' ');
-for (const pg of S.pages) { sourceTxt[pg.page] = noPua(pageText(pg.lines)); expected[pg.page] = sourceTxt[pg.page]; }
-for (const pg of O.pages) outTxt[pg.page] = noPua(pageText(pg.lines));
-for (const r of rows.filter((r) => /^\((added|image text)\)$/i.test(r.original) && /^(approved|protected)$/i.test(r.status))) expected[r.page] = (expected[r.page] || '') + ' ' + r.proposed; // template additions / image text made live
-for (const r of approved) {
-  if (r.original === r.proposed || /^\((added|image text)\)$/i.test(r.original)) continue;
+// a line painted again exactly over itself (same text, same place) is one line on the page (sase p2 2026-12-10: the source
+// paints its text 2-3 times; an edited line re-set with another count read as missing words)
+// ...or a piece of it, where the extraction split one copy (its first word read as a line of its own)
+const once = (lines) => lines.filter((l, i) => !lines.some((m, j) => j !== i && Math.abs(m.x - l.x) < 1 && Math.abs(m.y - l.y) < 1
+  && m.text.startsWith(l.text.trim()) && (m.text.length > l.text.trim().length || j < i)));
+for (const pg of S.pages) { sourceTxt[pg.page] = noPua(pageText(once(pg.lines))); expected[pg.page] = sourceTxt[pg.page]; }
+for (const pg of O.pages) outTxt[pg.page] = noPua(pageText(once(pg.lines)));
+// outlined (vector) words set as live text by outline_text.py: no source text to match, the new words are expected
+const outlined = (r) => /\[outlined\]/i.test(r.line);
+for (const r of rows.filter((r) => (/^\((added|image text)\)$/i.test(r.original) || outlined(r)) && /^(approved|protected)$/i.test(r.status))) expected[r.page] = (expected[r.page] || '') + ' ' + r.proposed; // template additions / image text made live
+for (const [ri, r] of approved.entries()) {
+  if (r.original === r.proposed || /^\((added|image text)\)$/i.test(r.original) || outlined(r)) continue;
   if (/^(STYLE|DESIGN|LOGO|COLOUR|LAYOUT)/i.test(r.type)) continue; // non-text rows
   const t = expected[r.page] ?? '';
   const lig = (x) => x.replace(/[ﬀ-ﬆ]/g, (c) => c.normalize('NFKC'));   // 'oﬀerings' in a row, 'offerings' in the page text
-  const orig = lig(r.original).replace(/\s+/g, ' ');
+  let orig = lig(r.original).replace(/\s+/g, ' ');
+  // the source's own extraction glues words whose space is only a gap (pov p6 2026-12-10: "portal,GlobalRapide" for the
+  // row ", GlobalRapide"): the row without its spaces
+  if (!t.includes(orig) && !t.includes(r.original.replace(/\s+/g, ' ')) && orig.includes(' ') && t.includes(orig.replace(/ /g, ''))) orig = orig.replace(/ /g, '');
   if (!t.includes(orig) && !t.includes(r.original.replace(/\s+/g, ' '))) { fail('ERROR', 'change-map row does not match source', r.page, `${r.id}: "${r.original}" not found on page ${r.page}`); continue; }
   // the first whole-word match, as text_edit.py edits (tco p16: "license" -> "licence" is not the "license" in "licenses")
   const sub = (o, n) => {
     const w = (c) => /[\p{L}\p{N}]/u.test(c || '');
-    let i = t.indexOf(o);
-    for (let k = i; k >= 0; k = t.indexOf(o, k + 1)) if (!(w(o[0]) && w(t[k - 1])) && !(w(o.at(-1)) && w(t[k + o.length]))) { i = k; break; }
+    let i = t.indexOf(o); const hits = [];
+    for (let k = i; k >= 0; k = t.indexOf(o, k + 1)) if (!(w(o[0]) && w(t[k - 1])) && !(w(o.at(-1)) && w(t[k + o.length]))) hits.push(k);
+    // text_edit edits a line, not the first match: with two matches the one whose new text reads on in the output wins
+    // (verisure p6 2026-12-09: "Communications Kaleyra-Verisure" heading kept, "Communications Kaleyra's WhatsApp" renamed)
+    const ws = (x) => x.replace(/\s+/g, ' ');
+    // the words before count too (pov p6 2026-12-10: N-006 "GlobalRapide" -> "Our Managed UCaaS" took the one after "portal,",
+    // where the output reads "our", and N-007 ", GlobalRapide" then found nothing): the hit that reads on at both ends wins
+    const out_ = ws(outTxt[r.page] || ''), first = n.split(' ')[0];
+    const score = (k) => (out_.includes(ws(n.split(' ').at(-1) + t.slice(k + o.length, k + o.length + 12))) ? 2 : 0)   // last word: a wrapped heading's lines can come out of order
+      + ((first && out_.includes(ws(t.slice(Math.max(0, k - 12), k) + first))) ? 1 : 0);
+    // a hit inside a later row's own words is that row's (pov p6 2026-12-10: N-006 "GlobalRapide" took the one in N-007's
+    // ", GlobalRapide", which then found nothing), as text_edit.py's _pending: free hits first, all of them when none is free
+    const later = approved.slice(ri + 1).filter((x) => x.page === r.page && x.original.length > o.length && x.original.replace(/\s+/g, ' ').includes(o)).map((x) => x.original.replace(/\s+/g, ' '));
+    const taken = (k) => later.some((x) => { const off = x.indexOf(o); return t.slice(k - off, k - off + x.length) === x; });
+    const pool = hits.some((k) => !taken(k)) ? hits.filter((k) => !taken(k)) : hits;
+    if (pool.length) i = pool.reduce((b, k) => (score(k) > score(b) ? k : b), pool[0]);
     return t.slice(0, i) + n + t.slice(i + o.length);
   };
   expected[r.page] = t.includes(orig) ? sub(orig, r.proposed === '(removed)' ? '' : lig(r.proposed).replace(/\s+/g, ' '))
@@ -54,8 +81,16 @@ for (const r of approved) {
 for (const op of O.pages) for (const l of op.lines) {
   const x1 = l.x + l.w, top = l.y - l.size, bot = l.y + l.size * 0.3;
   // rotated text runs along y, so its width is not an x extent (AI-first p3 2026-12-07: vertical "VALUE CREATION")
-  if (l.rot) { if (l.x < 2 || l.x + l.size > op.widthPt - 2 || l.y < 2 || l.y > op.heightPt - 2) fail('ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `rotated "${l.text.slice(0, 60)}" at x ${l.x}, y ${l.y}: move it inside the margin`); continue; }
-  if (l.x < 2 || x1 > op.widthPt - 2 || top < 2 || bot > op.heightPt - 2) fail('ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `"${l.text.slice(0, 60)}" x ${l.x}–${x1.toFixed(1)}, baseline y ${l.y} on a ${op.widthPt}×${op.heightPt} pt page: move it inside the margin`);
+  // glyphs stand on the side their tops point to: upward text spans x-size..x+0.3size (Genesys EUROPE p1 2026-12-09:
+  // x+size put a brush-script word 28 pt inside the page "at the edge")
+  // the same text at about the same place in the source: a print slug kept as drawn (e-book p13/p14 2026-12-09 "B0BC25"):
+  // the portal gate (portal.mjs) did not report it, so a remark. Rotated too (us-guide-to-mms 2026-12-10: decorative "C"
+  // past the bottom edge in the source; the font swap moves it a few pt, hence 10 pt on both axes)
+  const srcPg = S.pages.find((p) => p.page === op.page);
+  const asSrc = srcPg && srcPg.lines.some((s) => Math.abs(s.y - l.y) < (l.rot ? 10 : 2) && Math.abs(s.x - l.x) < 10 && (s.text.includes(l.text.trim()) || l.text.includes(s.text.trim())));
+  if (l.rot) { const [rx0, rx1] = l.rot > 0 ? [l.x - l.size, l.x + l.size * 0.3] : [l.x - l.size * 0.3, l.x + l.size];
+    if (rx0 < 2 || rx1 > op.widthPt - 2 || l.y < 2 || l.y > op.heightPt - 2) fail(asSrc ? 'WARN' : 'ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `rotated "${l.text.slice(0, 60)}" at x ${l.x}, y ${l.y}: move it inside the margin`); continue; }
+  if (l.x < 2 || x1 > op.widthPt - 2 || top < 2 || bot > op.heightPt - 2) fail(asSrc ? 'WARN' : 'ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `"${l.text.slice(0, 60)}" x ${l.x}–${x1.toFixed(1)}, baseline y ${l.y} on a ${op.widthPt}×${op.heightPt} pt page: move it inside the margin`);
 }
 
 // 2. Structure
@@ -68,10 +103,24 @@ for (const sp of S.pages) {
 
 // a number drawn as two touching spans ("0" + "1" in the source, "01" in the rebuild: evolving p3 2026-12-07) is the same
 // number: a missing pair that joins (either order) into an extra token cancels out
-function joinSplitNumbers(d) {
+function joinSplitNumbers(d0) {
+  // multisetDiff writes repeats as "2 ×4": one entry per copy here, merged again at the end (video playbook p4 "2 0 2 3")
+  const ex = (l) => l.flatMap((w) => { const m = w.match(/^(.*) ×(\d+)$/); return m ? Array(+m[2]).fill(m[1]) : [w]; });
+  const co = (l) => [...l.reduce((m, w) => m.set(w, (m.get(w) || 0) + 1), new Map())].map(([w, n]) => (n > 1 ? `${w} ×${n}` : w));
+  const d = { ...d0, missing: ex(d0.missing), extra: ex(d0.extra) };
   for (const x of [...d.extra]) {
     // ...and a name with its superscript mark ("CCaaS" + "TM" -> "CCaaSTM", winning p18 2026-12-08)
     const tm = /^\w+TM$/.test(x);
+    // a letter-spaced figure reads digit by digit in the source ("2 0 2 7", "$34" + "M") and as one once re-set (video
+    // playbook p4 2026-12-09): missing pieces that spell it in order (a unit letter may end it) cancel out
+    if (/\d/.test(x) && !tm) {
+      const m = d.missing, used = []; let rest = x;
+      while (rest) {
+        const k = m.map((w, i) => [w, i]).filter(([w, i]) => !used.includes(i) && w && rest.startsWith(w)).sort((a, b) => b[0].length - a[0].length)[0];
+        if (!k) break; used.push(k[1]); rest = rest.slice(k[0].length);
+      }
+      if (used.length && (!rest && used.length > 1 || /^[A-Za-z%]+$/.test(rest))) { for (const i of used.sort((a, b) => b - a)) m.splice(i, 1); d.extra.splice(d.extra.indexOf(x), 1); continue; }
+    }
     if (!/^\d{2,}$/.test(x) && !tm) continue;
     const m = d.missing;
     hit: for (let i = 0; i < m.length; i++) for (let j = 0; j < m.length; j++) {
@@ -81,16 +130,29 @@ function joinSplitNumbers(d) {
       }
     }
   }
-  return d;
+  // the reverse: a figure read whole in the source and in pieces once font_swap re-sets angled text glyph by glyph
+  // (ciso-ddos p1 2026-12-11: "{.00}" -> "{.0" "0}"): output digit pieces that spell it in order cancel out
+  for (const x of [...d.missing]) {
+    if (!/^\d{2,}$/.test(x)) continue;
+    const e = d.extra, used = []; let rest = x;
+    while (rest) {
+      const k = e.map((w, i) => [w, i]).filter(([w, i]) => !used.includes(i) && /^\d+$/.test(w) && rest.startsWith(w)).sort((a, b) => b[0].length - a[0].length)[0];
+      if (!k) break; used.push(k[1]); rest = rest.slice(k[0].length);
+    }
+    if (!rest && used.length > 1) { for (const i of used.sort((a, b) => b - a)) e.splice(i, 1); d.missing.splice(d.missing.indexOf(x), 1); }
+  }
+  return { ...d, missing: co(d.missing), extra: co(d.extra) };
 }
 
 // a letter-spaced heading reads letter by letter in the source ("I N T R O D U C T I O N") and as one word once re-set
 // in Trebuchet (10dlc p3 / p12 2026-12-08): the same word, so the single letters and the joined word cancel out
 function joinSpacedLetters(d) {
   for (const x of [...d.extra]) {
-    if (!/^\p{L}{4,}$/u.test(x)) continue;
+    // short words and ' - too (holiday 2026-12-09: "IT'S", "OF", "DON'T", "Multi-Channel"); every letter must pair with a
+    // missing single letter, punctuation only if it is there (the source letters drop the apostrophe)
+    if (!/^[\p{L}\p{N}'’-]+$/u.test(x) || (x.match(/[\p{L}\p{N}]/gu) || []).length < 2) continue;
     const m = d.missing.flatMap((w) => { const r = /^(.+) ×(\d+)$/.exec(w); return r ? Array(+r[2]).fill(r[1]) : [w]; });   // multisetDiff writes repeats as "I ×2"
-    if (![...x].every((ch) => { const i = m.indexOf(ch); if (i >= 0) m.splice(i, 1); return i >= 0; })) continue;
+    if (![...x].every((ch) => { const i = m.indexOf(ch); if (i >= 0) m.splice(i, 1); return i >= 0 || !/[\p{L}\p{N}]/u.test(ch); })) continue;
     const n = new Map(); m.forEach((w) => n.set(w, (n.get(w) || 0) + 1));
     d.missing = [...n].map(([w, k]) => (k > 1 ? `${w} ×${k}` : w)); d.extra.splice(d.extra.indexOf(x), 1);
   }
@@ -104,6 +166,14 @@ for (const pg of S.pages) {
   const d = joinSpacedLetters(joinSplitNumbers(multisetDiff(ew, ow)));
   // capitals are the source's (an all-caps line keeps its edit in caps): a word missing in one case and extra in another is the same word
   for (const w of [...d.missing]) { const i = d.extra.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i >= 0) { d.extra.splice(i, 1); d.missing.splice(d.missing.indexOf(w), 1); } }
+  // text on a curve (one rotated glyph per item, vno p3/p4 2026-12-09: "audio ot sn" vs "i t aud os no") splits into words by
+  // glyph gaps, which change with Trebuchet's widths: the very same letters on both sides are a re-split, not lost text
+  // letters and digits only: a glued source word keeps its comma ("countries,serving"), the split words do not (pov p8 2026-12-10)
+  const letters = (ws) => ws.flatMap((w) => { const r = /^(.+) ×(\d+)$/.exec(w); return Array(r ? +r[2] : 1).fill(r ? r[1] : w); }).join('').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').split('').sort().join('');
+  if (d.missing.length && d.extra.length && letters(d.missing) === letters(d.extra)) {
+    fail('INFO', 'words split differently (same letters: text on a curve)', pg.page, `${d.missing.join(', ')} → ${d.extra.join(', ')}`);
+    d.missing = []; d.extra = [];
+  }
   if (d.missing.length) fail('ERROR', 'MISSING words (in source, not in PDF)', pg.page, d.missing.join(', '));
   if (d.extra.length) fail('ERROR', 'EXTRA words (in PDF, not in source/approved map)', pg.page, d.extra.join(', '));
   if (d.missing.length || d.extra.length) hunksOut[pg.page] = seqDiff(ew, ow).slice(0, 25);
@@ -151,7 +221,9 @@ for (const [p, t] of allOut) {
     const phrase = ('Tata Communications' + m[1]).trim().replace(/\s+(and|with|for|as|a|-|&)$/, '');
     const ok = nm.approvedNames.some((n) => phrase.startsWith(n.name)) || /Tata Communications (Ltd|Limited)/.test(phrase);
     const firstWord = phrase.split(/\s+/).slice(0, 3).join(' '); // "Tata Communications X" — adjacent labels can run together in reading order
-    const inSource = Object.values(sourceTxt).some((s) => s.includes(phrase) || s.includes(firstWord));
+    // the source's own "Tata Communication X" typo fixed by an L- row is not a new name (food case study p1 2026-12-09)
+    if (offSheet.some((n) => phrase.startsWith(n)) && !nm.approvedNames.some((n) => phrase.startsWith(n.name))) { fail('WARN', 'NEW "Tata Communications X" phrase not in the client list (asked)', +p, offSheet.find((n) => phrase.startsWith(n))); continue; }
+    const inSource = Object.values(sourceTxt).map((s) => s.replace(/Tata\s+Communication(?!s)/g, 'Tata Communications')).some((s) => s.includes(phrase) || s.includes(firstWord));
     // the bare company name ends its line and the "X" is the next line/block in reading order (kotak p6 "Tata Communications" / "By
     // modernizing…"): most likely a line break, not a new name, so it is reported, not failed
     const ls = (O.pages.find((pg) => pg.page === +p)?.lines || []).map((l) => l.text.trim());
@@ -159,7 +231,8 @@ for (const [p, t] of allOut) {
     // 2026-12-08) and the re-set rest of the paragraph is read later: any split of the phrase over a line end and a line start
     const w = phrase.split(/\s+/);
     const lineEnd = w.slice(2).some((x, i) => ls.some((t) => t.endsWith(w.slice(0, i + 2).join(' '))) && ls.some((t) => t.startsWith(x)));
-    if (!ok && !inSource) fail(lineEnd ? 'WARN' : 'ERROR', `NEW "Tata Communications X" phrase not in the client list${lineEnd ? ' (across a line break)' : ''}`, +p, phrase);
+    // never a blocker (user 2026-12-09): the file is delivered and job.mjs asks the user in QUESTIONS.md ("(asked)" rows)
+    if (!ok && !inSource) fail('WARN', `NEW "Tata Communications X" phrase not in the client list${lineEnd ? ' (across a line break)' : ' (asked)'}`, +p, phrase);
   }
   // an approved product name that starts with the category term ("Tata Communications DDoS Protection") is not a branded term
   for (const c of nm.categoryTerms) for (const m of t.matchAll(new RegExp(`Tata Communications ${c}\\b`, 'g')))
@@ -235,18 +308,19 @@ for (const [p, t] of allOut) {
   const keptF = `${mapF.replace(/[^\\/]+$/, '')}01-analysis/grammar-candidates.json`;
   const kept = {}; for (const k of (fs.existsSync(keptF) ? readJSON(keptF).kept : null) || []) kept[`${k.page}|${k.word}`] = (kept[`${k.page}|${k.word}`] || 0) + 1;
   const isKept = (w) => kept[`${p}|${w.toLowerCase()}`] > 0 && kept[`${p}|${w.toLowerCase()}`]-- > 0;
-  const cite = (i) => /\b(?:sources?|references?)\s*:|,\s*(?:19|20)\d\d\b|https?:\/\/|www\./i.test(t.slice(Math.max(0, i - 60), i + 60));
+  // a word joined by - or / is a URL slug word ("…-percent-of-organizations-experienced-…", the https far back on a wrapped line)
+  const cite = (i, n = 0) => /[-\/]/.test(t[i - 1] || '') || /[-\/]/.test(t[i + n] || '') || /\b(?:sources?|references?)\s*:|,\s*(?:19|20)\d\d\b|https?:\/\/|www\./i.test(t.slice(Math.max(0, i - 60), i + 60));
   for (const [ukw, usw] of US_DOC ? [['centres', 'centers'], ['centre', 'center'], ['organisation', 'organization'], ['organisations', 'organizations'], ['optimise', 'optimize'], ['optimised', 'optimized'], ['optimisation', 'optimization'], ['colour', 'color'], ['fibre', 'fiber'], ['fuelled', 'fueled'], ['signalling', 'signaling'], ['analyse', 'analyze'], ['prioritise', 'prioritize'], ['utilise', 'utilize'], ['realise', 'realize'], ['minimise', 'minimize'], ['maximise', 'maximize'], ['customise', 'customize'], ['modelling', 'modeling'], ['labelled', 'labeled'], ['travelling', 'traveling'], ['travelled', 'traveled'], ['cancelled', 'canceled'], ['catalogue', 'catalog'], ['instil', 'instill'], ['labour', 'labor'], ['behaviour', 'behavior'], ['favour', 'favor']] : []) {
     for (const m of t.matchAll(new RegExp(`\\b${ukw}\\b`, 'gi'))) {
       const ctx = t.slice(Math.max(0, m.index - 25), m.index + ukw.length + 25);
-      if (!protectedText.includes(m[0]) && !cite(m.index) && !isKept(m[0])) fail('ERROR', 'K5 British spelling left in a US-English document', +p, `"${m[0]}" → ${usw}  …${ctx}…`);
+      if (!protectedText.includes(m[0]) && !cite(m.index, m[0].length) && !isKept(m[0])) fail('ERROR', 'K5 British spelling left in a US-English document', +p, `"${m[0]}" → ${usw}  …${ctx}…`);
     }
   }
   const MIXED = /spelling variant:\s*mixed/i.test(fs.readFileSync(mapF, 'utf8'));   // no majority: source spelling kept
   if (!US_DOC && !MIXED) for (const [us, uk] of [['centers', 'centres'], ['center', 'centre'], ['organization', 'organisation'], ['organizations', 'organisations'], ['optimize', 'optimise'], ['optimized', 'optimised'], ['optimization', 'optimisation'], ['color', 'colour'], ['fiber', 'fibre'], ['fueled', 'fuelled'], ['signaling', 'signalling'], ['analyze', 'analyse'], ['prioritize', 'prioritise'], ['utilize', 'utilise'], ['realize', 'realise'], ['minimize', 'minimise'], ['maximize', 'maximise'], ['customize', 'customise'], ['modeling', 'modelling'], ['labeled', 'labelled'], ['traveling', 'travelling'], ['traveled', 'travelled'], ['canceled', 'cancelled'], ['catalog', 'catalogue']]) {
     for (const m of t.matchAll(new RegExp(`\\b${us}\\b`, 'gi'))) {
       const ctx = t.slice(Math.max(0, m.index - 25), m.index + us.length + 25);
-      if (!protectedText.includes(m[0]) && !cite(m.index) && !isKept(m[0])) fail('ERROR', 'K5 US spelling left', +p, `"${m[0]}" → ${uk}  …${ctx}…`);
+      if (!protectedText.includes(m[0]) && !cite(m.index, m[0].length) && !isKept(m[0])) fail('ERROR', 'K5 US spelling left', +p, `"${m[0]}" → ${uk}  …${ctx}…`);
     }
   }
 }
@@ -281,12 +355,18 @@ if (H) {
 }
 
 // 8. Duplicate lines in PDF text layer (text-shadow / double layers)
-// a line the source itself draws twice (faux bold: Practo p6 footer CTA 2026-12-07) is the source's, not a defect
-const dupes = pages => { const out = new Set(); for (const pg of pages) { const seen = new Map(); for (const l of pg.lines) { const prev = seen.get(l.text); if (prev && Math.abs(prev.y - l.y) < 4 && Math.abs(prev.x - l.x) < 4) out.add(pg.page + '|' + l.text); seen.set(l.text, l); } } return out; };
-const srcDupes = dupes(S.pages);
+// a line the source itself draws twice (faux bold: Practo p6 footer CTA 2026-12-07) is the source's, not a defect; also
+// once edited (text_edit paints the new text as often as the source did, sase p2 2026-12-10): the source's doubled paragraph
+// at that x, within a few lines of it, covers its other lines too
+const dupes = pages => { const out = []; for (const pg of pages) { const seen = new Map(); for (const l of pg.lines) { const prev = seen.get(l.text); if (prev && Math.abs(prev.y - l.y) < 4 && Math.abs(prev.x - l.x) < 4) out.push({ page: pg.page, x: l.x, y: l.y }); seen.set(l.text, l); } } return out; };
+const srcDup = dupes(S.pages);
+// ...or a line an approved edit re-set: the source's copies of it can read as one line (sase p1 2026-12-10), and text_edit
+// paints copies only where the source has them
+const fromSource = (page, l) => srcDup.some((d) => d.page === page && Math.abs(d.x - l.x) < 4 && Math.abs(d.y - l.y) < 50)
+  || approved.some((r) => r.page === page && r.proposed && l.text.includes(r.proposed));
 for (const pg of O.pages) {
   const seen = new Map();
-  for (const l of pg.lines) { if (l.text.length < 8) continue; const k = l.text; const prev = seen.get(k); if (prev && Math.abs(prev.y - l.y) < 4 && Math.abs(prev.x - l.x) < 4 && !srcDupes.has(pg.page + '|' + k)) fail('ERROR', 'duplicated text in PDF', pg.page, l.text.slice(0, 70)); seen.set(k, l); }
+  for (const l of pg.lines) { if (l.text.length < 8) continue; const k = l.text; const prev = seen.get(k); if (prev && Math.abs(prev.y - l.y) < 4 && Math.abs(prev.x - l.x) < 4 && !fromSource(pg.page, l)) fail('ERROR', 'duplicated text in PDF', pg.page, l.text.slice(0, 70)); seen.set(k, l); }
 }
 
 // 9. Change-map completeness

@@ -28,6 +28,8 @@ for (let p = 1; p <= doc.numPages; p++) {
     try {
       const arr = typeof d === 'string' ? await doc.getDestination(d) : d;
       if (Array.isArray(arr) && arr[0] && typeof arr[0] === 'object') return `#page:${(await doc.getPageIndex(arr[0])) + 1}`;   // the view (Fit / XYZ) is rewritten on save: the page is what counts
+      // a bare 0-based page number instead of a page ref (ten-questions 2026-12-09: [5, Fit]; PyMuPDF saves it as a ref)
+      if (Array.isArray(arr) && Number.isInteger(arr[0])) return `#page:${arr[0] + 1}`;
     } catch {}
     return `#dest:${JSON.stringify(d)}`;
   };

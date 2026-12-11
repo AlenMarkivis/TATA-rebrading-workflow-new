@@ -51,6 +51,13 @@
    "why": "bare heading IZO SDWAN"
   },
   {
+   "find": "(?:\\b[Tt]he\\s+)?Tata Communications\\s+IZO(?:™|TM)?\\+?(?:™|TM)?\\s*SD[-‑ ]?WAN",
+   "replace": "Tata Communications’ SD-WAN",
+   "type": "PRODUCT-NAME",
+   "source": "rules/decisions.md 2026-11-27",
+   "why": "IZO SDWAN after the company name: company name not doubled (e-book p14 2026-12-09: 'The Tata Communications Tata Communications’ SD-WAN'); a 'the' before it goes: 'The Tata Communications’ SD-WAN' is no English"
+  },
+  {
    "find": "IZO(?:™|TM)?\\+?(?:™|TM)?\\s*SD[-‑ ]?WAN",
    "replace": "Tata Communications’ SD-WAN",
    "type": "PRODUCT-NAME",
@@ -174,6 +181,13 @@
    "new": "Tata Communications Customer Interaction Suite",
    "source": "rules/decisions.md 2026-12-08",
    "why": "user 2026-12-08 (Juniper p7): \"The Kaleyra Customer Interaction Suite (CIS)\" becomes \"The Tata Communications Customer Interaction Suite (CIS)\""
+  },
+  {
+   "alias": "Kaleyra Video",
+   "new": "Tata Communications Video API",
+   "source": "rules/decisions.md 2026-12-09",
+   "why": "user 2026-12-09 (Video Playbook p2, p16): \"Kaleyra Video\" becomes \"Tata Communications Video API\" (not on portfolio-rearchitecture.xlsx: listed in QUESTIONS.md each time, user 2026-12-09)",
+   "client_sheet": false
   }
  ]
 }

@@ -1,6 +1,6 @@
 # Name map (generated — do not edit; run `node tools/build-reference.mjs`)
 
-Built 2026-11-26T07:33 from `reference/sheets/`.
+Built 2026-12-10T10:15 from `reference/sheets/`.
 
 ## Status
 

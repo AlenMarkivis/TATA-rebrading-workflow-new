@@ -8,6 +8,7 @@ kerning and ligatures stay byte-identical (a redraw split kerned words, "T ata",
 
   python -P -E tools/inplace/contrast_fix.py <in.pdf> <out.pdf>
 """
+import itertools
 import colorsys, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
 import numpy as np
@@ -36,15 +37,16 @@ def worst(col, patch):
     return min(ratio(lc, float(np.percentile(lb, 5))), ratio(lc, float(np.percentile(lb, 95))))
 
 
-def fix_page(page, bg, pinned=(), hidden=lambda page, s: False):
+def fix_page(page, bg, pinned=(), hidden=lambda page, s: False, was=lambda page, s: None):
     arr = np.frombuffer(bg.samples, np.uint8).reshape(bg.height, bg.width, bg.n)[..., :3]
-    todo = []
+    todo, blocks = [], []
     for b in page.get_text('rawdict')['blocks']:
         seen = []   # (span, patch, need, new colour or None, line x0): every span of the block that was judged
+        blocks.append(seen)
         for l in b.get('lines', []):
             for s in l['spans']:
                 chars = [c for c in s['chars'] if not c['c'].isspace()]
-                if not chars or foreign(s): continue
+                if not chars or foreign(s) or not s["alpha"]: continue   # invisible (clipped in the source, font_swap hidden_runs): nothing to read
                 x0, y0, x1, y1 = (int(round(v)) for v in s['bbox'])
                 patch = arr[max(0, y0):max(y0 + 1, y1), max(0, x0):max(x0 + 1, x1)].reshape(-1, 3)
                 # photo / busy art under it: not ours to judge. Busy = over 25 % of the pixels away from the median: a
@@ -76,11 +78,33 @@ def fix_page(page, bg, pinned=(), hidden=lambda page, s: False):
                 # text the source hid (white on white: a template's placeholder, boost p3 2026-12-08 'www.reallygreatsite.com')
                 # stays hidden: making it readable would add content the reader never saw
                 if now < 1.3 and hidden(page, s): continue
+                # no worse than the source at the same spot (hybrid-wan p1 2026-12-10: a white stat label on the pale sky of
+                # a photo became Royal while the next line stayed white): the source's own pairing, as the contrast gate judges
+                src = was(page, s)
+                if src is not None and now >= 0.97 * src: seen.append((s, patch, need, None, l['bbox'][0])); continue
                 best = max(CHOICES, key=lambda h: worst(CHOICES[h], patch))
                 # an accent blue (Cobalt/Azure: heading, label, link) on a dark band stays an accent when Azure reads:
                 # white made Prometheus headings and links look like body text (QA 2026-12-04)
                 if '#%02X%02X%02X' % tuple(col) in ('#144CA7', '#00AAFF') and best == '#FFFFFF' and worst(AZURE, patch) >= need: best = '#00AAFF'
                 seen.append((s, patch, need, best if worst(CHOICES.get(best, AZURE), patch) >= need else None, l['bbox'][0]))
+    # a label whose lines are separate text blocks (hybrid-wan p1 2026-12-10: '1 voice ticket in 2.5' / 'years of usage'
+    # came out Royal / White) is one paragraph too: blocks with a line of the same colour and size stacked right under
+    # another (x overlap, gap under 0.8 of the size) are judged together
+    def stacked(a, c):
+        sa, sc = a[0], c[0]
+        if sa['color'] != sc['color'] or round(sa['size']) != round(sc['size']): return False
+        if min(sa['bbox'][2], sc['bbox'][2]) <= max(sa['bbox'][0], sc['bbox'][0]): return False
+        gap = max(sa['bbox'][1], sc['bbox'][1]) - min(sa['bbox'][3], sc['bbox'][3])
+        return gap < 0.8 * sa['size']
+    root = list(range(len(blocks)))
+    def find(i):
+        while root[i] != i: i = root[i]
+        return i
+    for i, j in itertools.combinations(range(len(blocks)), 2):
+        if any(stacked(a, c) for a in blocks[i] for c in blocks[j]): root[find(j)] = find(i)
+    merged = {}
+    for i, sb in enumerate(blocks): merged.setdefault(find(i), []).extend(sb)
+    for seen in merged.values():
         # one paragraph, one colour (automakers p3 2026-12-09: white intro on a band that fades paler came out lines 1-2
         # White, lines 3-4 Royal). Where spans of one source colour and size in a block got different answers, all take
         # the colour that reads on every line (the source colour, White or Royal); where none does, the source colour
@@ -112,10 +136,11 @@ def main(src, dst):
     pinned = [r for r in json.load(open(cm, encoding='utf-8')).get('regions', []) if r.get('pinned')] if os.path.isfile(cm) else []
     source = os.path.join(os.path.dirname(os.path.abspath(src)), '..', '00-source', 'source.pdf'); S = {}
 
-    def hidden(page, s):
-        if not os.path.isfile(source): return False
+    def source_span(page, s):
+        """(colour, background patch) of the same text at the same place in the source, or None."""
+        if not os.path.isfile(source): return None
         if not S: S['doc'] = pymupdf.open(source); S['bg'] = background(S['doc'])
-        if page.number >= len(S['doc']): return False
+        if page.number >= len(S['doc']): return None
         arr = np.frombuffer(S['bg'][page.number].samples, np.uint8).reshape(S['bg'][page.number].height, S['bg'][page.number].width, S['bg'][page.number].n)[..., :3]
         text = ''.join(c['c'] for c in s['chars']).strip()
         for b in S['doc'][page.number].get_text('dict')['blocks']:
@@ -124,9 +149,17 @@ def main(src, dst):
                     if o['text'].strip() != text or abs(o['origin'][0] - s['origin'][0]) > 3 or abs(o['origin'][1] - s['origin'][1]) > 3: continue
                     x0, y0, x1, y1 = (int(round(v)) for v in o['bbox'])
                     patch = arr[max(0, y0):max(y0 + 1, y1), max(0, x0):max(x0 + 1, x1)].reshape(-1, 3)
-                    return bool(len(patch)) and ratio(float(lum(np.array([(o['color'] >> k) & 255 for k in (16, 8, 0)]))), float(np.median(lum(patch)))) < 1.3
-        return False
-    regions = [r for p in doc for r in fix_page(p, bgs[p.number], pinned, hidden)]
+                    return (np.array([(o['color'] >> k) & 255 for k in (16, 8, 0)]), patch) if len(patch) else None
+        return None
+
+    def hidden(page, s):
+        f = source_span(page, s)
+        return bool(f) and ratio(float(lum(f[0])), float(np.median(lum(f[1])))) < 1.3
+
+    def was(page, s):
+        f = source_span(page, s)
+        return worst(f[0], f[1]) if f else None
+    regions = [r for p in doc for r in fix_page(p, bgs[p.number], pinned, hidden, was)]
     doc.close()
     if not regions:
         pymupdf.open(src).save(dst, garbage=3, deflate=True)

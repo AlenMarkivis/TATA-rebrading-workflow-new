@@ -161,7 +161,7 @@ def main(job, out_pdf, qa=None):
     src_extract = os.path.join(job, '01-analysis', 'source', 'extract.json')
     # a source extract older than the extractor compares in another format (2026-12-08: links by object number -> by page)
     src_pdf = os.path.join(job, '00-source', 'source.pdf')
-    if os.path.exists(src_pdf) and (not os.path.exists(src_extract) or os.path.getmtime(src_extract) < os.path.getmtime(os.path.join(ROOT, 'tools', 'extract.mjs'))):
+    if os.path.exists(src_pdf) and (not os.path.exists(src_extract) or os.path.getmtime(src_extract) < max(os.path.getmtime(os.path.join(ROOT, 'tools', f)) for f in ('extract.mjs', 'lib/pdf.mjs'))):
         node('tools/extract.mjs', src_pdf, os.path.dirname(src_extract))
     code, line = node('tools/extract.mjs', out_pdf, os.path.join(qa, 'out'))
     out_extract = os.path.join(qa, 'out', 'extract.json')
@@ -183,6 +183,37 @@ def main(job, out_pdf, qa=None):
     src_ratio = source_ratios(os.path.join(job, '00-source', 'source.pdf'))
     src_doc = pymupdf.open(os.path.join(job, '00-source', 'source.pdf')) if os.path.exists(os.path.join(job, '00-source', 'source.pdf')) else None
     src_bg = {}
+    # A scanned heading may carry a single searchable text layer beneath its visible
+    # raster lettering. In that case the rendered pixels at the text bbox are the
+    # lettering itself, not its background. Verify the declared artwork and judge
+    # its actual ink/background pair instead of reporting a false 1:1 ratio.
+    art_contrast = {}
+    art_cfg = os.path.join(job, '02-build', 'auto-config.json')
+    if os.path.exists(art_cfg):
+        ac = json.load(open(art_cfg, encoding='utf-8'))
+        html = [x.get('html', '') for x in ac.get('addHtml', [])]
+        for spec in ac.get('searchable_art', []):
+            try:
+                name, label = spec['image'], spec['text']
+                text_i = next(i for i, h in enumerate(html) if label in h and '<div' in h)
+                image_i = next(i for i, h in enumerate(html) if name in h and '<img' in h)
+                if image_i <= text_i: continue
+                file = os.path.join(job, '02-build', name)
+                pix = pymupdf.Pixmap(file)
+                pixels = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)[..., :3]
+                ink = np.array([int(spec['ink'][i:i + 2], 16) for i in (1, 3, 5)])
+                paper = np.array([int(spec['background'][i:i + 2], 16) for i in (1, 3, 5)])
+                if (np.all(np.abs(pixels.astype(int) - ink) <= 2, axis=2).sum() < 100
+                        or np.all(np.abs(pixels.astype(int) - paper) <= 2, axis=2).sum() < 100): continue
+                art_contrast[(spec['page'], label)] = ratio(float(lum(ink)), float(lum(paper)))
+            except (KeyError, ValueError, OSError, StopIteration):
+                continue
+    # two links that already overlap in the source are the source's (shiprocket p1 2026-12-09: the Contact Us button
+    # links home, its words link the CPaaS page); dropping one would lose a link, so they are not a D12 failure
+    def src_pair(pno, u, v):
+        if not src_doc or pno >= len(src_doc): return False
+        L = src_doc[pno].get_links()
+        return any({a.get('uri'), b.get('uri')} == {u, v} and (a['from'] & b['from']).get_area() > 1 for i, a in enumerate(L) for b in L[i + 1:])
     for page in doc:
         bg, k = background(doc, page.number)
         ss = list(spans(page)); t3 = type3_fonts(page)
@@ -198,6 +229,7 @@ def main(job, out_pdf, qa=None):
             r = ratio(float(lum(col)), float(ref))
             large = s['size'] >= 18 or (s['size'] >= 14 and (s['flags'] & 16 or 'Bold' in s['font']))
             need = 3.0 if large else 4.5
+            r = max(r, art_contrast.get((page.number + 1, s['text'].strip()), 0))
             if r < need:
                 was = src_ratio.get((page.number, s['text'].strip()))
                 if was is None and src_doc is not None and page.number < len(src_doc):
@@ -231,7 +263,8 @@ def main(job, out_pdf, qa=None):
         links = page.get_links()
         for i, a in enumerate(links):
             for b in links[i + 1:]:
-                if (a['from'] & b['from']).get_area() > 1: linkov.append(f"p{page.number + 1} {a.get('uri')} / {b.get('uri')}")
+                if (a['from'] & b['from']).get_area() > 1 and not src_pair(page.number, a.get('uri'), b.get('uri')):
+                    linkov.append(f"p{page.number + 1} {a.get('uri')} / {b.get('uri')}")
     cfg = json.load(open(os.path.join(job, '02-inplace', 'colour-map.json'), encoding='utf-8')) if os.path.exists(os.path.join(job, '02-inplace', 'colour-map.json')) else {}
     keep = {k.upper() for k in cfg.get('keep', [])}           # approved exceptions (logos, flagged colours answered "keep")
     scope = job_scope(job)
@@ -248,6 +281,11 @@ def main(job, out_pdf, qa=None):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
     from logos import find
     left = find(out_pdf)   # matched by ink shape, so a recoloured logo still counts; a covered one would not render
+    # a weak match the source doesn't have is recoloured art, not a logo: a logo can't appear from nowhere and real ones
+    # score 0.88-1.0 (multichannel p1 2026-12-09: the cover's blue wave blob, 0.61)
+    if left and src_doc is not None:
+        had = find(src_doc.name)
+        left = [l for l in left if l[3] >= 0.8 or any(h[0] == l[0] and pymupdf.Rect(h[1]).intersects(pymupdf.Rect(l[1])) for h in had)]
     dj = os.path.join(job, '02-inplace', 'design.json')
     # an image logo whose box holds no real image any more is gone: a logo on a photo leaves photo ink that still
     # resembles its reference (kotak p1 "vayu | Cloud")

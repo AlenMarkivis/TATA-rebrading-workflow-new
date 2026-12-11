@@ -9,11 +9,14 @@ export const readJSON = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
 // Page text in reading order, with end-of-line hyphenation joined ("busi-" + "ness" → "business").
 export function pageText(lines) {
-  let s = '';
+  let s = '', prev = null;
   for (const l of lines) {
     if (/[A-Za-z][-‐‑]$/.test(s) && /^[a-z]/.test(l.text)) s = s + l.text;   // U+2011: Cavell 2026-12-07 // keep the hyphen: "pre-" + "inserted" → "pre-inserted"
     else if (/^\s*[®™©℠]\s*$/.test(l.text)) s += l.text.trim(); // a superscript mark is its own line: "Kubernetes" + "®" → "Kubernetes®" (ushering p3 2026-12-07)
+    // ...also typed as small letters (seamless-cx p8 2026-12-09: "IZO" + 6 pt "TM" -> "IZOTM", as automap's row reads it)
+    else if (/^\s*(TM|SM)\s*$/.test(l.text) && /\w$/.test(s) && prev && l.size && l.size < 0.8 * prev.size) s += l.text.trim();
     else s += (s ? ' ' : '') + l.text;
+    prev = l;
   }
   return s.replace(/\s+/g, ' ').trim();
 }

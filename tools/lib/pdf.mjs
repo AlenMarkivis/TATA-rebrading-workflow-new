@@ -33,7 +33,7 @@ export function itemsToLines(items, styles, viewportHeight) {
       return {
         str: it.str, x: e, y: viewportHeight - f, w: it.width, h: it.height || size,
         size, font: styles[it.fontName]?.fontFamily || it.fontName, fontId: it.fontName,
-        eol: it.hasEOL, rot: Math.abs(b) > 0.01 ? 1 : 0, scaleY: d,
+        eol: it.hasEOL, rot: b > 0.01 ? 1 : b < -0.01 ? -1 : 0,   // 1: reads upward (glyphs left of x), -1: downward scaleY: d,
       };
     });
   const lines = [];
@@ -42,7 +42,20 @@ export function itemsToLines(items, styles, viewportHeight) {
     const prev = lines[lines.length - 1];
     // an item drawn later in the stream but continuing an earlier line (an in-place edit's new word) joins that line
     const last = near(prev, r, 1.5) ? prev : lines.findLast((l) => near(l, r, 0.5));
-    if (last) {
+    // a line drawn again word by word (a shadow copy re-set per word; ddos-protection p2 2026-12-11: "Feature" "Overview"
+    // twice): a word inside a line already read, same baseline, same text, is that line again
+    if (!last && r.str.trim() && lines.some((l) => Math.abs(l.y - r.y) < 1 && r.x >= l.x - 0.5 && r.x + r.w <= l.x1 + 0.5 && l.text.includes(r.str.trim()))) continue;
+    // a later item ending exactly where an earlier line starts is its head (air-asia p7 2026-12-09: the invisible
+    // "Dinesh, Lead - Custome" put back after an edit, in front of the kept "r Experience- AirAsia")
+    // drawn again over a shorter line that starts at the same point (ucc-cx p2 2026-12-10: "1." under "1, 2, 3." reads
+    // "1, 2, 3."): the later drawing is what shows
+    const over = !last && r.str.trim() && lines.findLast((l) => Math.abs(l.x - r.x) < 0.5 && Math.abs(l.y - r.y) < 1 && l.text.trim()[0] === r.str.trim()[0] && l.x1 <= r.x + r.w + 0.5);
+    if (over) { Object.assign(over, { text: r.str, x1: Math.max(over.x1, r.x + r.w), parts: [[r.str, r.fontId]] }); over.sizes.add(r.size); over.fonts.add(r.font); over.fids.add(r.fontId); continue; }
+    const head = !last && r.str.trim() && lines.findLast((l) => Math.abs(l.y - r.y) < Math.max(1.5, r.size * 0.3) && Math.abs(r.x + r.w - l.x) < 0.5);
+    if (head) {
+      head.text = r.str + head.text; head.x = r.x;
+      head.sizes.add(r.size); head.fonts.add(r.font); head.fids.add(r.fontId); head.parts.unshift([r.str, r.fontId]);
+    } else if (last) {
       const gap = r.x - last.x1;
       last.text += (gap > r.size * 0.15 && !last.text.endsWith(' ') && !r.str.startsWith(' ') ? ' ' : '') + r.str;
       if (r.str.trim()) last.x1 = r.x + r.w; // a space used as a tab can be 600 pt wide: it is not ink
@@ -112,14 +125,16 @@ export async function renderPage(page, scale, outFile) {
 // Word tokens for diffing. Keeps ™ ® © % + as separate tokens so leftovers are caught.
 export function words(text) {
   return text
+    .replace(/\s+(['’]s)(?![\p{L}\p{N}])/gu, '$1')   // "Kaleyra 's": a span break before the possessive (isansys p2 2026-12-09)
     .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—‐‑]/g, '-')
     .replace(/[­\u0000-\u0008\u000e-\u001f]/g, '').replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')   // control codes (tco p7 U+001F) are no words
     .replace(/([™®©])/g, ' $1 ')
     .split(/\s+/).map((w) => w.replace(/^[("'\[]+|[)"'\],.;:!?]+$/g, '')).filter(Boolean);
 }
 
-// unit only when no letter follows it: "Figure 10" + next line "Managed" was read as "10M" (jenkins p7)
-export const NUM_RE = /(?:[$€£₹]\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|\+|x|X|ms|Gbps|Mbps|Tbps|GB|TB|MB|K|M|B|bn|mn|km|hrs?|hours|days|weeks|months|years|countries|cities|PoPs)(?![A-Za-z]))?/g;
+// unit only when no letter follows it: "Figure 10" + next line "Managed" was read as "10M" (jenkins p7); nor when it starts
+// a letter-spaced word ("1 M A K E", holiday p4 2026-12-09 was read as "1M")
+export const NUM_RE = /(?:[$€£₹]\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:(?:%|\+)(?![A-Za-z])|(?:x|X|ms|Gbps|Mbps|Tbps|GB|TB|MB|K|M|B|bn|mn|km|hrs?|hours|days|weeks|months|years|countries|cities|PoPs)(?![A-Za-z]|\s[A-Za-z](?:\s|$))))?/g;
 export function numbers(text) {
   return (text.match(NUM_RE) || []).map((n) => n.replace(/\s+/g, ''));
 }

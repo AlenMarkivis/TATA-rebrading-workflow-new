@@ -18,7 +18,7 @@ DPI = 150
 THRESHOLD = 0.6   # IoU of the masks; measured on the test PDFs: izo logos 0.88-1.0, all other small art <= 0.34
 
 
-def ink(rgb):
+def ink(rgb, light=True):
     """Bool mask of the logo's ink, cropped to it and resized to SIZE."""
     # logo ink = strongly coloured pixels (izo teal); photos, washes and textures behind a logo are greyish or pale.
     # Run on the SOURCE (before recolouring) so the logo still has its own colour.
@@ -29,13 +29,21 @@ def ink(rgb):
     edge = np.concatenate([c[0], c[-1], c[:, 0], c[:, -1]])
     m &= np.abs(c - np.median(edge, axis=0)).sum(axis=2) > 120
     m[m.mean(axis=1) > 0.9] = False          # a band edge running through the box (dc p4: the footer band) is not ink
+    # a white logo on a coloured band (video playbook p2 2026-12-09: white Kaleyra on the red TOC header): its light
+    # pixels are ink too, not only the coloured ones (the orange hexagon alone scored 0.47)
+    bg = np.median(edge, axis=0)
+    if light and bg.max() - bg.min() > 70:   # not for the references (a reference on a band read differently: voice-apis p5 lost its match)
+        lt = (np.abs(c - bg).sum(axis=2) > 240) & (c.min(axis=2) > 170); lt[lt.mean(axis=1) > 0.9] = False; m |= lt
     if m.sum() < 30: return None
     ys, xs = np.where(m)
     m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     # any ink in a cell, not nearest pixel: thin strokes (the "|" divider) are kept whatever the render size (2026-12-07)
     yi = np.minimum((np.arange(SIZE[0]) * m.shape[0] / SIZE[0]).astype(int), m.shape[0] - 1)
     xi = np.minimum((np.arange(SIZE[1]) * m.shape[1] / SIZE[1]).astype(int), m.shape[1] - 1)
-    return np.logical_or.reduceat(np.logical_or.reduceat(m, yi, axis=0), xi, axis=1)
+    m = np.logical_or.reduceat(np.logical_or.reduceat(m, yi, axis=0), xi, axis=1)
+    # a solid tile (sbc p1 2026-12-09: white icon pills on the blue band scored 0.60 as Kaleyra): over 33 % of its rows are
+    # nearly full of ink (pill 38 %); logos 0-29 % (voice-apis p5 bold "kaleyra" wordmark 29 %), references 0-12 %
+    return None if (m.mean(axis=1) > 0.85).mean() > 0.33 else m
 
 
 def pixels(page, rect, dpi=150):
@@ -48,7 +56,7 @@ def references():
     for f in sorted(glob.glob(str(ROOT / 'reference/*-logos/*.png'))):
         pix = pymupdf.Pixmap(f)
         if pix.alpha: pix = pymupdf.Pixmap(pix, 0)
-        m = ink(np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3])
+        m = ink(np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3], light=False)
         if m is not None: out.append(m)
     return out
 

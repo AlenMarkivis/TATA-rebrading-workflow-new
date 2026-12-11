@@ -31,6 +31,8 @@ UK_US = {  # UK form -> US form; enough to judge a document's variant
 US_UK = {v: k for k, v in UK_US.items()}
 AN_EXCEPT = re.compile(r'^(?:u[nsrt]|eu|one|once|uni|use|usu|ubi)', re.I)       # "a unified", "a European", "a one-off"
 A_EXCEPT = re.compile(r'^(?:hour|honest|honou?r|heir|[aefhilmnorsx][A-Z0-9-]*$)')  # "an hour", "an SLA", "an MPLS"
+# acronyms read as a word take "a" (vno p2 2026-12-09: "a SIP Trunk" became "an SIP Trunk")
+SAID = re.compile(r'^(?:SIP|SIM|SASE|SAN|SOAR|LAN|MAN|RAM|ROM|NAS)(?![A-Za-z])')
 WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 # a source / citation line: third-party titles keep their own spelling (secure-ai p3 "Data center demands, McKinsey, 2025")
 CITE = re.compile(r'^\s*(?:sources?|references?)\s*:|,\s*(?:19|20)\d\d\b|https?://|www\.', re.I)
@@ -76,10 +78,13 @@ def scan(lines):
         for m in re.finditer(r'\b(an?) ([A-Za-z][\w-]*)', text):
             art, w = m.group(1), m.group(2)
             vowel = w[0].lower() in 'aeiou'
-            needs_an = vowel and not AN_EXCEPT.match(w) or not vowel and bool(A_EXCEPT.match(w)) and not w[0].isupper() or bool(re.match(r'^[AEFHILMNORSX][A-Z0-9]', w))
+            needs_an = vowel and not AN_EXCEPT.match(w) or not vowel and bool(A_EXCEPT.match(w)) and not w[0].isupper() or bool(re.match(r'^[AEFHILMNORSX][A-Z0-9]', w)) and not SAID.match(w)
             if (art.lower() == 'a') == needs_an:
                 fix = ('an' if art.lower() == 'a' else 'a'); fix = fix.capitalize() if art[0].isupper() else fix
                 add(p, lid, text, m.start(), m.end(), f'{fix} {w}', 'article', f'"{art}" before "{w}"')
+        # portal R-6.6 blocks the job with no other fix (wfa 2026-12-10: "Tata Communications’s solutions")
+        for m in re.finditer(r"Tata\s+Communications([’'])s(?![A-Za-z])", text):
+            add(p, lid, text, m.start(), m.end(), f'Tata Communications{m.group(1)}', 'possessive', 'never "Tata Communications’s" (portal R-6.6)')
         for m in re.finditer(r'(\w) - (\w)', text):
             add(p, lid, text, m.start(), m.end(), f'{m.group(1)} – {m.group(2)}', 'dash', 'spaced hyphen used as a dash')
         for m in WORD.finditer(text):
@@ -103,6 +108,8 @@ def selftest():
     assert v == 'UK', v
     assert src == {'P1.L1': 'Our organisation and the centre', 'P1.L2': 'an organisation with a unified view', 'P1.L3': 'one organisation – fast'}, src
     assert all(x['line'] != 'P1.L4' for x in c)  # protected line untouched
+    c = scan([(1, 'P1.L1', 'Tata Communications’s solutions', False)])[1]
+    assert [(x['original'], x['proposed']) for x in c] in ([('’s', '’')], [('Communications’s', 'Communications’')], [('Tata Communications’s', 'Tata Communications’')]), c
     assert CITE.search('2. Data center demands, McKinsey, 2025') and not CITE.search('data centres built for workloads')
 
 

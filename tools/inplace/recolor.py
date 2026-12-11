@@ -58,10 +58,14 @@ class Mapper:
                                       for k in ('text', 'text_dark')}) for r in cfg.get('regions', [])]
 
     def look(self, kind, rgb255, maps=None, quiet=False):
-        for src, dst in (maps or self.maps).get(kind, []):
-            if all(abs(a - b) <= self.tol for a, b in zip(src, rgb255)):
-                self.hits[(kind, to_hex(src), dst)] = self.hits.get((kind, to_hex(src), dst), 0) + 1
-                return dst
+        # the nearest entry within tolerance, not the first: an exact entry added later wins over a near one
+        # (revenue-cycle p4 2026-12-09: "#E9EFEE": "#FFFFFF" lost to an earlier "#EFEFEF": "#00AAFF")
+        near = [(max(abs(a - b) for a, b in zip(src, rgb255)), k, src, dst) for k, (src, dst) in enumerate((maps or self.maps).get(kind, []))]
+        near = [n for n in near if n[0] <= self.tol]
+        if near:
+            _, _, src, dst = min(near)
+            self.hits[(kind, to_hex(src), dst)] = self.hits.get((kind, to_hex(src), dst), 0) + 1
+            return dst
         if not quiet: self.unmapped[to_hex(rgb255)] = self.unmapped.get(to_hex(rgb255), 0) + 1
         return None
 
@@ -147,6 +151,9 @@ def label_overrides(data, M):
     fs = fills(data)
     pairs = {}
     for i, (a, ra) in enumerate(fs):
+        # a label is a box wider than tall; a square tile with a drawn icon on it is art (e-book p12 2026-12-09: olive
+        # icon tiles with dark line-art turned every olive paint of the page white: rules, the Learn More button)
+        if ra.width < 1.8 * ra.height: continue
         inside = [b for b, rb in fs[i + 1:] if b != a and ra.contains(rb) and rb.get_area() < 0.5 * ra.get_area()]
         if 2 <= len(inside) <= 60:
             b = max(set(inside), key=inside.count); pairs[(a, b)] = pairs.get((a, b), 0) + 1
@@ -163,6 +170,37 @@ def label_overrides(data, M):
     return out
 
 
+
+def spot_space(doc, x):
+    """A spot colour space [/Separation /Name alt <<FunctionType 2 C0 C1 N>>] -> tint -> RGB 0-255, or None.
+    alt: Lab-ranged ICC (Range 0..100) / RGB / CMYK (Cisco p3 2026-12-09: PANTONE 583 C lime ring, Lab alternate)."""
+    o = doc.xref_object(x)
+    m = re.match(r'\s*\[\s*/Separation\s*/(?!All\b)\S+\s+(.*?)<<(.*)>>\s*\]\s*$', o, re.S)
+    if not m: return None
+    f = m.group(2)
+    if not re.search(r'/FunctionType\s+2\b', f): return None
+    arr = lambda k, d: [float(v) for v in re.findall(r'-?[\d.]+', (re.search(r'/%s\s*\[([^\]]*)\]' % k, f) or [0, d])[1])]
+    c0, c1 = arr('C0', '0'), arr('C1', '1')
+    n = float((re.search(r'/N\s+([\d.]+)', f) or [0, 1])[1])
+    alt = m.group(1).strip()
+    r = re.match(r'(\d+) 0 R', alt)
+    if r: alt = doc.xref_object(int(r.group(1)))
+    lab = '/Lab' in alt or (len(c1) == 3 and re.search(r'/Range\s*\[\s*0\s+100\b', f))
+    k = len(c1)
+    if k not in (3, 4) or len(c0) != k: return None
+
+    def rgb(t):
+        c = [a + t ** n * (b - a) for a, b in zip(c0, c1)]
+        if k == 4: return [(1 - c[i]) * (1 - c[3]) * 255 for i in range(3)]
+        if not lab: return [v * 255 for v in c]
+        fy = (c[0] + 16) / 116; fx, fz = fy + c[1] / 500, fy - c[2] / 200   # Lab D50 -> XYZ -> sRGB (Bradford)
+        X, Y, Z = (w * (v ** 3 if v > 6 / 29 else 3 * (6 / 29) ** 2 * (v - 4 / 29)) for w, v in zip((0.96422, 1, 0.82521), (fx, fy, fz)))
+        lin = (3.1338561 * X - 1.6168667 * Y - 0.4906146 * Z, -0.9787684 * X + 1.9161415 * Y + 0.0334540 * Z,
+               0.0719453 * X - 0.2289914 * Y + 1.4052427 * Z)
+        return [255 * min(1, max(0, 1.055 * v ** (1 / 2.4) - 0.055 if v > 0.0031308 else 12.92 * v)) for v in lin]
+    return rgb
+
+
 class Ctx:
     """Per-page context: background sampler (text removed) and form XObjects to follow at Do."""
     def __init__(self, page, bg, forms):
@@ -174,6 +212,8 @@ class Ctx:
         names = re.findall(r'/(\w+)\s+(\d+) 0 R', cs[1]) if cs[0] == 'dict' else []
         self.reg = {b'/' + n.encode() for n, x in names if re.match(r'\s*\[\s*/Separation\s*/All\b', doc.xref_object(int(x)))}
         # shortcut: page-level spaces only; a form's own /All space keeps its colour (QA's palette check reports it)
+        self.spot = {b'/' + n.encode(): s for n, x in names for s in [spot_space(doc, int(x))] if s}
+
 
     def point(self, m):
         x, y = m[4], m[5]
@@ -189,7 +229,17 @@ class Ctx:
         r, g, b = self.bg.pixel(px, py)[:3]
         return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.45
 
+    def hid_at(self, m, rgb):
+        """The source drew this text colour on (nearly) its own background: hidden there (contrast < 1.3)."""
+        if self.srcbg is None: return False
+        px, py = self.point(m)
+        px, py = int(min(max(px, 0), self.srcbg.width - 1)), int(min(max(py, 0), self.srcbg.height - 1))
+        L = lambda c: sum(w * ((v / 255) / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4) for w, v in zip((0.2126, 0.7152, 0.0722), c))
+        a, b = L(rgb), L(self.srcbg.pixel(px, py)[:3])
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05) < 1.3
 
+
+SWATCH = ('#003080', '#144CA7', '#00AAFF', '#717171', '#FFFFFF')
 PAINT = {b'f', b'F', b'f*', b'B', b'B*', b'b', b'b*', b'n'}
 
 
@@ -203,9 +253,11 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
         print(f'  outlined labels kept readable: ' + ', '.join(f'{k} -> {v}' for k, v in ov.items()))
     out, operands = [], []           # operands: list of (kind, bytes) since the last operator
     cspace = [None, None]            # current fill / stroke colour space name (cs / CS)
+    imp_dst = None                   # the colour the page's default black was given (implicit pages)
     if implicit:
         fill0 = [0, 0, 0]
-        dst = M.look('fill', fill0)
+        # default-black graphics (video playbook p7 2026-12-09: bullet dots) go with the body text they sit in; black has no fill role
+        dst = imp_dst = M.look('fill', fill0, quiet=True) or M.look('text', fill0)
         if dst: out.append(op_for(dst, False) + b' ' + op_for(dst, True) + b' ')
     fill_src = fill0                 # current source fill colour (0-255 rgb) as set by the content
     fill_raw = None                  # its source operator (device k/rg/g), re-emitted as is inside keep_boxes
@@ -265,6 +317,9 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
         if tok in (b'sc', b'scn', b'SC', b'SCN') and len(nums) == 1 and ctx and cspace[tok in (b'SC', b'SCN')] in getattr(ctx, 'reg', ()):
             rgb = [(1 - nums[0]) * 255] * 3   # registration tint -> grey; written back as DeviceRGB below
             tok_rgb = True
+        elif tok in (b'sc', b'scn', b'SC', b'SCN') and len(nums) == 1 and ctx and cspace[tok in (b'SC', b'SCN')] in getattr(ctx, 'spot', {}):
+            rgb = ctx.spot[cspace[tok in (b'SC', b'SCN')]](nums[0])   # spot tint -> its RGB; mapped ones written as DeviceRGB
+            tok_rgb = M.look('fill', rgb) is not None
         else: tok_rgb = False
         if rgb is not None:
             stroke = tok in (b'RG', b'G', b'K', b'SC', b'SCN')
@@ -276,14 +331,20 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
         if tok in (b'Tj', b'TJ', b"'", b'"') and fill_src is not None:
             # sample the background a little above the baseline, in text space
             on_dark = ctx is not None and ctx.dark_at(mul([1, 0, 0, 1, 0, 0.3 * fs], mul(tm, ctm)))
+            # text the source hid (black on a dark photo: threat-report q3-2024 p7 2026-12-11, a stale '- Q2 2024' under the
+            # heading, a black copy under a white heading) takes the nearest swatch, not white: nothing the reader never saw
+            # becomes visible (decisions: hidden shapes), and the text palette stays the five swatches
+            hid = on_dark and ctx.hid_at(mul([1, 0, 0, 1, 0, 0.3 * fs], mul(tm, ctm)), fill_src)
             rm = ctx and M.regions and M.region(ctx.pno, ctx.point(mul(tm, ctm)), ctx.bold(fonts, font))
             tdst = rm and (on_dark and M.look('text_dark', fill_src, rm, True) or M.look('text', fill_src, rm, True))
             if not tdst: tdst = M.look('text_dark' if on_dark and M.maps.get('text_dark') else 'text', fill_src)
             if on_dark and tdst is None and M.maps.get('text_dark'): tdst = M.look('text', fill_src)
+            if hid: tdst = min(SWATCH, key=lambda h: sum((x - y) ** 2 for x, y in zip(hexrgb(h), fill_src)))
             if tdst:                 # show text in its text colour, then restore the path colour
                 fdst = None
                 for src, d in M.maps['fill']:
                     if all(abs(a - b) <= M.tol for a, b in zip(src, fill_src)): fdst = d; break
+                if not fdst and imp_dst and fill_raw is None and fill_src == fill0: fdst = imp_dst   # still the default black
                 restore = op_for(fdst, False) if fdst else b'%.4f %.4f %.4f rg' % tuple(v / 255 for v in fill_src)
                 glue(out)
                 out.append(op_for(tdst, False) + b' ' + raw_operands + b' ' + tok + b' ' + restore)
@@ -332,7 +393,63 @@ def reach(doc, roots):
     return seen
 
 
-def recolor_functions(doc, M, skip=()):
+def non_rgb_shading(doc):
+    """(cmy, other): the functions of shadings whose 3 numbers are not RGB. A DeviceN [/Cyan /Magenta /Yellow] card read
+    [0 0 0] (white) as black, mapped it to Royal and wrote Royal's RGB back as CMY: a peach card (revenue-cycle p2-p4
+    2026-12-09). cmy: recoloured through RGB = 1 - CMY; other (Lab, ...): left as in the source. 4-component CMYK and
+    1-component spaces never match the 3-number rule below, so they are not listed."""
+    cmy, other = set(), set()
+    for x in range(1, doc.xref_length()):
+        try:
+            if doc.xref_get_key(x, 'ShadingType')[0] == 'null': continue
+        except Exception: continue
+        typ, cs = doc.xref_get_key(x, 'ColorSpace')
+        if typ == 'xref': cs = doc.xref_object(int(cs.split()[0]), compressed=True)
+        icc = re.search(r'/ICCBased\s*(\d+) 0 R', cs)
+        if icc and doc.xref_get_key(int(icc[1]), 'N')[1] == '3': continue
+        if re.match(r'\s*\[?\s*/(?:DeviceRGB|CalRGB|RGB)\b', cs): continue
+        # plain CMYK: 4-number stops, which only design.py warm_gradients reads (as CMYK; ddos-protection 2026-12-11)
+        if re.match(r'\s*\[?\s*/DeviceCMYK\b', cs): continue
+        fn = doc.xref_get_key(x, 'Function')
+        objs = {x} | reach(doc, {int(k) for k in re.findall(r'(\d+) 0 R', fn[1])} if fn[0] in ('xref', 'array') else set())
+        (cmy if re.match(r'\s*\[\s*/DeviceN\s*\[\s*/Cyan\s*/Magenta\s*/Yellow\s*\]', cs) else other).update(objs)
+    return cmy, other
+
+
+PSN = r'(-?[\d.]+)'
+PS_CONST = re.compile(r'%s exch %s exch %s exch' % (PSN, PSN, PSN))
+PS_SEG = re.compile(r'dup %s gt \{ exch pop exch pop exch pop ' % PSN + ' '.join([r'dup %s sub %s mul %s add exch' % (PSN, PSN, PSN)] * 3) + r' \} if')
+PS_END = re.compile(r'dup %s gt \{ exch pop exch pop exch pop %s exch %s exch %s exch \} if' % (PSN, PSN, PSN, PSN))
+
+
+def recolor_ps(src, look):
+    """A type 4 (PostScript) RGB gradient as Chrome/Skia writes it (Figma exports: grofers p1 hero band and footers,
+    isansys, verisure 2026-12-09, purple bands kept because only types 0 and 2 were read): a start colour, one linear
+    segment per stop ("dup T gt { ... dup T sub K mul C add exch x3 } if") and an end colour. Each stop is looked up;
+    slopes are laid again between the new stops. -> new program, or None when the program has another shape."""
+    segs, end, consts = list(PS_SEG.finditer(src)), list(PS_END.finditer(src)), list(PS_CONST.finditer(src))
+    if not segs or len(end) != 1 or len(consts) != 2: return None
+    f = lambda m, *ix: [float(m.group(i)) for i in ix]
+    T = [f(s, 1)[0] for s in segs] + [f(end[0], 1)[0]]
+    stops = [f(s, 4, 7, 10) for s in segs] + [f(end[0], 2, 3, 4)]
+    new = []
+    for c in stops:
+        h = look(c)
+        new.append([v / 255 for v in hexrgb(h)] if h else c)
+    if new == stops: return src
+    num = lambda v: '%.6f' % v
+    out, i = src, 0
+    def seg(m):
+        nonlocal i
+        k = i; i += 1; dt = (T[k + 1] - T[k]) or 1
+        parts = ['dup %s sub %s mul %s add exch' % (num(T[k]), num((new[k + 1][j] - new[k][j]) / dt), num(new[k][j])) for j in range(3)]
+        return 'dup %s gt { exch pop exch pop exch pop %s } if' % (num(T[k]), ' '.join(parts))
+    out = PS_SEG.sub(seg, out)
+    out = PS_END.sub(lambda m: 'dup %s gt { exch pop exch pop exch pop %s exch %s exch %s exch } if' % (m.group(1), *map(num, new[-1])), out)
+    return PS_CONST.sub(lambda m: '%s exch %s exch %s exch' % tuple(map(num, new[0])), out, count=1)
+
+
+def recolor_functions(doc, M, skip=(), cmy=()):
     changed = 0
     for x in range(1, doc.xref_length()):
         if x in skip: continue   # a soft mask's gradient is opacity, not colour (Teams p1 2026-12-08: grey -> white hid the photo)
@@ -344,9 +461,10 @@ def recolor_functions(doc, M, skip=()):
                 def one(m):
                     nonlocal changed
                     nums = [float(v) for v in m.group(2).split()]
-                    dst = len(nums) == 3 and M.look('fill', [v * 255 for v in nums])
+                    inv = (lambda v: 1 - v) if x in cmy else (lambda v: v)
+                    dst = len(nums) == 3 and M.look('fill', [inv(v) * 255 for v in nums])
                     if not dst: return m.group(0)
-                    changed += 1; return m.group(1) + '[%.4f %.4f %.4f]' % tuple(v / 255 for v in hexrgb(dst))
+                    changed += 1; return m.group(1) + '[%.4f %.4f %.4f]' % tuple(inv(v / 255) for v in hexrgb(dst))
                 new = re.sub(r'(/C[01]\s*)\[([^\]]*)\]', one, src)
                 if new != src: doc.update_object(x, new)
         if t[1] == '2':
@@ -355,11 +473,23 @@ def recolor_functions(doc, M, skip=()):
                 if typ != 'array': continue
                 nums = [float(v) for v in val.strip('[]').split()]
                 if len(nums) != 3: continue
-                dst = M.look('fill', [v * 255 for v in nums])
+                inv = (lambda v: 1 - v) if x in cmy else (lambda v: v)   # DeviceN CMY: RGB = 1 - CMY, both ways
+                dst = M.look('fill', [inv(v) * 255 for v in nums])
                 if dst:
-                    r, g, b = (v / 255 for v in hexrgb(dst))
-                    doc.xref_set_key(x, key, '[%.4f %.4f %.4f]' % (r, g, b)); changed += 1
+                    doc.xref_set_key(x, key, '[%.4f %.4f %.4f]' % tuple(inv(v / 255) for v in hexrgb(dst))); changed += 1
+        elif t[1] == '4':
+            rng = doc.xref_get_key(x, 'Range')[1].strip('[]').split()
+            if x in cmy or len(rng) != 6: continue   # one output: an opacity ramp (soft mask), not colour
+            src = doc.xref_stream(x).decode('latin-1')
+            def stop(c):   # a band's gradient is drawn once but fills a large area: weighed as a much-used colour, so the
+                h = M.look('fill', [v * 255 for v in c])   # colour proposal (12 most used) maps it (grofers hero 2026-12-09)
+                if not h: M.unmapped[to_hex([v * 255 for v in c])] += 199
+                return h
+            new = recolor_ps(src, stop)
+            if new is None: print(f'  NOTE PostScript shading function xref {x} not recoloured (unknown shape)'); continue
+            if new != src: doc.update_stream(x, new.encode('latin-1')); changed += 1
         elif t[1] == '0':
+            if x in cmy: continue   # shortcut: CMY sampled tables are left; convert like C0/C1 if one shows up
             # sampled gradient (dc p2 "Always-on" panel, dark teal): old-teal samples take the Cobalt hue, same
             # saturation and brightness (a lookup table has no two end colours to map)
             bits, rng = doc.xref_get_key(x, 'BitsPerSample')[1], doc.xref_get_key(x, 'Range')[1].strip('[]').split()
@@ -426,6 +556,9 @@ def recolor_meshes(doc, M, rule):
     page_of = {}
     for page in doc:
         for x in res_names(doc, page.xref, 'Shading').values(): page_of.setdefault(x, str(page.number + 1))
+        # ...and inside its forms (de-risking p6 2026-12-11: tile meshes in Fm8/Fm12 kept their pale teal)
+        for fx in [i[0] for i in page.get_xobjects()]:
+            for x in res_names(doc, fx, 'Shading').values(): page_of.setdefault(x, str(page.number + 1))
     changed = 0
     for x in range(1, doc.xref_length()):
         t = doc.xref_get_key(x, 'ShadingType')[1]
@@ -479,11 +612,12 @@ def form_names(doc, owner_xref):
     return {n: x for n, x in res_names(doc, owner_xref, 'XObject').items() if doc.xref_get_key(x, 'Subtype')[1] == '/Form'}
 
 
-def recolour(doc, M, bgs, cfg):
+def recolour(doc, M, bgs, cfg, srcbgs=None):
     """Rewrite every colour in doc (pages, unplaced forms, shading functions, meshes). Returns counts for the log."""
     done = set()
     for page in doc:
         ctx = Ctx(page, bgs[page.number], form_names(doc, page.xref)); ctx.doc = doc
+        ctx.srcbg = srcbgs[page.number] if srcbgs else None
         # nested forms resolve their own XObjects in rewrite (a flat merge here let a nested /Fm1 replace the page's /Fm1:
         # Burjeel p5 2026-12-07, design.py move snapshots are all /Fm1 /Fm2)
         imp = M.implicit is True or page.number + 1 in (M.implicit or ())
@@ -512,7 +646,8 @@ def recolour(doc, M, bgs, cfg):
         if x not in done and doc.xref_is_stream(x) and doc.xref_get_key(x, 'Subtype')[1] == '/Form':
             data = doc.xref_stream(x); new = rewrite(data, M)
             if new != data: doc.update_stream(x, new); left += 1
-    nf = recolor_functions(doc, M, reach(doc, masks))
+    cmy, other = non_rgb_shading(doc)
+    nf = recolor_functions(doc, M, reach(doc, masks) | other, cmy)
     ng = 0; groups = set()                    # CMYK blending space (Illustrator CMYK files) shifts every RGB colour
     for x in range(1, doc.xref_length()):     #   written above (Royal renders #25397B): blend in RGB instead
         if doc.xref_get_key(x, 'S')[1] == '/Transparency' and doc.xref_get_key(x, 'CS')[1] == '/DeviceCMYK':
@@ -547,10 +682,11 @@ def main(src, dst, mapfile):
     # scratch copy, and its backgrounds decide.
     scratch = pymupdf.open(src)
     shapes_only = {k: v for k, v in cfg.items() if k not in ('text', 'text_dark', 'regions')}
-    recolour(scratch, Mapper(shapes_only), background(scratch), shapes_only)
+    srcbgs = background(scratch)
+    recolour(scratch, Mapper(shapes_only), srcbgs, shapes_only)
     bgs = background(scratch)
     doc = pymupdf.open(src)
-    done, left, nf = recolour(doc, M, bgs, cfg)
+    done, left, nf = recolour(doc, M, bgs, cfg, srcbgs)
     doc.save(dst, garbage=3, deflate=True)
     print(f'recoloured {doc.page_count} pages, {len(done)} forms in place (+{left} unplaced), {nf} shading colours -> {dst}')
     for (k, s_, d), n in sorted(M.hits.items()): print(f'  {k:9} {s_} -> {d}  x{n}')
@@ -566,4 +702,11 @@ if __name__ == '__main__':
     _d = pymupdf.open(); _x = _d.get_new_xref()   # a function written inside a pattern (stitched) is recoloured
     _d.update_object(_x, '<< /PatternType 2 /Shading << /Function << /FunctionType 3 /Functions [ << /C0 [ 0 .1294 .349 ] /C1 [ 1 0 0 ] /FunctionType 2 >> ] >> >> >>')
     assert recolor_functions(_d, Mapper({'tolerance': 6, 'fill': {'#002159': '#003080'}})) == 1 and '/C0 [ 0 .1882 .502 ]' in _d.xref_object(_x)
+    _ps = ('{  0.309804 exch 0.262745 exch 0.603922 exch dup 0.000000 gt { exch pop exch pop exch pop dup 0.000000 sub -0.172549 mul '
+           '0.309804 add exch dup 0.000000 sub -0.184314 mul 0.262745 add exch dup 0.000000 sub -0.372549 mul 0.603922 add exch } if '
+           'dup 1.000000 gt { exch pop exch pop exch pop 0.137255 exch 0.078431 exch 0.231373 exch } if pop }')
+    _M = Mapper({'tolerance': 6, 'fill': {'#4F439A': '#144CA7', '#23143B': '#003080'}})
+    _new = recolor_ps(_ps, lambda c: _M.look('fill', [v * 255 for v in c]))
+    assert _new.startswith('{  0.078431 exch 0.298039 exch 0.654902 exch') and '0.000000 exch 0.188235 exch 0.501961 exch } if pop }' in _new, _new
+    assert '-0.078431 mul 0.078431 add' in _new and recolor_ps('{ 0 gt { 0 } { 1 } ifelse }', lambda c: None) is None
     main(*sys.argv[1:4])

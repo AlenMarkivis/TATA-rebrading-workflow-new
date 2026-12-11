@@ -277,6 +277,29 @@ def wordmark_boxes(pdf):
     return boxes, outside
 
 
+def grey_wordmarks(pdf):
+    """The TATA COMMUNICATIONS logos drawn in a light grey on a white header (isansys every page, verisure p2-p6
+    2026-12-09: #C6C6C6, user "the logo is not visible"): the wordmark is blue on white (decisions.md "Logo band").
+    >= 8 small shapes of one light grey in the top 15 % of a page, on a light background -> fill_boxes entries
+    [page, box, {grey: Royal}]; that grey elsewhere (dashed rings, rules) keeps its own mapping."""
+    out = []
+    for page in pymupdf.open(pdf):
+        top = page.rect.height * 0.15; by = {}
+        for d in page.get_drawings():
+            r = d['rect']
+            if not d.get('fill') or len(d['fill']) != 3 or r.y1 > top or r.height > 40: continue
+            h = '#%02X%02X%02X' % tuple(round(c * 255) for c in d['fill'])
+            if family(h) == 'neutral' and 0.6 <= hls(h)[1] < 0.88 and not is_wordmark(h): by.setdefault(h, []).append(r)
+        for h, rs in by.items():
+            if len(rs) < 8: continue
+            b = pymupdf.Rect(rs[0])
+            for r in rs[1:]: b |= r
+            pix = page.get_pixmap(clip=b + (-6, -6, 6, 6), dpi=24)
+            if sorted(pix.samples)[len(pix.samples) // 2] < 200: continue   # on a dark band the grey is a deliberate tint
+            out.append([page.number + 1, [round(v, 1) for v in b + (-1, -1, 1, 1)], {h: ROYAL}])
+    return out
+
+
 def logo_like(pdf, cols):
     """Colours of `cols` whose every shape sits in one small area (0.1-2 % of the page) on at most 2 pages."""
     where = {}
@@ -367,6 +390,8 @@ def propose(pdf):
             if is_wordmark(h) and h not in PALETTE:
                 l = hls(h)[1]; cmap['fill'][h] = ROYAL if l < 0.3 else COBALT if l < 0.55 else AZURE
         cmap['keep_boxes'] = boxes
+    grey = grey_wordmarks(pdf)
+    if grey: cmap['fill_boxes'] = cmap.get('fill_boxes', []) + grey
     return cmap, tc, fc, flagged
 
 

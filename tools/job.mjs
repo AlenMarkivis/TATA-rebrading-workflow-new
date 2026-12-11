@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,7 +24,7 @@ const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', de
   // one Check call -> at most one repair build -> script gates -> delivery. No advisor call, no recheck call, no repair
   // loops. A file whose content gates pass is delivered; design remarks left over go with it as a list (QA.md), they
   // do not hold it back. Only content faults and open client questions do.
-  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 1_000_000 } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 1_300_000 /* globalrapide 2026-12-10: two QA calls stopped at 1.21M and 1.17M of 1.17M (14 pages) */ } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -41,19 +41,26 @@ function sh(cmd, args, { input, ok = [0], onLine, killAfterMs } = {}) {
     const p = spawn(cmd === 'claude' ? CLAUDE : cmd, args, { cwd: ROOT, windowsHide: true });
     p.on('error', (e) => res({ code: -1, out: '', err: String(e), ok: false }));
     let out = '', err = '', buf = '', late = false;
+    // the whole tree on Windows (globalrapide 2026-12-10: a stopped QA call left its `design.py list` running for 10+ min,
+    // holding v2-text.pdf, and the next builds silently kept the old v2)
+    const stop = () => { if (process.platform === 'win32' && p.pid) spawnSync('taskkill', ['/F', '/T', '/PID', String(p.pid)], { windowsHide: true }); else p.kill(); };
     p.stdout.on('data', (d) => {
       out += d;
-      if (onLine) { buf += d; const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) if (l.trim() && onLine(l) === 'stop' && !late) { late = 'cap'; p.kill(); } }
+      if (onLine) { buf += d; const ls = buf.split('\n'); buf = ls.pop(); for (const l of ls) if (l.trim() && onLine(l) === 'stop' && !late) { late = 'cap'; stop(); } }
     });
     p.stderr.on('data', (d) => (err += d));
     if (input != null) { p.stdin.write(input); p.stdin.end(); }
-    const t = killAfterMs ? setTimeout(() => { late = true; p.kill(); }, killAfterMs) : null;
+    const t = killAfterMs ? setTimeout(() => { late = true; stop(); }, killAfterMs) : null;
     p.on('close', (code) => { clearTimeout(t); res({ code, out, err, ok: ok.includes(code), late }); });
   });
 }
 const py = (...a) => sh(PY[0], [...PY.slice(1), ...a]);
 // one in-place build; a crash is named in the job's log (regress 2026-12-07: two builds made no PDF and the log said nothing)
 async function buildSh(job, v) {
+  // an older build of this version must not pass for this one (globalrapide 2026-12-10: run.sh failed on a locked
+  // v2-text.pdf and yesterday's v2 was checked as the new build)
+  try { fs.rmSync(path.join(job.dir, `02-inplace/${v}.pdf`), { force: true }); }
+  catch (e) { throw Object.assign(new Error(`${v} build: the old ${v}.pdf cannot be replaced (${e.code}; another process holds it)`), { escalate: true }); }
   // a script build takes about 35 s; a hung one (2026-12-07/08: up to 41 min) is stopped, never waited for
   const r = await sh('bash', ['tools/inplace/run.sh', job.slug, v], { killAfterMs: CFG.buildMins * 60_000 });
   if (r.late) log(job, `${v} build stopped after ${CFG.buildMins} min (hung script)`);
@@ -80,7 +87,8 @@ async function agent(job, role, task, { model, tools, turns }) {
   const used = job.meta.tokens_total || 0, jobCap = Math.max(CFG.tokenCap, 250_000 * job.meta.pages.length), mine = used - (job.meta.tokens_run_start || 0);
   if (mine >= jobCap) throw Object.assign(new Error(`token cap ${(jobCap / 1e6).toFixed(2)}M reached (${(mine / 1e6).toFixed(2)}M this run)`), { escalate: true });
   // agent time only (user 2026-12-08: files were stopped by the clock while a script build hung or the machine was busy)
-  const mins = (job.meta.calls || []).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
+  // this run's calls only, like the token cap (ricoh 2026-12-09: a --continue stopped before QA on the earlier runs' 10 min)
+  const mins = (job.meta.calls || []).slice(job.meta.calls_run_start || 0).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
   if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
   // the user's notes for this PDF (<pdf>.notes.md beside the source), given to every role
   const notes = read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md'));
@@ -146,7 +154,13 @@ function questions(jobs) {
       e.n++; e.files.add(path.basename(j.meta.source.path)); if (e.ex.length < 2) e.ex.push(`${path.basename(j.meta.source.path)} ${q.match(/\((p\d+: ".*")\)/)?.[1] || ''}`);
     }
     const f = path.join(dir, 'QUESTIONS.md');
-    if (!g.size) { if (fs.existsSync(f)) fs.rmSync(f); continue; }
+    // a new "Tata Communications X" name not on the client sheet: the file is delivered with it, the user confirms it here
+    // (user 2026-12-09: "dont make it a blocker, ask me everytime")
+    const off = new Map();
+    for (const j of js) for (const l of read(path.join(j.dir, '02-inplace/qa/content-compare.md'), '').split('\n').filter((x) => x.includes('client list (asked)'))) {
+      const c = l.split('|').map((x) => x.trim()); (off.get(c[4]) || off.set(c[4], []).get(c[4])).push(`${path.basename(j.meta.source.path)} p${c[3]}`);
+    }
+    if (!g.size && !off.size) { if (fs.existsSync(f)) fs.rmSync(f); continue; }
     const md = ['# Questions for this batch', '', 'Answer once in `answers.json` in this folder (it applies to every PDF here), then run the same command again:',
       'the waiting jobs continue from their build, nothing restarts. To answer for one PDF only, use `<pdf>.answers.json`.', '',
       '```json', '{ "rows": { "<old text>": "<new text, or the same text to keep it>" },', '  "colours": { "#RRGGBB": "#003080 | #144CA7 | #00AAFF | #717171 | keep" } }', '```', ''];
@@ -154,7 +168,9 @@ function questions(jobs) {
     for (const e of [...g.values()].sort((a, b) => b.n - a.n)) md.push(`## ${++i}. ${e.name ? `"${e.name}": keep it, or rename it to what?` : e.col ? `Colour ${e.col}: keep it, or which brand colour?` : e.q}`,
       `${e.n} place(s) in ${e.files.size} file(s). Until answered: left as in the source.`, ...e.ex.map((x) => `- e.g. ${x}`),
       `Answer: ${e.name ? `"rows": { "${e.name}": "..." }` : e.col ? `"colours": { "${e.col}": "..." }` : 'see the row in the job\'s change map'}`, '');
-    fs.writeFileSync(f, md.join('\n')); console.log(`questions: ${g.size} subject(s) for ${js.length} PDF(s) -> ${rel(f)}`);
+    if (off.size) md.push('## Names not on the client sheet (delivered with this name: confirm it or give another)', '',
+      ...[...off].map(([n, w]) => `- "${n}": ${[...new Set(w)].join(', ')}. To change it: \`"rows": { "<old text>": "..." }\` and rerun with --fresh; nothing to keep it`), '');
+    fs.writeFileSync(f, md.join('\n')); console.log(`questions: ${g.size + off.size} subject(s) for ${js.length} PDF(s) -> ${rel(f)}`);
   }
 }
 
@@ -258,7 +274,7 @@ async function runJob(job) {
     // spelling to the document's own variant is a rule, not a judgement (CLAUDE.md 2026-11-27): applied by script, so a
     // missed proofreader call can't leave a K5 failure (2026-12-04 scripts trial: 4 of 6 jobs failed only on this)
     await stage(job, 'spelling', async () => {
-      const c = readJ(path.join(J, '01-analysis/grammar-candidates.json'), { candidates: [] }).candidates.filter((x) => x.kind === 'spelling variant');
+      const c = readJ(path.join(J, '01-analysis/grammar-candidates.json'), { candidates: [] }).candidates.filter((x) => ['spelling variant', 'possessive'].includes(x.kind));   // possessive: portal R-6.6 has no other fix (wfa 2026-12-10)
       if (!c.length) return 0;
       const f = path.join(J, '01-analysis/spelling-accept.json'); writeJ(f, { accept: c.map((x) => x.id) });
       const a = await py('tools/plan_apply.py', 'proof', J, f); log(job, `spelling: ${a.out.trim() || a.err.trim()}`);
@@ -277,7 +293,7 @@ async function runJob(job) {
       const g = readJ(path.join(J, job.meta.final_pdf.includes('04-') ? '04-assembly/qa/gates.json' : '02-inplace/qa/gates.json'));
       const tri = readJ(path.join(J, '01-analysis/triage.json'));
       // the scripts' plan first (triage-proven fit options, light washes/panels): the advisor reviews it, never starts blank
-      const design = JSON.parse((await py('tools/inplace/design.py', 'propose', path.join(J, '02-inplace/v1-text.pdf'))).out || '{}');
+      const design = JSON.parse((await py('tools/inplace/design.py', 'propose', path.join(J, '02-inplace/v1-text.pdf'))).out.split('\n').filter((l) => l.startsWith('{')).pop() || '{}');   // MuPDF warnings share stdout (omnichannel 2026-12-09)
       const planF = path.join(J, '05-qa/JOB-PLAN.json');
       // a logo-like colour outside the brand family is kept without a question (user 2026-12-08: design decisions do not
       // hold a file back; decisions.md "Palette only": never asked). Kept, it cannot fail the palette gate (whitepaper
@@ -374,7 +390,7 @@ async function runJob(job) {
     if (t2Pages(job).length) await stage(job, 't2', async () => {
       const pages = t2Pages(job).join(',');
       let r = await py('tools/t2.py', J, pages); log(job, r.out.trim().split('\n').pop() || r.err.slice(-200));
-      if (!solo) await agent(job, 'patcher', `T2 pages: ${pages}. Rebuild command: python -P -E tools/t2.py ${R} ${pages}`, { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
+      if (!solo) await agent(job, 'patcher', `T2 pages: ${pages}. Rebuild command: python -P -E tools/t2.py ${R} ${pages}. Any added live text must use Trebuchet MS: check-pdf rejects other fonts. Preserve an existing heading image overlay and its single searchable Trebuchet text layer when they already render correctly.`, { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
       if (!fs.existsSync(path.join(J, '03-build/t2.pdf'))) throw Object.assign(new Error('T2 build produced no PDF'), { escalate: true });
     });
     // the builder decides, the script builds (2026-12-08: 64 of 77 builder calls ran out of turns or tokens running
@@ -538,7 +554,10 @@ ${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write',
       if (job.meta.version !== before && fs.existsSync(path.join(J, `02-inplace/${before}.pdf`))) {
         const dj = path.join(J, 'logs/repair-diff.json');
         await py('tools/pagediff.py', path.join(J, `02-inplace/${before}.pdf`), path.join(J, `02-inplace/${job.meta.version}.pdf`), dj);
-        const wild = (readJ(dj, { pages: [] }).pages || []).filter((p) => p.changed > 35);
+        // a page that moved back towards the source is a fix (hosted-calling 2026-12-10: QA undid a Look wash that painted p3 Azure)
+        const src = path.join(J, '00-source/source.pdf'), toSrc = async (v) => { const o = path.join(J, `logs/src-diff-${v}.json`); await py('tools/pagediff.py', src, path.join(J, `02-inplace/${v}.pdf`), o); const m = Object.fromEntries((readJ(o, { pages: [] }).pages || []).map((p) => [p.page, p.changed])); fs.rmSync(o, { force: true }); return m; };
+        const [sb, sn] = [await toSrc(before), await toSrc(job.meta.version)];
+        const wild = (readJ(dj, { pages: [] }).pages || []).filter((p) => p.changed > 35 && !(sn[p.page] < sb[p.page]));
         if (wild.length) { log(job, `${job.meta.version}: the repair changed page(s) ${wild.map((p) => `${p.page} (${p.changed}%)`).join(', ')} too much: ${before} is kept`); job.meta.repair_rolled_back = wild.map((p) => p.page); await check(job, before); }
       }
       if (CFG.simple) break;   // one repair build; what it left is listed for the user, not chased
@@ -566,6 +585,10 @@ ${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write',
       // build before (ccaas-survey 2026-12-09: 9 "wave tile" remarks, all solid in the delivered v3)
       const applied = (f) => job.meta.repairs.qa && !job.meta.repair_rolled_back && job.meta.qa_fixed && f.fixed_in_settings;
       const major = [...openMajor(), ...forUser], done = major.filter(applied);
+      // a legacy logo left on the page is a legacy name left in: it stops the file (user 2026-12-09, video playbook p1-p3
+      // Kaleyra logos were delivered as "design remarks")
+      const logoLeft = major.filter((f) => !applied(f) && /logo/i.test(f.what || '') && /kaleyra|izo|vayu|globalrapide|legacy/i.test(f.what || ''));
+      if (logoLeft.length) return finish(job, 'escalated', `legacy logo left: ${logoLeft.map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 160)}`).join('; ').slice(0, 600)}`);
       const left = [...soft.map((x) => `gate ${x.name}: ${String(x.detail).slice(0, 140)}`), ...major.filter((f) => !applied(f)).map((f) => `${f.id} p${f.page} ${String(f.what || '').slice(0, 140)}`)];
       const note = [left.length ? `${left.length} design remark(s) to look at${job.meta.repair_rolled_back ? ` (the repair build broke page(s) ${job.meta.repair_rolled_back.join(', ')}: the build before it is delivered)` : ''}: ${left.join('; ').slice(0, 900)}` : '',
         done.length ? `${done.length} QA finding(s) fixed by the repair build, not rechecked: ${done.map((f) => `${f.id} p${f.page}`).join(', ')}` : ''];
@@ -614,6 +637,19 @@ function target(slug) {
   const d = outDir(slug); if (!fs.existsSync(d)) return null;
   return fs.readdirSync(d).filter((f) => /\.pdf$/i.test(f) && !/\(system v\d+(-\d+)?\)\.pdf$/.test(f)).map((f) => path.join(d, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || null;
 }
+// the change log is written from what the build used: change-map rows, colour map, QA findings (nothing filled the template, 2026-12-09)
+function changeLog(job, name, findings) {
+  const rows = read(path.join(job.dir, 'approved-change-map.md'), '').split('\n').filter((l) => /^\| [A-Z]+-\d+[a-z]? \|/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+  const ok = rows.filter((r) => r.at(-1) === 'Approved'), tbl = (rs) => rs.length ? ['| Row | Page | Before | After | Why |', '|---|---|---|---|---|', ...rs.map((r) => `| ${r[0]} | ${r[1]} | ${r[3]} | ${r[4]} | ${r[6]} |`)] : ['none'];
+  const cm = readJ(path.join(job.dir, '02-inplace/colour-map.json'), {}), cols = ['text', 'fill', 'stroke'].flatMap((k) => Object.entries(cm[k] || {}).filter(([a, b]) => a.toUpperCase() !== String(b).toUpperCase()).map(([a, b]) => `| ${k} | ${a} | ${b} |`));
+  const open = rows.filter((r) => r.at(-1) === 'Flagged' || /^Q-/.test(r[0]) && /OPEN/.test(r.join(' ')));
+  return [`# CHANGE-LOG: ${name}`, '', `Build ${job.meta.version}. Only the rows below differ from the source.`, '',
+    '## 1. Product-name changes', ...tbl(ok.filter((r) => r[5] === 'PRODUCT-NAME')), '',
+    '## 2. Text fixes (typos, grammar, spelling)', ...tbl(ok.filter((r) => r[5] !== 'PRODUCT-NAME')), '',
+    '## 3. Colours (source → palette)', ...(cols.length ? ['| Where | Source | Now |', '|---|---|---|', ...cols] : ['none']), '',
+    '## 4. Flagged / open questions', ...(open.length ? open.map((r) => `| ${r.join(' | ')} |`) : ['none']), '',
+    '## 5. Design remarks (QA)', ...(findings.length ? findings.map((f) => `- ${f.id} p${f.page} [${f.severity}, ${f.status}] ${f.what}`) : ['none']), ''].join('\n');
+}
 function deliver(job, state, why) {
   // emptied, not removed: Windows refuses to delete a folder open in Explorer (Bajaj 2026-12-04, EPERM)
   const d = outDir(job.slug); fs.mkdirSync(d, { recursive: true });
@@ -630,7 +666,7 @@ function deliver(job, state, why) {
   const qa = path.join(path.dirname(path.join(ROOT, job.meta.final_pdf)), 'qa');
   const findings = readJ(path.join(job.dir, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || [];
   const minor = findings.filter((f) => f.status === 'open' && !['critical', 'major'].includes(f.severity));
-  fs.writeFileSync(path.join(d, 'CHANGE-LOG.md'), read(path.join(job.dir, 'CHANGE-LOG.md'), ''));
+  const log_ = changeLog(job, name, findings); fs.writeFileSync(path.join(job.dir, 'CHANGE-LOG.md'), log_); fs.writeFileSync(path.join(d, 'CHANGE-LOG.md'), log_);
   fs.writeFileSync(path.join(d, 'QA.md'), [read(path.join(qa, 'GATES.md'), ''), '', '## Visual QA (Opus)',
     ...(findings.length ? findings.map((f) => `- ${f.id} p${f.page} [${f.severity}, ${f.status}] ${f.what}`) : ['not run']),
     ...(minor.length ? ['', `${minor.length} minor note(s) left as they are (do not block delivery).`] : [])].join('\n') + '\n');
@@ -652,7 +688,9 @@ function tidy(job) {
   const I = path.join(job.dir, '02-inplace'), keep = job.meta.version;
   if (fs.existsSync(I)) for (const f of fs.readdirSync(I)) {
     const m = f.match(/^(v\d+)(-[a-z]+)?\.pdf$/);
-    if (m && (m[2] || m[1] !== keep)) fs.rmSync(path.join(I, f), { force: true });   // keep only the final vN.pdf
+    // keep only the final vN.pdf; a file another process still holds (globalrapide 2026-12-10: EPERM on v2-text.pdf
+    // killed the coordinator and every job in its pool) stays, the job still ends
+    if (m && (m[2] || m[1] !== keep)) try { fs.rmSync(path.join(I, f), { force: true }); } catch (e) { log(job, `tidy: ${f} not removed (${e.code})`); }
   }
   const prune = (p) => { if (!fs.statSync(p).isDirectory()) return; for (const f of fs.readdirSync(p)) prune(path.join(p, f)); if (p !== job.dir && !fs.readdirSync(p).length) fs.rmdirSync(p); };
   prune(job.dir);
@@ -780,7 +818,7 @@ else if (cmd === 'run') {
     }
     if (!opts.fresh && j.meta.state === 'needs_answer' && j.meta.answers_sha !== ansSha(j.meta.source.path)) {
       for (const k of Object.keys(j.meta.stages)) if (!['intake', 'spelling', 'proofread', 'build-v1'].includes(k)) delete j.meta.stages[k];
-      Object.assign(j.meta, { state: 'running', reanswer: true, reason: undefined, finished: undefined, started: new Date().toISOString(), repairs: { gate: 0, qa: 0 }, repair_rolled_back: undefined, tokens_run_start: j.meta.tokens_total || 0 }); save(j);
+      Object.assign(j.meta, { state: 'running', reanswer: true, reason: undefined, finished: undefined, started: new Date().toISOString(), repairs: { gate: 0, qa: 0 }, repair_rolled_back: undefined, tokens_run_start: j.meta.tokens_total || 0, calls_run_start: (j.meta.calls || []).length }); save(j);
       log(j, 'new answers: continuing from the plan (no restart)');
     }
     if (!opts.fresh && ['delivered', 'escalated', 'needs_answer', 'needs_manual', 'failed'].includes(j.meta.state)) { console.log(`skipped (already ${j.meta.state}${j.changed ? '; NOTE: the source PDF has changed since, use --fresh to redo it' : ''}): ${j.slug}`); return; }
@@ -801,6 +839,7 @@ else if (cmd === 'run') {
   }
   running = jobs;
   await Promise.all([pool(lanes.wide, CFG.wide, runJob), pool(lanes.narrow, CFG.narrow, runJob)]);
+  if (!regress) questions(jobs);   // again after the builds: off-sheet names are found by the content check (user 2026-12-09)
   status();
   if (regress) {
     const BASE = path.join(ROOT, 'tests/regress-baseline.json'), base = readJ(BASE, {}), now = {};
