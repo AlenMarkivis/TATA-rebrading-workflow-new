@@ -30,3 +30,10 @@ originals/
 
 # Delivered files (client PDFs; never committed)
 delivery/
+
+# Scratch / temp scripts & folders
+/tmp/
+/_*.py
+*_tmp.py
+/4
+
