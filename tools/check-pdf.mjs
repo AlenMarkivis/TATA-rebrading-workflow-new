@@ -38,6 +38,8 @@ for (const op of O.pages) {
     if (mine.length && mine.every((l) => edge(l, op)) && sp && sp.lines.some((l) => edge(l, sp) && (l.fontNames || []).includes(short))) {
       add('INFO', 'slug text at the page edge kept as in the source', op.page, f.name); continue;
     }
+    // a binary-digit texture kept as drawn (font_swap.py: blend mode; mitre p1 2026-12-11)
+    if (mine.length && mine.every((l) => /^[01\s]+$/.test(l.text))) { add('INFO', 'binary-digit texture kept as drawn', op.page, f.name); continue; }
     if (!/trebuchet|symbol|dingbat|wingding/i.test(f.name)) add(iconOnly || tinyRot ? 'INFO' : holes ? 'WARN' : 'ERROR', tinyRot ? 'illustration label font kept (rotated, 5pt or less)' : iconOnly ? 'icon-only font kept' : holes ? 'text kept as drawn (glyphs with no character in the source)' : 'non-Trebuchet font', op.page, `${f.name}${iconOnly || tinyRot || holes ? '' : ' (tools/inplace/font_swap.py re-sets it)'}`);
   }
   if (sp && op.images.length < sp.images.length) add('WARN', 'fewer images than source', op.page, `${sp.images.length} → ${op.images.length} (OK if an image was rebuilt as SVG/HTML; confirm it)`);
@@ -46,8 +48,12 @@ for (const op of O.pages) {
   if (bigFlat && op.lines.length < 3) add(srcFlat ? 'WARN' : 'ERROR', srcFlat ? 'flattened page (as in the source)' : 'flattened page?', op.page, 'A full-page image with almost no live text');
 }
 // links: every source URL must exist in the output
-const srcLinks = S.pages.flatMap((p) => p.links.map((l) => l.url)).filter(Boolean);
-const outLinks = O.pages.flatMap((p) => p.links.map((l) => ({ url: l.url, page: p.page }))).filter((l) => l.url);
+const isInDesignCacheLink = (u) => {
+  let s = String(u || ''); try { s = decodeURIComponent(s); } catch {}
+  return /InDesign\s+ClipboardScrap\d*\.pdf/i.test(s);
+};
+const srcLinks = S.pages.flatMap((p) => p.links.map((l) => l.url)).filter((u) => u && !isInDesignCacheLink(u));
+const outLinks = O.pages.flatMap((p) => p.links.map((l) => ({ url: l.url, page: p.page }))).filter((l) => l.url && !isInDesignCacheLink(l.url));
 // D12: a hidden duplicate (overlaps another source link > 30%, as design.py dedupe_links groups them) may be dropped
 // when its item keeps one link (same rule as gates.py links_ok)
 const area = (r) => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);

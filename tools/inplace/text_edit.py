@@ -98,7 +98,7 @@ def edits_from_map(path):
         if len(c) < 10 or not re.match(r'^(N|L|F|P)-\d+[a-z]?$', c[1]) or c[-2] != 'Approved': continue
         rid, page, orig, prop = c[1], c[2], c[4], c[5]
         if any('[outlined]' in x for x in c): rows.append({'id': rid, 'skip': 'outlined text: outline_text.py'}); continue
-        if not page.isdigit() or orig.startswith('('): rows.append({'id': rid, 'skip': 'image text, not live text'}); continue
+        if not page.isdigit() or orig.startswith('(image'): rows.append({'id': rid, 'skip': 'image text, not live text'}); continue   # not every "(": fs-infobrief p2 2026-12-11 "(BFSI) have" was skipped
         fit = ' '.join(re.findall(r'\[fit:([a-z-]+)\]', ' '.join(c)))
         if c[6] == 'LANGUAGE' and len(prop) - len(orig) <= 2: fit += ' shrink'  # a hyphen must not block delivery (sovereign p5)
         rows.append({'id': rid, 'page': int(page), 'old': orig, 'new': prop, 'fit': fit, 'line': c[3],
@@ -210,6 +210,11 @@ def bulleted(page, l):
     """A list item's first line: a small dot or bullet glyph just left of its first word (vno p4 2026-12-09: "InstaCC
     Global" renamed longer re-wrapped the next three bullet items as one paragraph, the words ran across the bullets)."""
     if page is None: return False
+    # Some PDFs encode bullet glyphs as U+FFFD in ToUnicode rather than as
+    # vector dots. Treat that text marker as a list boundary too, or a reflow
+    # can pull neighbouring list items into the edited paragraph.
+    if re.match(r'^\s*[�•●▪■◦·‣⁃–-]\s', ''.join(s['text'] for s in l)):
+        return True
     sz, (x, y) = l[0]['size'], l[0]['origin']
     near = lambda r: x - 2.5 * sz < r.x1 <= x + 0.5 and y - sz < (r.y0 + r.y1) / 2 < y
     c = cached(page)
@@ -629,7 +634,36 @@ def apply_edit(page, e):
         if not rest and not prev and x0 + width(new_tail) + tc * len(new_tail) > measure:
             para = chain(-1)[::-1] + [spans] + chain(1)
             ys = [l[0]['origin'][1] for l in para]; steps = [b - a for a, b in zip(ys, ys[1:])]
-            if len(para) > 1 and max(steps) - min(steps) < 0.15 * min(steps) and max(l[0]['bbox'][0] for l in para) - min(l[0]['bbox'][0] for l in para) > 3:
+            bullet = (''.join(s['text'] for s in spans).lstrip()[:1] or 'x') in '•·▪‣◦●■'   # a bullet's hanging indent is not centring (SASE p21)
+            if bullet:   # the bullet's own lines below (same size, one baseline step, same indent) re-wrap with it, hanging indent kept
+                para, cur = [spans], spans
+                while True:
+                    nxt = [l for l in lines if l is not cur and abs(l[0]['size'] - sz) < 0.03 * sz and 0.9 * sz < l[0]['origin'][1] - cur[0]['origin'][1] < 1.9 * sz
+                           and (len(para) == 1 and l[0]['bbox'][0] > spans[0]['bbox'][0] + 2 or len(para) > 1 and abs(l[0]['bbox'][0] - para[1][0]['bbox'][0]) < 2)]
+                    if len(nxt) != 1: break
+                    para.append(nxt[0]); cur = nxt[0]
+                if len(para) > 1:
+                    st = []
+                    for l in para:
+                        lc = chars[:i] + new_tail if l is spans else [(ch, s) for s in l for ch in s['text']]
+                        while st and st[-1][0].isspace(): st.pop()
+                        if st and st[-1][0] not in '-‐': st.append((' ', lc[0][1]))
+                        st += lc
+                    while st and st[-1][0].isspace(): st.pop()
+                    hx, rx = para[1][0]['origin'][0], max([measure] + [l[-1]['bbox'][2] for l in para])
+                    lead_ = para[1][0]['origin'][1] - spans[0]['origin'][1]
+                    glue_ = ['Tata Communications'] + ([e['new'][e['new'].find('Tata Communications'):]] if 'Tata Communications' in e['new'] else []) + e.get('_pending', [])
+                    for k in [1.0] + ([round(1 - 0.03 * j, 2) for j in range(1, 11 if 'shrink-more' in e.get('fit', '') else 6)] if 'shrink' in e.get('fit', '') else []):
+                        out_, why_ = layout(st, spans[0]['origin'][0], hx, rx, tc, k, glue_)
+                        if not why_ and len(out_) <= len(para): break
+                    else: out_ = None
+                    if out_:
+                        for l in para: page.add_redact_annot(band(l[0]['bbox'][0], l[-1]['bbox'][2], l[0]))
+                        redact_keep_links(page, True, images=0, graphics=0, text=0); _PAGE.clear()
+                        for n, ln in enumerate(out_):
+                            draw(page, spans[0]['origin'][0] if n == 0 else hx, spans[0]['origin'][1] + lead_ * k * n, ln, tc)
+                        return f'applied (bullet re-wrapped on {len(out_)} lines' + (f', set at {k:.0%})' if k < 1 else ')')
+            elif len(para) > 1 and max(steps) - min(steps) < 0.15 * min(steps) and max(l[0]['bbox'][0] for l in para) - min(l[0]['bbox'][0] for l in para) > 3:
                 pc = sum(cen(l) for l in para) / len(para)
                 st = []
                 for l in para:   # a line ending in a hyphen joins the next with none ("on-" / "field")
@@ -767,7 +801,7 @@ def apply_edit(page, e):
                     if not room(page, lines, {id(l) for l in [spans] + rest + above}, below, lead * k, 'extra-lines' in fit, 'tight' in fit): why = f'overflow: no room for {extra} extra line(s)'; continue
                 redact = ([band(l[0]['bbox'][0], l[-1]['bbox'][2], l[0]) for l in above]
                           + [band(spans[0]['bbox'][0], right, spans[0])] + redact[1:])
-                x0, y, para_x = wx, wy, wx
+                x0, y = wx, wy   # para_x stays: a bullet's hanging indent (SASE p21 2026-12-11: line 2 under the dot)
                 break
             lines_out, why = layout(stream, x0, para_x, measure, tc, k, glue)
             if why: continue
@@ -871,6 +905,64 @@ def remove_hidden(page, rows):
     return None if left else n
 
 
+def tj_runs(st):
+    """[(start, end, [(a, b, text)])] per Tj/TJ operator of a content stream: its literal strings and where they sit."""
+    out = []
+    for m in re.finditer(rb'(\[(?:[^\]\\]|\\.)*\]|\((?:[^()\\]|\\.)*\))\s*(TJ|Tj)', st):
+        frags = [(m.start(1) + f.start() + 1, m.start(1) + f.end() - 1, f.group(1))
+                 for f in re.finditer(rb'\(((?:[^()\\]|\\.)*)\)', m.group(1))]
+        out.append((m.start(), m.end(), frags))
+    return out
+
+
+ESC = {b'n': b'\n', b'r': b'\r', b't': b'\t', b'b': b'\b', b'f': b'\f'}
+def unesc(b): return re.sub(rb'\\([0-7]{1,3}|.)', lambda m: bytes([int(m[1], 8) & 255]) if m[1][:1].isdigit() else ESC.get(m[1], m[1]), b).decode('latin-1')
+def esc(t): return b''.join(b'\\' + bytes([c]) if c in b'\\()' else b'%c' % c if 32 <= c < 127 else b'\\%03o' % c for c in t.encode('latin-1'))
+
+
+def button_edit(page, e):
+    """A row whose words sit in a form button's appearance (interactive-ebook-bfsi p11 2026-12-11: the four "stages"
+    pop-ups hold "ensuing", "conectivity"): edited in each appearance stream, inside one text run, left-aligned as set.
+    The new text goes in the run's first changed fragment; the kerning of the fragments it replaces is dropped."""
+    doc, n = page.parent, 0
+    old, new = e['old'], e['new']
+    try: old.encode('latin-1'); new.encode('latin-1')
+    except UnicodeEncodeError: return None   # shortcut: simple-font strings only; a CID button font needs its CMap
+    for w in page.widgets():
+        t, v = doc.xref_get_key(w.xref, 'AP/N')
+        if t != 'xref': continue
+        x = int(v.split()[0]); st = doc.xref_stream(x)
+        for s0, s1, frags in reversed(tj_runs(st)):
+            text = ''.join(unesc(f[2]) for f in frags)
+            i = text.find(old)
+            if i < 0: continue
+            pos, keep = 0, []   # fragment k covers text[pos:pos+len]
+            for a, b, raw in frags:
+                t_ = unesc(raw); keep.append((a, b, pos, pos + len(t_))); pos += len(t_)
+            j = i + len(old)
+            hit = [k for k in keep if k[3] > i and k[2] < j] or [k for k in keep if k[2] <= i <= k[3]][:1]
+            if not hit: continue
+            first, last = hit[0], hit[-1]
+            body = text[first[2]:i] + new + text[j:last[3]]
+            # the fragments from first to last become one: their kerning numbers between them go
+            st = st[:first[0]] + esc(body) + st[last[1]:]
+            n += 1
+        if n: doc.update_stream(x, st)
+    return f'applied in {n} button appearance(s)' if n else None
+
+
+def button_text(path):
+    """{page: text} of the form buttons' appearances, as button_edit reads them: the content check (compare.mjs) needs it."""
+    doc, out = pymupdf.open(path), {}
+    for page in doc:
+        for w in page.widgets() or []:
+            t, v = doc.xref_get_key(w.xref, 'AP/N')
+            if t == 'xref':
+                out[page.number + 1] = out.get(page.number + 1, '') + ' ' + ' '.join(
+                    ''.join(unesc(f[2]) for f in r[2]).encode('latin-1').decode('cp1252', 'replace') for r in tj_runs(doc.xref_stream(int(v.split()[0])) or b''))
+    return out
+
+
 def main(src, dst, spec, hidden_only=False):
     edits = edits_from_map(spec) if spec.endswith('.md') else json.load(open(spec, encoding='utf-8'))
     doc = pymupdf.open(src)
@@ -895,6 +987,7 @@ def main(src, dst, spec, hidden_only=False):
             while len(ow) > 1 and len(nw) > 1 and ow[0] == nw[0]: ow, nw = ow[1:], nw[1:]
             while len(ow) > 1 and len(nw) > 1 and ow[-1] == nw[-1]: ow, nw = ow[:-1], nw[:-1]
             if len(ow) < n and len(' '.join(ow)) >= 4: r = apply_edit(doc[e['page'] - 1], dict(e, old=' '.join(ow), new=' '.join(nw)))
+        if not r or r.startswith('UNSUPPORTED'): r = button_edit(doc[e['page'] - 1], e) or r   # page text search also reads button text
         # a heading with the full name that doesn't fit (GlobalRapide p3 2026-12-07 "Tata Communications Managed UCaaS to
         # the Rescue: ...", no room for a 2nd line): when another row gives the full name, the short name is used ("once
         # per document", user 2026-12-07; any row, also a heading split "Tata / Communications X": food case study
@@ -947,5 +1040,7 @@ if __name__ == '__main__':
     assert exact_first([L('and business continuity disciplines'), L('business continuity ')], 'business continuity')[0] == L('business continuity ')
     assert exact_first([L('a b'), L('b')], 'x') == [L('a b'), L('b')]
     sys.stdout.reconfigure(encoding='utf-8')   # piped through tee (run.sh) the console code page can't print 'ﬀ' (vayu-edge-brief)
-    if sys.argv[1] == 'hidden': main(*sys.argv[2:5], hidden_only=True)
+    assert unesc(esc('a(b)\\c\x92')) == 'a(b)\\c\x92' and unesc(rb'It\222s') == 'It\x92s' and [unesc(f[2]) for f in tj_runs(b'[(con)15 (ect\\)ivity)]TJ')[0][2]] == ['con', 'ect)ivity']
+    if sys.argv[1] == 'button-text': print(json.dumps(button_text(sys.argv[2])))
+    elif sys.argv[1] == 'hidden': main(*sys.argv[2:5], hidden_only=True)
     else: main(*sys.argv[1:4])

@@ -363,7 +363,9 @@ def propose(pdf):
     fill.update({h: AZURE for h, v in fill.items() if v == WHITE and 0.42 <= hls(h)[0] <= 0.72 and max(rgb(h)) - min(rgb(h)) >= 8 and h in used['color'] - used['fill']})   # pale blue by hue: family() calls it neutral
     # a pale grey only ever stroked thin is a table rule (pricing list 2026-12-07: #EBECEC 0.75 pt cell borders went white
     # and the table lost its grid): rules are Azure (decisions.md palette roles)
-    fill.update({h: AZURE for h, v in fill.items() if v == WHITE and family(h) == 'neutral' and h in used['color'] - used['fill']})
+    # ...but not one too pale to see on white (interactive-ebook-bfsi p4 2026-12-11: #FAF7F7 outlines of white diamonds on
+    # the grid crossings came out as bright Azure marks)
+    fill.update({h: AZURE for h, v in fill.items() if v == WHITE and family(h) == 'neutral' and hls(h)[1] <= 0.96 and h in used['color'] - used['fill']})
     cmap = {'tolerance': 6,
             'text': {h: v for h, v in text.items() if v},
             'text_dark': {h: dark_role(h) for h in tc if h not in PALETTE and not (is_wordmark(h) and not text.get(h))},

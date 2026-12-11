@@ -14,9 +14,11 @@ if [ -f "$I/outline-edits.json" ]; then   # outlined (vector) text: rows marked 
 fi
 $PY tools/inplace/text_edit.py "$I/$V-colours.pdf" "$I/$V-text.pdf" "$J/approved-change-map.md" | tee "$I/$V-edits.log"
 # a line in a font with no installed file (retail-vayu-edge 2026-12-07: Gotham-Bold) cannot be edited; re-set in Trebuchet
-# first, then edit (both rows applied in the test); the usual order stays for every other PDF
-if grep -q "UNSUPPORTED FONT" "$I/$V-edits.log"; then
-  pg=$(grep "UNSUPPORTED FONT" "$I/$V-edits.log" | sed -n 's/.* p\([0-9]*\):.*/\1/p' | sort -u | paste -sd, -)   # those pages only
+# first, then edit (both rows applied in the test); the usual order stays for every other PDF.
+# Also a line that grew "into free space" in a narrow source face (liberty p1 2026-12-11: fitted in Gotham Light
+# Condensed, then the wider Trebuchet re-set ran into the next column): measured again in Trebuchet, it wraps
+if grep -q "UNSUPPORTED FONT\|into free space" "$I/$V-edits.log"; then
+  pg=$(grep "UNSUPPORTED FONT\|into free space" "$I/$V-edits.log" | sed -n 's/.* p\([0-9]*\):.*/\1/p' | sort -u | paste -sd, -)   # those pages only
   # hidden placeholder rows go first: once re-set, the hidden text shares the visible text's font (multichannel p20)
   $PY tools/inplace/text_edit.py hidden "$I/$V-colours.pdf" "$I/$V-hid.pdf" "$J/approved-change-map.md" > /dev/null
   $PY tools/inplace/font_swap.py "$I/$V-hid.pdf" "$I/$V-swapped.pdf" "$pg"; rm -f "$I/$V-hid.pdf"

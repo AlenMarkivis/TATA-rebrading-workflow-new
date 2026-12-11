@@ -4,6 +4,8 @@
 // Usage: node tools/compare.mjs <source extract.json> <output extract.json> <approved-change-map.md> <out.md> [--html layout.json] [--pages 2,3]
 // --pages: partial recheck. Every check still runs; the report keeps only findings on those pages plus document-level ones (page 0).
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readJSON, readChangeMap, pageText, countOf, multisetDiff, seqDiff, nameMap, mdEsc, parsePages } from './lib/common.mjs';
 import { words, numbers } from './lib/pdf.mjs';
 // generic labels the user keeps (auto-rules type KEEP): never an "old product name left"
@@ -21,6 +23,8 @@ for (const x of AUTO.names || []) if (x.client_sheet !== false && !nm.approvedNa
 const offSheet = (AUTO.names || []).filter((x) => x.client_sheet === false).map((x) => x.new);
 const H = htmlI >= 0 ? readJSON(a[htmlI + 1]) : null;
 const PAGES = parsePages(a);
+const BTN = {};
+const btn = (f) => BTN[f] ??= JSON.parse(spawnSync('python', ['-P', '-E', '-W', 'ignore', fileURLToPath(new URL('./inplace/text_edit.py', import.meta.url)), 'button-text', f], { encoding: 'utf8' }).stdout || '{}');
 const R = []; const fail = (sev, check, page, detail) => R.push({ sev, check, page, detail });
 
 // 1. Apply approved rows to the source → expected text
@@ -49,6 +53,12 @@ for (const [ri, r] of approved.entries()) {
   // the source's own extraction glues words whose space is only a gap (pov p6 2026-12-10: "portal,GlobalRapide" for the
   // row ", GlobalRapide"): the row without its spaces
   if (!t.includes(orig) && !t.includes(r.original.replace(/\s+/g, ' ')) && orig.includes(' ') && t.includes(orig.replace(/ /g, ''))) orig = orig.replace(/ /g, '');
+  // words inside a form button's appearance (interactive-ebook-bfsi p11 2026-12-11: the pop-ups' "ensuing") are in no extract:
+  // the row must read in the source's button text and its new words in the output's (text_edit.py button_edit)
+  if (!t.includes(orig) && (btn(S.file)[r.page] || '').includes(r.original)) {
+    if (!(btn(O.file)[r.page] || '').includes(r.proposed)) fail('ERROR', 'button text not changed', r.page, `${r.id}: "${r.proposed}" not in the output's button on page ${r.page}`);
+    continue;
+  }
   if (!t.includes(orig) && !t.includes(r.original.replace(/\s+/g, ' '))) { fail('ERROR', 'change-map row does not match source', r.page, `${r.id}: "${r.original}" not found on page ${r.page}`); continue; }
   // the first whole-word match, as text_edit.py edits (tco p16: "license" -> "licence" is not the "license" in "licenses")
   const sub = (o, n) => {
@@ -87,7 +97,8 @@ for (const op of O.pages) for (const l of op.lines) {
   // the portal gate (portal.mjs) did not report it, so a remark. Rotated too (us-guide-to-mms 2026-12-10: decorative "C"
   // past the bottom edge in the source; the font swap moves it a few pt, hence 10 pt on both axes)
   const srcPg = S.pages.find((p) => p.page === op.page);
-  const asSrc = srcPg && srcPg.lines.some((s) => Math.abs(s.y - l.y) < (l.rot ? 10 : 2) && Math.abs(s.x - l.x) < 10 && (s.text.includes(l.text.trim()) || l.text.includes(s.text.trim())));
+  const bin = (t) => /^[01\s]+$/.test(t);   // a binary-digit texture kept as drawn, grouped into lines differently (mitre p1 2026-12-11)
+  const asSrc = srcPg && srcPg.lines.some((s) => Math.abs(s.y - l.y) < (l.rot ? 10 : 2) && (Math.abs(s.x - l.x) < 10 && (s.text.includes(l.text.trim()) || l.text.includes(s.text.trim())) || bin(l.text) && bin(s.text)));
   if (l.rot) { const [rx0, rx1] = l.rot > 0 ? [l.x - l.size, l.x + l.size * 0.3] : [l.x - l.size * 0.3, l.x + l.size];
     if (rx0 < 2 || rx1 > op.widthPt - 2 || l.y < 2 || l.y > op.heightPt - 2) fail(asSrc ? 'WARN' : 'ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `rotated "${l.text.slice(0, 60)}" at x ${l.x}, y ${l.y}: move it inside the margin`); continue; }
   if (l.x < 2 || x1 > op.widthPt - 2 || top < 2 || bot > op.heightPt - 2) fail(asSrc ? 'WARN' : 'ERROR', 'text at the page edge (portal: MAJOR "Text appears to run off the edge of the page")', op.page, `"${l.text.slice(0, 60)}" x ${l.x}–${x1.toFixed(1)}, baseline y ${l.y} on a ${op.widthPt}×${op.heightPt} pt page: move it inside the margin`);

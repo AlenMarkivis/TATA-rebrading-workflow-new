@@ -82,6 +82,8 @@ def rgb_of(op, nums):
     if op in (b'rg', b'RG', b'sc', b'scn', b'SC', b'SCN') and len(nums) == 3: return [v * 255 for v in nums]
     if op in (b'g', b'G') and len(nums) == 1: return [nums[0] * 255] * 3
     if op in (b'k', b'K') and len(nums) == 4: return list(cmyk_rgb(*(round(v * 255) for v in nums)))
+    # 4 numbers in an ICC / default CMYK space (liberty 2026-12-11: CorelDRAW "/CS26 cs 1 1 1 1 scn" black bands stayed)
+    if op in (b'sc', b'scn', b'SC', b'SCN') and len(nums) == 4: return list(cmyk_rgb(*(round(v * 255) for v in nums)))
     return None
 
 
@@ -325,9 +327,10 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
             stroke = tok in (b'RG', b'G', b'K', b'SC', b'SCN')
             if not stroke: fill_src, fill_raw = rgb, (raw_operands + b' ' + tok if tok in (b'k', b'rg', b'g') else None)
             dst = M.look('fill', rgb)
-            if dst and tok in (b'sc', b'scn', b'SC', b'SCN') and not tok_rgb:
-                r, g, b = (v / 255 for v in hexrgb(dst)); emitted = b'%.4f %.4f %.4f %s' % (r, g, b, tok)
-            elif dst: emitted = op_for(dst, stroke)
+            # mapped colours are written as rg / RG (DeviceRGB), also for an sc/scn in an ICC space: MuPDF's redaction
+            # rewrite moved "/CS15 cs" after "r g b scn" and the colour reset to black (ransomware p4 2026-12-11).
+            # shortcut: a CMYK scn as rg is safe while the stream sets its cs before each scn (CorelDRAW does)
+            if dst: emitted = op_for(dst, stroke)
         if tok in (b'Tj', b'TJ', b"'", b'"') and fill_src is not None:
             # sample the background a little above the baseline, in text space
             on_dark = ctx is not None and ctx.dark_at(mul([1, 0, 0, 1, 0, 0.3 * fs], mul(tm, ctm)))
@@ -337,9 +340,10 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
             hid = on_dark and ctx.hid_at(mul([1, 0, 0, 1, 0, 0.3 * fs], mul(tm, ctm)), fill_src)
             rm = ctx and M.regions and M.region(ctx.pno, ctx.point(mul(tm, ctm)), ctx.bold(fonts, font))
             tdst = rm and (on_dark and M.look('text_dark', fill_src, rm, True) or M.look('text', fill_src, rm, True))
+            by_region = bool(tdst)   # a region the settings set wins over the hidden-text swatch (ransomware p14 2026-12-11)
             if not tdst: tdst = M.look('text_dark' if on_dark and M.maps.get('text_dark') else 'text', fill_src)
             if on_dark and tdst is None and M.maps.get('text_dark'): tdst = M.look('text', fill_src)
-            if hid: tdst = min(SWATCH, key=lambda h: sum((x - y) ** 2 for x, y in zip(hexrgb(h), fill_src)))
+            if hid and not by_region: tdst = min(SWATCH, key=lambda h: sum((x - y) ** 2 for x, y in zip(hexrgb(h), fill_src)))
             if tdst:                 # show text in its text colour, then restore the path colour
                 fdst = None
                 for src, d in M.maps['fill']:
@@ -674,6 +678,26 @@ def recolour(doc, M, bgs, cfg, srcbgs=None):
     return done, left, nf
 
 
+# a hex or plain (no inner parentheses) string shown with the ' operator (next line, then show)
+QUOTE_OP = re.compile(rb'(<[0-9A-Fa-f\s]*>|\((?:[^()\\]|\\.)*\))\s*\'(?=\s|$)')
+
+
+def unquote_text(doc):
+    """The ' text operator as T* + Tj: MuPDF's redaction rewrite turned one into "0 0 TD", which zeroes the leading,
+    so the quote's next lines all fell on one baseline (liberty p1 2026-12-11). Pages and forms, before any edit."""
+    n = 0
+    xs = {c for pg in doc for c in pg.get_contents()} | {x for x in range(1, doc.xref_length())
+                                                         if doc.xref_is_stream(x) and doc.xref_get_key(x, 'Subtype')[1] == '/Form'}
+    for x in xs:
+        st = doc.xref_stream(x) or b''
+        new, k = QUOTE_OP.subn(rb'T* \1 Tj', st)
+        if k: doc.update_stream(x, new); n += k
+    return n
+
+
+assert QUOTE_OP.sub(rb'T* \1 Tj', b"<0044> '\nET") == b"T* <0044> Tj\nET" and QUOTE_OP.sub(rb'T* \1 Tj', b"(a\\)b) '") == b"T* (a\\)b) Tj"
+
+
 def main(src, dst, mapfile):
     cfg = json.load(open(mapfile, encoding='utf-8'))
     M = Mapper(cfg)
@@ -686,6 +710,25 @@ def main(src, dst, mapfile):
     recolour(scratch, Mapper(shapes_only), srcbgs, shapes_only)
     bgs = background(scratch)
     doc = pymupdf.open(src)
+    # a page /DefaultRGB ICC profile colour-manages every DeviceRGB colour written here: Royal rendered (37,57,123)
+    # (liberty 2026-12-11). Palette colours are exact sRGB values, so the default goes
+    for pg in doc:
+        for xr, key in ((pg.xref, 'Resources/ColorSpace/DefaultRGB'), (pg.xref, 'Resources')):
+            if key == 'Resources':
+                t, v = doc.xref_get_key(pg.xref, 'Resources')
+                if t == 'xref' and doc.xref_get_key(int(v.split()[0]), 'ColorSpace/DefaultRGB')[0] != 'null':
+                    doc.xref_set_key(int(v.split()[0]), 'ColorSpace/DefaultRGB', 'null')
+            elif doc.xref_get_key(xr, key)[0] != 'null': doc.xref_set_key(xr, key, 'null')
+        # a page transparency group blending in CMYK round-trips every colour through it (liberty: the same (37,57,123)):
+        # the page blends in RGB, so palette values print as written
+        if doc.xref_get_key(pg.xref, 'Group/CS')[0] not in ('null', 'name') or doc.xref_get_key(pg.xref, 'Group/CS')[1] == '/DeviceCMYK':
+            # a /Group that is its own object is set there: the "Group/CS" path through the reference left PyMuPDF's
+            # "(fitz: replace me!)" as the colour space (managed-sase 2026-12-11, MuPDF "could not parse color space")
+            t, v = doc.xref_get_key(pg.xref, 'Group')
+            if t == 'xref': doc.xref_set_key(int(v.split()[0]), 'CS', '/DeviceRGB')
+            else: doc.xref_set_key(pg.xref, 'Group/CS', '/DeviceRGB')
+    q = unquote_text(doc)
+    if q: print(f"  ' text operator -> T* Tj: {q}")
     done, left, nf = recolour(doc, M, bgs, cfg, srcbgs)
     doc.save(dst, garbage=3, deflate=True)
     print(f'recoloured {doc.page_count} pages, {len(done)} forms in place (+{left} unplaced), {nf} shading colours -> {dst}')

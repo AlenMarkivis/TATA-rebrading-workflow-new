@@ -350,6 +350,21 @@ def snap_tint(col, bg):
     return col
 
 
+def pattern_ink(page, r):
+    """The palette blue nearest the ink a pattern-filled line shows (its box rendered with and without the page's text),
+    or None when the line shows no ink: then it is really hidden text."""
+    import numpy as np
+    bare = pymupdf.open(); bare.insert_pdf(page.parent, from_page=page.number, to_page=page.number); bp = bare[0]
+    bp.add_redact_annot(r); bp.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE, text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    px = lambda pg: (lambda p: np.frombuffer(p.samples, np.uint8).reshape(p.height, p.width, p.n)[..., :3].astype(int))(pg.get_pixmap(dpi=144, clip=r, alpha=False))
+    a, b = px(page), px(bp)
+    ink = a[np.abs(a - b).max(axis=2) > 40]
+    if len(ink) < 20: return None
+    c = ink.mean(axis=0)
+    blues = [p for p in PAL if p not in (0xFFFFFF, 0x717171)]
+    return min(blues, key=lambda p: sum((((p >> s) & 255) - v) ** 2 for s, v in zip((16, 8, 0), c)))
+
+
 def redraw(page, d):
     """A path from get_drawings() drawn again (lines, rectangles, quads, curves)."""
     sh = page.new_shape()
@@ -368,7 +383,9 @@ def symbol(span): return any(k in span['font'].lower() for k in SYMBOL)
 
 
 def foreign(span):
-    """A symbol-font span with a glyph Trebuchet lacks (a '≥' it has is simply re-set)."""
+    """A symbol-font span with a glyph Trebuchet lacks (a '≥' it has is simply re-set). Wingdings / dingbat codes are
+    never the letters they map to (liberty p2 2026-12-11: the Wingdings bullet read 'Ÿ' and was re-set as that letter)."""
+    if any(k in span['font'].lower() for k in ('wingding', 'dingbat')): return True
     return symbol(span) and not all(c['c'].isspace() or treb(span)[2].has_glyph(ord(c['c'])) for c in span['chars'])
 
 
@@ -550,7 +567,12 @@ def hidden_runs(page):
 
 def swap_page(page):
     hid = hidden_runs(page)
-    clip_text =bool(re.search(rb'(?<![\d.])[4-7]\s+Tr(?![A-Za-z])', page.read_contents()))
+    cs = page.read_contents()
+    clip_text = bool(re.search(rb'(?<![\d.])[4-7]\s+Tr(?![A-Za-z])', cs))
+    # text filled with a pattern ("/P2 scn": gradient headings, managed-sase p1-p3 2026-12-11) reads alpha 0 to MuPDF and was
+    # re-set as hidden text: the headings vanished. A line that reads alpha 0 but shows ink is re-set in the palette blue
+    # nearest its rendered ink (Trebuchet cannot be filled with the gradient)
+    pattern_text = bool(re.search(rb'/[^\s/\[\]()<>]+\s+scn\b', cs))
     shapes = [d['rect'] for d in page.get_drawings() if d['rect'].get_area() < 0.25 * page.rect.get_area()]
     todo, strips, frags, vert, slant = [], [], [], [], []
     raw = page.get_text('rawdict')['blocks']
@@ -723,14 +745,28 @@ def swap_page(page):
             d = np.abs(a[max(0, y0):y1, max(0, x0):x1] - b[max(0, y0):y1, max(0, x0):x1])
             return d.size and d.max() > 24
         hidden |= {id(ln) for ln in cand if not shows(ln)}
+    # a field of binary digits ("1 0 1 1 0", 20+ lines) is a texture drawn with a blend mode (mitre p1 2026-12-11: re-set,
+    # it lost the blend and came out opaque white over the photo): kept as the source draws it
+    bits = lambda l: re.fullmatch(r'[01\s]+', ''.join(c['c'] for s in l['spans'] for c in s['chars'])) is not None
+    texture = sum(bits(l) for _, _, l in joined) >= 20
     for lines, i, ln in joined:
+        if texture and bits(ln): continue
         if all(keep(s) or all(c['c'].isspace() for c in s['chars']) for s in ln['spans']): continue   # a Calibri space alone is no reason
         if any(s['font'] in BAD_T3 for s in ln['spans'] if s['chars']): continue   # part in a kept font: the whole line stays (air-asia p7 "TAking it A Step" + "Further")
         if any(foreign(s) for s in ln['spans'] if s['chars']):
-            continue   # shortcut: lines mixing a symbol font are left as they are; split them when a PDF has one
+            # the symbol glyphs (a Wingdings bullet) stay where they are; the line's words are re-set around them
+            # (liberty p2 2026-12-11: bullet lines were left in Gotham)
+            rest = [s for s in ln['spans'] if not (s['chars'] and foreign(s))]
+            if not any(''.join(c['c'] for c in s['chars']).strip() for s in rest): continue
+            ln = dict(ln, spans=rest)
         # text used as a clipping path (render mode 4-7: the letters are a window onto a picture, juniper p1 2026-12-09:
         # the cover's title and award line are white picture seen through SofiaPro glyphs) is not live text to re-set:
         # taking the glyphs out closed the window and the words vanished from the page
+        # span by span: a gradient run-in label shares its line with plain text (managed-sase p2 "Day 0 (Assess):")
+        if pattern_text and not any(type3(s) for s in ln['spans']):
+            for s in ln['spans']:
+                if s['chars'] and s.get('alpha') == 0 and (ink_col := pattern_ink(page, pymupdf.Rect(s['bbox']))) is not None:
+                    s['alpha'], s['color'] = 255, ink_col
         if clip_text and all(s.get('alpha') == 0 for s in ln['spans'] if s['chars']) and not any(type3(s) for s in ln['spans']): continue
         # text across the page edge is a print slug (e-book p13/p14 2026-12-09: a stray "B0BC25" colour code split over the
         # spread): kept exactly as the source draws it; check-pdf / compare report it as in the source

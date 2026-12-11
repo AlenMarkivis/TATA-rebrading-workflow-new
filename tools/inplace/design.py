@@ -2094,6 +2094,12 @@ def white_buttons(doc, areas):
         near = area + (-1, -1, 1, 1)
         fills = [d for d in page.get_drawings() if d.get('fill') and d['rect'] in near and d['rect'].get_area() >= 0.3 * area.get_area()]
         tile = max(fills, key=lambda d: (d['rect'].get_area(), d['seqno']), default=None)   # the button/tile shape itself
+        if not tile:   # link area much larger than the button (SSE datasheet p3): the filled shape under the label is the button
+            labels = [pymupdf.Rect(sp['bbox']) for sp in live_spans(page, near)]
+            tile = max((d for d in page.get_drawings() if d.get('fill') and d['rect'] in near and d['rect'].get_area() > 0
+                        and any((lb & d['rect']).get_area() >= 0.8 * lb.get_area() > 0 for lb in labels)),
+                       key=lambda d: (d['rect'].get_area(), d['seqno']), default=None)
+            if tile: near = tile['rect'] + (-1, -1, 1, 1)   # only the button: band text inside the link area stays as it is
         if tile and min(tile['fill']) >= 0.97 or not tile and white_pixels(shots[pno], area, band):
             print(f'  p{pno} white button {box}: already white'); continue
         cover = [] if tile else [(r.get_area(), x, r) for x in [im[0] for im in page.get_images(full=True)] for r in page.get_image_rects(x)
@@ -2103,10 +2109,7 @@ def white_buttons(doc, areas):
             if lab:     # wording given (design.json or the Look step): a vector tile with real text
                 sh = page.new_shape(); sh.draw_rect(ext + (-1.5, -1.5, 1.5, 1.5)); sh.finish(fill=bandf, color=None)
                 sh.draw_rect(ext, radius=0.12); sh.finish(fill=(1, 1, 1), color=None); sh.commit()
-                font = pymupdf.Font(fontfile='C:/Windows/Fonts/trebucbd.ttf')
-                fs = min(0.42 * ext.height, 0.8 * ext.width / font.text_length(lab[0], 1))
-                page.insert_text((ext.x0 + (ext.width - font.text_length(lab[0], fs)) / 2, (ext.y0 + ext.y1) / 2 + 0.35 * fs), lab[0], fontsize=fs,
-                                 fontname='TrebucBd', fontfile='C:/Windows/Fonts/trebucbd.ttf', color=ROYAL_RGB)
+                royal_label(page, ext, lab[0])
                 print(f'  p{pno} white button {box}: vector white tile, text "{lab[0]}" (picture below untouched)')
             elif spans := live_spans(page, near):   # live label over picture pixels (kaleyra-ai p4): vector tile, same text in Royal
                 sh = page.new_shape(); sh.draw_rect(ext + (-1.5, -1.5, 1.5, 1.5)); sh.finish(fill=bandf, color=None)
@@ -2126,7 +2129,7 @@ def white_buttons(doc, areas):
             col = '#%02X%02X%02X' % tuple(round(c * 255) for c in tile['fill'])
             spans = live_spans(page, near)
             if not spans:   # label is not live text (an image or outlines over the tile, GPU p4): render, knock, place on top
-                shot = page.get_pixmap(clip=near, dpi=300, alpha=False)
+                shot = shot_without_text(doc, pno, near)
                 res = knock_white(np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, 3).astype(np.float32), band)
                 if res is not None:
                     page.insert_image(near, pixmap=pymupdf.Pixmap(pymupdf.csRGB, shot.width, shot.height, res.round().clip(0, 255).astype(np.uint8).tobytes(), False))
@@ -2136,9 +2139,28 @@ def white_buttons(doc, areas):
         else: print(f'  p{pno} white button {box}: nothing found')
 
 
+def shot_without_text(doc, pno, clip):
+    """300 dpi render of clip without its live text (ransomware p14 2026-12-11: an e-mail hidden under the outlined
+    label was baked into the knocked button picture as dark ink). The text itself stays on the page, under the picture."""
+    tmp = pymupdf.open(); tmp.insert_pdf(doc, from_page=pno - 1, to_page=pno - 1); pg = tmp[0]
+    pg.add_redact_annot(clip, fill=False)
+    pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE, text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    return pg.get_pixmap(clip=clip, dpi=300, alpha=False)
+
+
+def royal_label(page, ext, text):
+    """The button wording in Trebuchet Bold Royal, centred in ext."""
+    font = pymupdf.Font(fontfile='C:/Windows/Fonts/trebucbd.ttf')
+    fs = min(0.42 * ext.height, 0.8 * ext.width / font.text_length(text, 1))
+    page.insert_text((ext.x0 + (ext.width - font.text_length(text, fs)) / 2, (ext.y0 + ext.y1) / 2 + 0.35 * fs), text, fontsize=fs,
+                     fontname='TrebucBd', fontfile='C:/Windows/Fonts/trebucbd.ttf', color=ROYAL_RGB)
+
+
 def live_spans(page, near):
+    # an e-mail or web address is no button label (ransomware p14 2026-12-11: an address hidden under the button's
+    # outline strokes was redrawn in Royal over "Contact us")
     return [sp for bl in page.get_text('dict', clip=near)['blocks'] for ln in bl.get('lines', []) for sp in ln['spans']
-            if sp['text'].strip() and pymupdf.Rect(sp['bbox']) in near + (-2, -2, 2, 2)]
+            if sp['text'].strip() and pymupdf.Rect(sp['bbox']) in near + (-2, -2, 2, 2) and not re.search(r'@|https?://|www\.', sp['text'])]
 
 
 def relabel_royal(page, spans):
@@ -2771,6 +2793,12 @@ def cmd_apply(src, dst, spec):
         for x in art_by_key(doc, key): print(f'  image {key}: {hue_shift(doc, x)} teal pixels -> Cobalt')
     for page in doc:
         p = page.number + 1
+        link_matches = [str(x).casefold() for x in cfg.get('remove_link_matches', [])]
+        for link in list(page.get_links()):
+            target = ' '.join(str(link.get(k, '') or '') for k in ('uri', 'file', 'name', 'nameddest')).casefold()
+            if link_matches and any(x in target for x in link_matches):
+                page.delete_link(link)
+                print(f"  p{p} removed unportable link matching {next(x for x in link_matches if x in target)}")
         # after insert_link get_links() is stale (xref 0) until reload: trim_links then wiped the new link (fraud-prevention p2)
         if cfg.get('dedupe_links'): dedupe_links(page); page = doc.reload_page(page)
         if cfg.get('trim_links'): trim_links(page)
