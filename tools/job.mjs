@@ -230,6 +230,14 @@ async function intake(pdf, opts) {
 
 // ---------- checks on the final (assembled) PDF
 // pages rebuilt in HTML: only the ones the user ordered (--redesign) while the automatic rebuild is off (CFG.htmlRebuild)
+// a rebuilt page with no text and no picture lost its content: stop (5g-roaming 2026-12-14: the patcher's page generator
+// could not run, the page stayed an empty stub, and an image-only source gave the content gate no text to miss)
+async function emptyT2(J, pages) {
+  const r = await py('-c', 'import sys, pymupdf as f\nd = f.open(sys.argv[1])\nprint(",".join(str(n) for n in map(int, sys.argv[2].split(","))'
+    + ' if not d[n-1].get_text().strip() and not d[n-1].get_images()))', path.join(J, '03-build/t2.pdf'), String(pages));
+  const empty = r.out.trim();
+  if (r.code || empty) throw Object.assign(new Error(r.code ? `T2 page check failed: ${r.err.slice(-200)}` : `HTML rebuild left page(s) ${empty} empty (no text, no picture)`), { escalate: true });
+}
 const t2Pages = (job) => job.meta.pages.filter((p) => p.tier === 'T2' && (CFG.htmlRebuild || (job.meta.redesign || []).includes(p.page))).map((p) => p.page);
 async function finalPdf(job, v) {
   const inplace = path.join(job.dir, `02-inplace/${v}.pdf`);
@@ -391,8 +399,9 @@ async function runJob(job) {
     if (t2Pages(job).length) await stage(job, 't2', async () => {
       const pages = t2Pages(job).join(',');
       let r = await py('tools/t2.py', J, pages); log(job, r.out.trim().split('\n').pop() || r.err.slice(-200));
-      if (!solo) await agent(job, 'patcher', `T2 pages: ${pages}. Rebuild command: python -P -E tools/t2.py ${R} ${pages}. Any added live text must use Trebuchet MS: check-pdf rejects other fonts. Preserve an existing heading image overlay and its single searchable Trebuchet text layer when they already render correctly.`, { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
+      if (!solo) await agent(job, 'patcher', `T2 pages: ${pages}. Rebuild command: python -P -E tools/t2.py ${R} ${pages}. Any added live text must use Trebuchet MS: check-pdf rejects other fonts. Preserve an existing heading image overlay and its single searchable Trebuchet text layer when they already render correctly. Only tools/t2.py and python -c can run here: write the page into auto-config.json yourself (Edit/Write), not through a generator script.`, { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
       if (!fs.existsSync(path.join(J, '03-build/t2.pdf'))) throw Object.assign(new Error('T2 build produced no PDF'), { escalate: true });
+      await emptyT2(J, pages);
     });
     // the builder decides, the script builds (2026-12-08: 64 of 77 builder calls ran out of turns or tokens running
     // builds inside the call). It only edits the settings files; one build follows here. Opus, not Sonnet: there is one
@@ -523,9 +532,10 @@ ${task}`, { model: serious ? 'design' : 'opus', tools: ['Read', 'Edit', 'Write',
         const all = t2Pages(job).join(',');
         const r = await py('tools/t2.py', J, all); log(job, r.out.trim().split('\n').pop() || r.err.slice(-200));
         const list = stuck.map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what} (where: ${f.where})`).join('\n');
-        await agent(job, 'patcher', `T2 pages: ${all}. Rebuild command: python -P -E tools/t2.py ${R} ${all}\nPage(s) ${pages.join(', ')} are rebuilt because QA found problems no in-place setting can fix. The rebuild must clear them:\n${list}`,
+        await agent(job, 'patcher', `T2 pages: ${all}. Rebuild command: python -P -E tools/t2.py ${R} ${all}\nPage(s) ${pages.join(', ')} are rebuilt because QA found problems no in-place setting can fix. The rebuild must clear them:\n${list}\nOnly tools/t2.py and python -c can run here: write the page into auto-config.json yourself (Edit/Write), not through a generator script.`,
           { model: 'sonnet', tools: ['Read', 'Edit', 'Write', `Bash(python -P -E tools/t2.py *)`, 'Bash(python -P -E -c *)'], turns: 20 });
         if (!fs.existsSync(path.join(J, '03-build/t2.pdf'))) throw Object.assign(new Error('HTML rebuild produced no PDF'), { escalate: true });
+        await emptyT2(J, all);
         job.meta.stages.t2 = { done: true, seconds: 0, result: null }; save(job);   // from here the final file is the merged one
         await check(job, job.meta.version);
         if (!takeQcRun(job, 'recheck')) return 'limit';
@@ -812,7 +822,7 @@ else if (cmd === 'run') {
     // intake, proofread or advisor call (SYSTEM-PLAN step 3)
     // --continue (user 2026-12-08): an escalated job, or one delivered with design remarks, goes on from its plan and its
     // fixed settings files, as a re-answer
-    if (!opts.fresh && opts.cont && ['escalated', 'delivered'].includes(j.meta.state)) {
+    if (!opts.fresh && opts.cont && ['escalated', 'delivered', 'needs_manual'].includes(j.meta.state)) {
       const planF = path.join(j.dir, '05-qa/JOB-PLAN.json'), p = readJ(planF, null);
       if (p?.design_before_look) { delete p.design_before_look; writeJ(planF, p); }   // the settings as fixed now are the baseline
       j.meta.state = 'needs_answer'; j.meta.answers_sha = null;

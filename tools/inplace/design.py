@@ -25,6 +25,7 @@ design.json:
    "tile_to_band": [[page, [x0,y0,x1,y1]]],      # D1: azure social-icon tiles whose first path starts in the area are painted
                                                  #   in the band's own Royal->Cobalt gradient colour (white glyph stays). Chromium
                                                  #   exports only (blocks `q .24 .. cm`, band gradient stops 0.4286 over 833 pt)
+   "blue_patterns": [[page, ["P842"]]],           # these gradient patterns of the page (any colour, greys too) -> Royal..Cobalt by lightness
    "pattern_colours": {"#00AAFF": "#144CA7"},    # axial/radial gradient patterns (PatternType 2, e.g. Chromium CSS
                                                  #   gradients): function end colours (/C0 /C1) and 8-bit RGB samples that match -> new colour
    "dedupe_links": true,
@@ -2640,6 +2641,44 @@ def shading_stops(doc, items):
         print(f'  p{pg} op {op}: {n} gradient stop(s) recoloured')
 
 
+def blue_lightness(rgb, lo, hi):
+    """An RGB colour (0..1) -> the blue between lo and hi (0..1 RGB) at its lightness, as warm_gradients does."""
+    import colorsys
+    t = min(1, max(0, (colorsys.rgb_to_hls(*rgb)[1] - 0.2) / 0.5))
+    return [a + (b - a) * t for a, b in zip(lo, hi)]
+
+
+assert [round(v, 3) for v in blue_lightness([0.3, 0.3, 0.3], [0, 0, 0], [1, 1, 1])] == [0.2] * 3
+
+
+def blue_patterns(doc, items, ends):
+    """[[page, ["P842", ...]]]: the named gradient patterns of the page's resources go blue, every colour (greys too) by
+    its lightness between the two ends (mmx p9 2026-12-14: dark grey icon discs, user "make them blue"). Function
+    type 2 ends and 8-bit RGB sampled tables; other function types are reported."""
+    lo, hi = ([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in (ends[0], ends[-1]))
+    for pg, names in items:
+        page = doc[pg - 1]
+        for nm in names:
+            t, v = doc.xref_get_key(page.xref, f'Resources/Pattern/{nm}')
+            if t != 'xref': print(f'  p{pg} pattern {nm}: not found'); continue
+            todo, seen, n = [int(v.split()[0])], set(), 0
+            while todo:
+                x = todo.pop()
+                if x in seen: continue
+                seen.add(x); ob = doc.xref_object(x)
+                todo += [int(r) for r in re.findall(r'(\d+) 0 R', ob)]
+                ft = doc.xref_get_key(x, 'FunctionType')[1]
+                if ft == '2':
+                    o2 = re.sub(r'(/C[01])\s*\[([^\]]*)\]', lambda m: m.group(1) + ' [ ' + ' '.join('%.4f' % q for q in blue_lightness(
+                        [float(q) for q in m.group(2).split()], lo, hi)) + ' ]' if len(m.group(2).split()) == 3 else m.group(0), ob)
+                    if o2 != ob: doc.update_object(x, o2); n += 1
+                elif ft == '0' and doc.xref_get_key(x, 'BitsPerSample')[1] == '8' and len(doc.xref_get_key(x, 'Range')[1].strip('[] ').split()) == 6:
+                    st = doc.xref_stream(x)
+                    doc.update_stream(x, bytes(round(c * 255) for k in range(0, len(st) - 2, 3) for c in blue_lightness([q / 255 for q in st[k:k + 3]], lo, hi))); n += 1
+                elif ft not in ('null', '3'): print(f'  p{pg} pattern {nm}: function xref {x} type {ft} not recoloured')
+            print(f'  p{pg} pattern {nm}: {n} function(s) -> blue')
+
+
 def cmd_apply(src, dst, spec):
     cfg = json.load(open(spec, encoding='utf-8'))
     # pale tints the colour map makes white are white in gradient patterns too: a pale wash kept behind body text
@@ -2699,6 +2738,7 @@ def cmd_apply(src, dst, spec):
             o2 = re.sub(r'(/C[01])\s*\[([^\]]*)\]', warm_sub, ob)
             if o2 != ob: doc.update_object(x, o2); n += 1
         print(f'  warm gradients -> blue: {n} objects')
+    blue_patterns(doc, cfg.get('blue_patterns', []), cfg.get('warm_gradients') or ['#003080', '#144CA7'])
     for old, new in cfg.get('pattern_colours', {}).items():
         a, b = [[c / 255 for c in pymupdf.sRGB_to_rgb(int(h[1:], 16))] if False else [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in (old, new)]
         n = 0
@@ -2930,8 +2970,63 @@ def cmd_apply(src, dst, spec):
         doc[pg - 1].draw_rect(r, color=col,
                               width=opt.get('width', 0.75),
                               radius=opt.get('radius', 8) / min(r.width, r.height))
+    picture_text(doc, cfg.get('picture_text', []))
     doc.save(dst, garbage=3, deflate=True)
     print('design ->', dst)
+
+
+def wipe_light_text(a, delta=40, grow=2):
+    """a: HxWx3 float pixels of a strip with light text on a darker background. The text pixels (lighter by `delta` than
+    the row's background, read in the strip's left and right margins, grown by `grow` px for anti-aliasing) are filled
+    along each row from the nearest background pixels on either side, so gradients and art between the words stay.
+    The margins, not the whole row: a heading row is mostly letters (p2 heading left traces of the old crossbars)."""
+    lum = a @ np.array([0.299, 0.587, 0.114])
+    e = max(4, a.shape[1] // 60)
+    m = lum > np.median(np.hstack([lum[:, :e], lum[:, -e:]]), axis=1, keepdims=True) + delta
+    for _ in range(grow):
+        m = m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)
+    out = a.copy(); xs = np.arange(a.shape[1])
+    for y in range(a.shape[0]):
+        k = ~m[y]
+        if m[y].any() and k.sum() >= 2:
+            for c in range(3): out[y, m[y], c] = np.interp(xs[m[y]], xs[k], a[y, k, c])
+    return out
+
+
+def wipe_selftest():
+    a = np.full((10, 40, 3), 30.0); a[:, :, 2] = np.linspace(60, 120, 40); a[3:7, 10:20] = 255   # white bar on a gradient
+    out = wipe_light_text(a, grow=1)
+    assert out.max() < 130 and abs(out[5, 15, 2] - np.linspace(60, 120, 40)[15]) < 8, out[5, 15]
+    a[4, 6:36] = 255   # a row that is mostly letters (heading crossbar) is still wiped
+    assert wipe_light_text(a, grow=1)[4, 20].max() < 130
+
+
+def picture_text(doc, items):
+    """Wording that is pixels of a flat page picture (RoamPulse brochure 2026-12-14: every page one JPEG, user: "dont
+    change image only text"). The picture is never edited: for each `wipe` box a copy of that strip with its light text
+    wiped out (wipe_light_text) is placed on top, then `rects` (a badge) and the new `lines` as live Trebuchet text.
+      {"page": 1, "wipe": [[x0,y0,x1,y1]], "rects": [{"box": [...], "fill": "#00AAFF", "radius": 0.2}],
+       "lines": [{"text": "...", "x": 37, "y": 576, "size": 11, "bold": false, "color": "#FFFFFF"}],
+       "links": [{"box": [...], "uri": "https://..."}]}
+    shortcut: light text on a darker ground only; dark text on a light ground needs the opposite mask."""
+    for it in items:
+        page = doc[it['page'] - 1]
+        for box in it.get('wipe', []):
+            r = pymupdf.Rect(box); shot = page.get_pixmap(clip=r, dpi=300, alpha=False)
+            a = np.frombuffer(shot.samples, np.uint8).reshape(shot.height, shot.width, 3).astype(np.float64)
+            out = wipe_light_text(a).round().clip(0, 255).astype(np.uint8)
+            page.insert_image(r, pixmap=pymupdf.Pixmap(pymupdf.csRGB, shot.width, shot.height, out.tobytes(), False))
+        for rc in it.get('rects', []):
+            r = pymupdf.Rect(rc['box']); col = tuple(int(rc['fill'][i:i + 2], 16) / 255 for i in (1, 3, 5))
+            page.draw_rect(r, color=None, fill=col, radius=rc.get('radius'))
+        for ln in it.get('lines', []):
+            b = ln.get('bold', False); col = ln.get('color', '#FFFFFF')
+            page.insert_text((ln['x'], ln['y']), ln['text'], fontsize=ln['size'], fontname='TrebPB' if b else 'TrebPR',
+                             fontfile='C:/Windows/Fonts/' + ('trebucbd.ttf' if b else 'trebuc.ttf'),
+                             color=tuple(int(col[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        for lk in it.get('links', []):
+            page.insert_link({'kind': pymupdf.LINK_URI, 'from': pymupdf.Rect(lk['box']), 'uri': lk['uri']})
+        print(f"  p{it['page']} picture text: {len(it.get('wipe', []))} strips wiped, {len(it.get('lines', []))} lines set")
 
 
 def _light(hexcol):

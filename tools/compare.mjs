@@ -53,6 +53,9 @@ for (const [ri, r] of approved.entries()) {
   // the source's own extraction glues words whose space is only a gap (pov p6 2026-12-10: "portal,GlobalRapide" for the
   // row ", GlobalRapide"): the row without its spaces
   if (!t.includes(orig) && !t.includes(r.original.replace(/\s+/g, ' ')) && orig.includes(' ') && t.includes(orig.replace(/ /g, ''))) orig = orig.replace(/ /g, '');
+  // a trademark typed as letters is its own word in the source's extraction ("IZO TM", "MOVE TM API Library"; text_edit.py
+  // reads "IZOTM"): the row with that space (digital-disruption p2 2026-12-14)
+  if (!t.includes(orig) && t.includes(orig.replace(/(\w)TM\b/g, '$1 TM'))) orig = orig.replace(/(\w)TM\b/g, '$1 TM');
   // words inside a form button's appearance (interactive-ebook-bfsi p11 2026-12-11: the pop-ups' "ensuing") are in no extract:
   // the row must read in the source's button text and its new words in the output's (text_edit.py button_edit)
   if (!t.includes(orig) && (btn(S.file)[r.page] || '').includes(r.original)) {
@@ -176,7 +179,14 @@ for (const pg of S.pages) {
   const ew = words(expected[pg.page] || ''), ow = words(outTxt[pg.page] || '');
   const d = joinSpacedLetters(joinSplitNumbers(multisetDiff(ew, ow)));
   // capitals are the source's (an all-caps line keeps its edit in caps): a word missing in one case and extra in another is the same word
-  for (const w of [...d.missing]) { const i = d.extra.findIndex((x) => x.toLowerCase() === w.toLowerCase()); if (i >= 0) { d.extra.splice(i, 1); d.missing.splice(d.missing.indexOf(w), 1); } }
+  // a source word broken at a line end ("lev-eraging") that the re-wrap joined ("leveraging", text_edit join_line) is the same word
+  const unbreak = (w) => w.toLowerCase().replace(/(\p{L})[-‐](\p{L})/gu, '$1$2');
+  for (const w of [...d.missing]) { const i = d.extra.findIndex((x) => x.toLowerCase() === w.toLowerCase() || unbreak(x) === unbreak(w)); if (i >= 0) { d.extra.splice(i, 1); d.missing.splice(d.missing.indexOf(w), 1); } }
+  // ... or broken at a column end that the output's reading order no longer joins ("availa-" / "bility", ilm p13)
+  for (const w of [...d.missing]) {
+    const h = /^(.+[-‐])(\p{L}.*)$/u.exec(w), a = h && d.extra.indexOf(h[1]), b = h && d.extra.indexOf(h[2]);
+    if (h && a >= 0 && b >= 0) { d.extra.splice(Math.max(a, b), 1); d.extra.splice(Math.min(a, b), 1); d.missing.splice(d.missing.indexOf(w), 1); }
+  }
   // text on a curve (one rotated glyph per item, vno p3/p4 2026-12-09: "audio ot sn" vs "i t aud os no") splits into words by
   // glyph gaps, which change with Trebuchet's widths: the very same letters on both sides are a re-split, not lost text
   // letters and digits only: a glued source word keeps its comma ("countries,serving"), the split words do not (pov p8 2026-12-10)
@@ -288,6 +298,8 @@ for (const [p, t] of allOut) {
       if (cw.length === mw.length && mw.every((w, i) => w === cw[i] || w === w.toUpperCase())) continue;
       const spacingDiff = m[0].toLowerCase() !== core.toLowerCase();               // hyphen/space variant
       const brandedCaseDiff = /Tata Communications\s+$/.test(t.slice(Math.max(0, m.index - 22), m.index)); // wrong caps after the brand
+      // already in the source (roaming flyer p1 2026-12-14: two separate labels "…Signalling security" + "DSX" read as one name)
+      if (countOf(t, m[0]) <= countOf(sourceTxt[p] || '', m[0])) continue;
       if (spacingDiff || brandedCaseDiff) fail('ERROR', 'K1 approved name misspelt', +p, `"${m[0]}" → must be "${core}"`);
     }
   }

@@ -17,7 +17,7 @@ In-place settings reference: `.claude/skills/rebrand-inplace/SKILL.md` § Step 2
 ```
 node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4]   # whole pipeline, batch scheduling included
     [--fresh]          # start these jobs again from intake (the only way to reset a job)
-    [--continue]       # an escalated or delivered job goes on from its plan + fixed settings files (rebuild from v2, no intake/proofread/Look)
+    [--continue]       # an escalated, needs_manual or delivered job goes on from its plan + fixed settings files (rebuild from v2, no intake/proofread/Look)
     [--scripts-only]   # scripts trial: no agent call, 0 tokens, nothing written to output/
 node tools/job.mjs status                                                     # jobs/STATUS.md: state, outcomes, tokens, time
 node tools/job.mjs learn <job...>      # what was changed after the system's build (build in jobs/ vs the file in output/), 0 tokens

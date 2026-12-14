@@ -32,7 +32,8 @@ def treb(span):
     return _F[stem]
 
 
-READABLE = set(map(chr, range(32, 127))) | set('’‘“”–—•…®™©°€£₹·×  \r\n\t')   # \r: line-end codes in ToUnicode (grofers p2, isansys p8 2026-12-09)
+READABLE = set(map(chr, range(32, 127))) | set('’‘“”–—•…®™©°€£₹·×  \r\n\t²³¹±−‑')   # \r: line-end codes in ToUnicode (grofers p2, isansys p8 2026-12-09)
+# ²: "5–10 km²" read as an icon, its line dropped (smart-metering p5 2026-12-14); accented letters stay out (from-contact badges "åê")
 
 
 def type3(span): return span['font'].startswith('Type3')
@@ -193,10 +194,12 @@ def weigh(page, spans, full=True):
     rgb = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)[..., :3]
     a = rgb.astype(np.int32) @ np.array([299, 587, 114]) // 1000
     log = [(t, pymupdf.Rect(b)) for t, b in page.get_bboxlog()]
-    def covered(r):   # its outline is painted over later by a picture or shading
+    def covered(r, kinds=('fill-image', 'fill-shade')):   # its outline is painted over later by a picture or shading
         own = [i for i, (t, b) in enumerate(log) if 'path' in t and not b.is_empty and b in r + (-2, -2, 2, 2)]
-        return bool(own) and any(t in ('fill-image', 'fill-shade') and r in b for t, b in log[max(own) + 1:])
+        return bool(own) and any(t in kinds and r in b and b.get_area() < 0.25 * page.rect.get_area() for t, b in log[max(own) + 1:])
     fills = [(pymupdf.Rect(d['rect']), d['fill']) for d in page.get_drawings() if d.get('fill') and d.get('fill_opacity', 1) > 0]
+    tiles = [b + (-1, -1, 1, 1) for t, b in log if t == 'fill-path' and 0.8 < b.width / max(b.height, 1e-3) < 1.25 and b.width < 0.05 * page.rect.width]
+    links = [pymupdf.Rect(k['from']) for k in page.get_links()]
     for sp in spans:
         x0, y0, x1, y1 = (int(v * z) for v in sp['bbox'])
         # its own outline copy painted in the background colour (air-asia p7 2026-12-09: a white "Dinesh, Lead - ..." line
@@ -211,7 +214,11 @@ def weigh(page, spans, full=True):
         if c.size == 0: sp['_bold'] = False; continue
         # covered in the source and no ink shows (banca-widiba p11 2026-12-08: a footer line under the band showed
         # once re-set on top): redrawn invisible, its text kept for extraction. Both tests: a same-colour line is not hidden
-        if full and np.abs(c - np.median(c)).max() <= 12 and covered(pymupdf.Rect(sp['bbox'])):
+        # a social icon's hidden label (smart-metering p8 2026-12-14: "INS" / "LIN" on linked square tiles; the white icon was
+        # taken for the words' outline copy, removed, and the letters set on the tile): kept as drawn, like an icon
+        if full and len(''.join(c['c'] for c in sp['chars']).strip()) <= 4 and any(r in t for t in tiles) and any(r.intersects(k) for k in links):
+            sp['_icon'] = sp['_label'] = True; continue
+        if full and np.abs(c - np.median(c)).max() <= 12 and covered(r):
             sp['_bold'] = False; sp['alpha'] = 0; sp['color'] = 0xFFFFFF; continue
         m = (np.abs(c - np.median(c)) > 80)
         per = np.abs(np.diff(m.astype(np.int8), axis=0)).sum() + np.abs(np.diff(m.astype(np.int8), axis=1)).sum()
@@ -470,8 +477,8 @@ SUB = str.maketrans({'‑': '-', '‐': '-'})
 def wlen(w): return sum(glyph_font(s, ch.translate(SUB))[2].text_length(ch.translate(SUB), s['size']) for ch, _, s in w)
 
 
-def plan_line(line, how):
-    """[(x, word)] new start of every word."""
+def plan_line(line, how, boxes=()):
+    """[(x, word)] new start of every word. boxes: small shapes on the page (figure boxes)."""
     ws, pre = words_of(line)
     if not ws: return []
     size = max(s['size'] for s in line['spans'])
@@ -482,8 +489,11 @@ def plan_line(line, how):
     # stops being white (a label box in a heading, carpet-bombing p1 2026-12-11: "DDOS ATTACKS" slid off its box)
     col = lambda k: ws[k][0][2].get('color')
     parts, cur = [], [0]
+    # a figure in its own drawn box ("[900+ TB] of data", connected-vehicles p5 2026-12-14): the box stays, Trebuchet runs
+    # shorter, so the words after it slid into the box: the boxed word and the word after it keep their source start
+    box = lambda k: next((i for i, b in enumerate(boxes) if b.contains(pymupdf.Point(ws[k][0][1][0] + 1, ws[k][0][1][1] - 2))), None)
     for k in range(1, len(ws)):
-        if pre[k] > 1.5 * size or (size >= 14 and col(k) != col(k - 1) and 0xFFFFFF in (col(k), col(k - 1))): parts.append(cur); cur = [k]
+        if pre[k] > 1.5 * size or (boxes and box(k) != box(k - 1)) or (size >= 14 and col(k) != col(k - 1) and 0xFFFFFF in (col(k), col(k - 1))): parts.append(cur); cur = [k]
         else: cur.append(k)
     parts.append(cur)
     if len(parts) > 1: how = 'left'
@@ -642,6 +652,8 @@ def swap_page(page):
     bold_words(page, raw)
     variable_weights(page, raw)
     t3boxes = outline_boxes(raw)   # before icon spans are dropped from the lines below
+    for sp in (sp for b in raw for l in b.get('lines', []) for sp in l['spans'] if sp.get('_label')):   # its icon stays (not in
+        sp.update(_icon=False, _bold=False, alpha=0, color=0xFFFFFF)   # t3boxes); its words are set again, invisible, for extraction
     for b in raw:
         lines = [l for l in b.get('lines', []) if l['spans'] and any(s['chars'] for s in l['spans'])]
         # icon glyphs of a Type3 line stay where they are: the line is planned without them (their gap is kept)
@@ -660,16 +672,36 @@ def swap_page(page):
                   and not any(keep(sp) or foreign(sp) or type3(sp) for sp in ln['spans'] if sp['chars'])]
     # one visual line split over blocks (an earlier text edit redrew its tail): join it, or the swapped head
     # shrinks and leaves a gap before the tail (whitepaper p5 "backbone,      Core Connectivity")
+    # a raised mark the extractor reads as a line of its own (safepass p1 2026-12-14: "SafePass" + raised "TM" + " 3.0";
+    # the re-set words closed up and " 3.0" ran into the TM left in place): it joins its host line in x order, so the
+    # mark is laid out with the word before it (draw_word keeps its raised baseline)
+    txt = lambda ln: ''.join(c['c'] for s in ln['spans'] for c in s['chars']).strip()
+    for f in [f for f in frags if txt(f[2]) in ('TM', '™', '®', 'SM', '℠')]:
+        m = f[2]; ms = m['spans'][0]; mx = m['bbox'][0]
+        host = next((h[2] for h in frags if h is not f and txt(h[2]) not in ('TM', '™', '®', 'SM', '℠')
+                     and ms['size'] < 0.6 * h[2]['spans'][0]['size']
+                     and 0 < h[2]['spans'][0]['origin'][1] - ms['origin'][1] < h[2]['spans'][0]['size']
+                     and h[2]['bbox'][0] < mx < h[2]['bbox'][2] + h[2]['spans'][0]['size']), None)
+        if not host: continue
+        before, after = [], []
+        for s in host['spans']:
+            a = [c for c in s['chars'] if c['origin'][0] < mx]; b = [c for c in s['chars'] if c['origin'][0] >= mx]
+            if a: before.append(dict(s, chars=a) if b else s)
+            if b: after.append(dict(s, chars=b, origin=b[0]['origin']) if a else s)
+        host['spans'] = before + m['spans'] + after
+        host['bbox'] = tuple(pymupdf.Rect(host['bbox']) | m['bbox'])
+        frags.remove(f)
     frags0 = list(frags)
     frags.sort(key=lambda f: (round(f[2]['spans'][0]['origin'][1]), f[2]['bbox'][0]))
     joined = []
     for f in frags:
         p = joined[-1][2] if joined else None
         size = f[2]['spans'][0]['size']
+        # (the largest span's size: a raised TM joined above is no size of its own, safepass p1 2026-12-14)
         # same size only: a big list numeral on the heading's baseline is no part of it (holiday p4/p7 2026-12-09: "1" +
         # "CHANNELS EASY" joined; the joined box covered the line above, which was then drawn invisible)
         if p and abs(p['spans'][0]['origin'][1] - f[2]['spans'][0]['origin'][1]) < 1 \
-                and max(size, p['spans'][-1]['size']) < 1.5 * min(size, p['spans'][-1]['size']) \
+                and max(size, ps := max(x['size'] for x in p['spans'])) < 1.5 * min(size, ps) \
                 and -1 < f[2]['bbox'][0] - p['bbox'][2] < size:
             p['spans'] = p['spans'] + f[2]['spans']; p['bbox'] = tuple(pymupdf.Rect(p['bbox']) | f[2]['bbox'])
         else: joined.append(f)
@@ -706,9 +738,15 @@ def swap_page(page):
             # lines of the size that needed it only (cx-ebook p2 2026-12-10: the 36 pt stat "57%" shares a block with the
             # 16 pt card text; shrunk with it, it was smaller than "86%"/"32%" and its "%" stood apart, read as "57 %")
             big = lambda l: max((s['size'] for s in l['spans'] if s['chars']), default=0)
+            # a line beside the one that needed it on the same row is no wrapped line of it (connected-healthcare footer
+            # 2026-12-14: the page number "2" shrank with the title); a block that is one row (footer title, page number,
+            # URL) may go to 70 %: a condensed source face is ~35 % narrower than Trebuchet, and at 80 % the title still
+            # ran under the page-number box
+            row = lambda a, b: min(a['bbox'][3], b['bbox'][3]) - max(a['bbox'][1], b['bbox'][1]) > 0.5 * min(a['bbox'][3] - a['bbox'][1], b['bbox'][3] - b['bbox'][1])
+            one_row = all(row(x, lines[0]) for x in lines)
             for l in lines:
-                fl = min((g for h, g in hit if max(big(l), big(h)) < 1.5 * min(big(l), big(h))), default=1.0)
-                for s in l['spans']: s['size'] *= max(fl, 0.8)
+                fl = min((g for h, g in hit if (h is l or not row(h, l)) and max(big(l), big(h)) < 1.5 * min(big(l), big(h))), default=1.0)
+                for s in l['spans']: s['size'] *= max(fl, 0.7 if one_row else 0.8)
     # a line under a later one in the same place was covered in the source (winning p12: page number "02" under the
     # tile, "10" on top): redrawn invisible (opacity 0), or both numbers show; its text stays for extraction
     lb = lambda l: pymupdf.Rect(l['bbox'])
@@ -775,6 +813,12 @@ def swap_page(page):
         if ink and not all(page.rect.contains(r) for r in ink): continue
         if id(ln) in hidden:
             for s in ln['spans']: s['alpha'], s['color'] = 0, 0xFFFFFF   # invisible: any palette colour
+        # a hidden twin of a shown line (the source draws the line twice in one place) is removed, not re-set: re-set, the two
+        # copies read different alignments and the hidden one landed 9 pt off (connected-vehicles p6 2026-12-14: the email read twice)
+        txt = lambda l: ''.join(c['c'] for s in l['spans'] for c in s['chars']).strip()
+        if id(ln) in hidden and any(o is not ln and id(o) not in hidden and txt(o) == txt(ln) and (lb(o) & lb(ln)).get_area() > 0.9 * lb(ln).get_area() > 0
+                                    for _, _, o in joined):
+            strips += [band(s['bbox'][0], s['bbox'][2], s, 0.2) for s in ln['spans'] if s['chars']]; continue
         how = alignment(lines, i, shapes, [lb(o) for _, _, o in joined if o is not ln])
         # one word with text right after it (a list numeral before its heading, holiday p4 2026-12-09: the wider
         # Trebuchet "1" ran into "MAKE"): it keeps its right edge
@@ -783,7 +827,8 @@ def swap_page(page):
         if how == 'left' and len(w1) == 1 and any(o is not ln and 0 <= lb(o).x0 - r.x1 < r.height and lb(o).y0 < r.y1
                                                   and lb(o).y1 > r.y0 and r.x0 + wlen(w1[0]) > lb(o).x0 - 2 for _, _, o in joined):
             how = 'right'
-        todo.append(plan_line(ln, how))
+        figs = [b for b in shapes if 8 < b.height < 3 * max(s['size'] for s in ln['spans']) and b.width < 0.5 * lb(ln).width and b.intersects(lb(ln))]
+        todo.append(plan_line(ln, how, figs))
         strips += [band(s['bbox'][0], s['bbox'][2], s, 0.2) for s in ln['spans'] if s['chars']]
     strips += [pymupdf.Rect(sp['bbox']) + (-0.2, -0.2, 0.2, 0.2) for ln in vert for sp in ln['spans'] if sp['chars']]
     strips += [pymupdf.Rect(c['bbox']) for ln in slant for sp in ln['spans'] for c in sp['chars']]   # spaces too: a lone one kept the font
@@ -952,4 +997,12 @@ if __name__ == '__main__':
     assert alignment([L((20, 180))], 0, card) == 'center'
     assert drop_undefined(b'BT /F1 9 Tf (a) Tj /T1_0 1 Tf [(..)] TJ (b) Tj ET', {b'F1'}) == (b'BT /F1 9 Tf (a) Tj /T1_0 1 Tf     ET', 2)
     assert drop_undefined(b'q /F1 9 Tf Q (a) Tj', {b'F1'})[1] == 0   # no font set: left alone
+    if sys.argv[1:] == ['selftest']:   # a boxed figure and the word after it keep their source starts
+        sp = {'size': 11, 'font': 'Gotham-Book', 'flags': 0, 'color': 0}
+        ch = lambda t, x: [{'c': c, 'origin': (x + 8 * i, 20), 'bbox': (x + 8 * i, 10, x + 8 * i + 7.5, 22)} for i, c in enumerate(t)]
+        ln = {'bbox': (10, 10, 200, 22), 'spans': [dict(sp, chars=ch('900', 10) + ch(' ', 31) + ch('of', 35) + ch(' ', 48) + ch('data', 52))]}
+        xs = [x for x, _ in plan_line(ln, 'left', [pymupdf.Rect(8, 8, 33, 24)])]
+        assert xs[0] == 10 and xs[1] == 35 and xs[2] > 35, xs   # without the box "of" starts at ~31, inside it
+        assert plan_line(ln, 'left')[1][0] < 33
+        print('selftest ok'); sys.exit()
     main(*sys.argv[1:4])

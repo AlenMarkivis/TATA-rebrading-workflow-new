@@ -119,7 +119,7 @@ def contrast(a, b):
 
 
 def fills(data):
-    """[(fill hex, Rect)] of every filled path in a content stream, in drawing order (stream space)."""
+    """[(fill hex, Rect, point count)] of every filled path in a content stream, in drawing order (stream space)."""
     out, ops, ctm, stack, pts, col = [], [], list(ID), [], [], None
     for m in TOK.finditer(data):
         kind, tok = m.lastgroup, m.group()
@@ -137,7 +137,7 @@ def fills(data):
         elif tok in (b'f', b'F', b'f*', b'B', b'B*', b'b', b'b*'):
             if pts and col:
                 xy = [(p[0] * ctm[0] + p[1] * ctm[2] + ctm[4], p[0] * ctm[1] + p[1] * ctm[3] + ctm[5]) for p in pts]
-                out.append((col, pymupdf.Rect(min(x for x, _ in xy), min(y for _, y in xy), max(x for x, _ in xy), max(y for _, y in xy))))
+                out.append((col, pymupdf.Rect(min(x for x, _ in xy), min(y for _, y in xy), max(x for x, _ in xy), max(y for _, y in xy)), len(pts)))
             pts = []
         elif tok in (b'n', b'S', b's'): pts = []
         elif tok in (b'rg', b'g', b'k', b'sc', b'scn'):
@@ -152,11 +152,14 @@ def label_overrides(data, M):
     letters Royal (user 2026-12-04). {} when there are none."""
     fs = fills(data)
     pairs = {}
-    for i, (a, ra) in enumerate(fs):
+    for i, (a, ra, n) in enumerate(fs):
         # a label is a box wider than tall; a square tile with a drawn icon on it is art (e-book p12 2026-12-09: olive
         # icon tiles with dark line-art turned every olive paint of the page white: rules, the Learn More button)
         if ra.width < 1.8 * ra.height: continue
-        inside = [b for b, rb in fs[i + 1:] if b != a and ra.contains(rb) and rb.get_area() < 0.5 * ra.get_area()]
+        # a label box is a (rounded) rectangle; a country with PoP markers on it is a map (carrier-mobility p2 2026-12-14:
+        # every on-net country went white)
+        if n > 40: continue
+        inside = [b for b, rb, _ in fs[i + 1:] if b != a and ra.contains(rb) and rb.get_area() < 0.5 * ra.get_area()]
         if 2 <= len(inside) <= 60:
             b = max(set(inside), key=inside.count); pairs[(a, b)] = pairs.get((a, b), 0) + 1
     out = {}

@@ -51,7 +51,8 @@ def main(src, dst):
         # K6: no old name in the title. The cover's largest text (already rebranded) is the title; nothing invented
         spans = [s for b in d[0].get_text('dict')['blocks'] for l in b.get('lines', []) for s in l['spans'] if s['text'].strip()]
         top = max((s['size'] for s in spans), default=0)
-        new = ' '.join(s['text'].strip() for s in spans if s['size'] >= top - 0.5)
+        # within 15 % of the largest: a title line set a little smaller to fit (RoamPulse cover badge 2026-12-14)
+        new = ' '.join(s['text'].strip() for s in spans if s['size'] >= 0.85 * top - 0.5)
         d.set_metadata({**d.metadata, 'title': new}); print(f'  title (K6): "{title}" -> "{new}"')
     # "0 0 0 rg Q": what a redaction leaves of default-black text (boost p7 2026-12-08). It paints nothing, but
     # check-pdf counts the operator as old-palette black

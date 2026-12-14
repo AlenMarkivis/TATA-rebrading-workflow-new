@@ -18,7 +18,9 @@ export function pageText(lines) {
     else s += (s ? ' ' : '') + l.text;
     prev = l;
   }
-  return s.replace(/\s+/g, ' ').trim();
+  // a drawn soft hyphen inside a word is a visible hyphen (safepass p1 2026-12-14: Trebuchet's re-set "well-being" reads
+  // back as U+00AD and the check saw "wellbeing")
+  return s.replace(/\s+/g, ' ').replace(/(\w)­(?=\w)/g, '$1-').trim();
 }
 
 // Parse the Change Control Manifest table from approved-change-map.md.

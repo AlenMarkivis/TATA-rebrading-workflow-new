@@ -19,6 +19,7 @@ import os
 LINK_KEYS = ('kind', 'from', 'uri', 'page', 'to', 'zoom', 'file', 'name', 'nameddest')
 
 
+_PINS = {}   # id((char, span)) of a tail character -> its source origin (apply_edit, draw)
 _EDIT_OLD = ''   # the old text of the edit apply_edit is making (redact_keep_links' keep_invisible)
 
 
@@ -39,6 +40,12 @@ def redact_keep_links(page, keep_invisible=False, **kw):
         spans = {}
         for c in hid: spans.setdefault(c['_sp'], []).append(c)
         hid = [c for cs in spans.values() if not (_EDIT_OLD and _EDIT_OLD in ''.join(c['c'] for c in cs)) for c in cs]
+        # a hidden copy of visible text in the same place (font_swap hides a duplicate source line under its twin;
+        # connected-vehicles 2026-12-14) is that text: the edit re-sets the visible one, the copy put back read as extra words
+        pos = lambda c: (c['c'], round(c['origin'][0]), round(c['origin'][1]))
+        seen = {pos(c) for b in page.get_text('rawdict')['blocks'] for l in b.get('lines', []) for sp in l['spans']
+                if sp.get('alpha') != 0 for c in sp['chars']}
+        hid = [c for c in hid if pos(c) not in seen]
     page.apply_redactions(**kw)
     if hid:   # put back the invisible characters the strips took
         left = {(c['c'], round(c['origin'][0], 1), round(c['origin'][1], 1)) for c in invisible_chars(page)}
@@ -233,40 +240,73 @@ def bulleted(page, l):
     # can pull neighbouring list items into the edited paragraph.
     if re.match(r'^\s*[�•●▪■◦·‣⁃–-]\s', ''.join(s['text'] for s in l)):
         return True
+    # a numbered item ("1) One of the key areas", "2. ", "a) "): intelligent-last-mile p13 2026-12-14, a renamed line
+    # above re-wrapped "1) One of the key areas where MOVE is" into its paragraph and the words were lost
+    if re.match(r'^\s*(?:\d{1,2}|[a-z])[.)]\s', ''.join(s['text'] for s in l)):
+        return True
     sz, (x, y) = l[0]['size'], l[0]['origin']
     near = lambda r: x - 2.5 * sz < r.x1 <= x + 0.5 and y - sz < (r.y0 + r.y1) / 2 < y
     c = cached(page)
     return any(near(r) and r.width <= 0.6 * sz and r.height <= 0.6 * sz for r in c['solid'])         or any(near(r) and t.strip() in ('•', '●', '▪', '■', '◦', '·', '-', '–') for r, t in c['lines'])
 
 
+def line_step(lines, spans):
+    """Baseline step of the paragraph around `spans`: the nearest same-size line above or below at the same left edge."""
+    size, y, x = spans[0]['size'], spans[0]['origin'][1], spans[0]['origin'][0]
+    return min((abs(l[0]['origin'][1] - y) for l in lines if l is not spans and abs(l[0]['size'] - size) < 0.2
+                and 0.9 * size < abs(l[0]['origin'][1] - y) < 1.9 * size and abs(l[0]['origin'][0] - x) < 3), default=None)
+
+
+def looks(line):
+    """(bold, colour) when every inked span of the line has the same; None for a mixed line (an inline bold word)."""
+    k = {((sp['flags'] & 16) or 'bold' in sp['font'].lower() or 'black' in sp['font'].lower(), sp['color']) for sp in line if sp['text'].strip()}
+    return k.pop() if len(k) == 1 else None
+
+
+def hid(l):
+    """An invisible copy of a line (opacity 0: drawn again under the visible one; connected-vehicles 2026-12-14, white once
+    font_swap re-set it): never the line edited nor part of its paragraph; its style became the new line's."""
+    return all(sp.get('alpha') == 0 for sp in l if sp['text'].strip())
+
+
 def following(lines, spans, page=None):
     """Lines that continue the same paragraph below `spans`: same left edge (or the paragraph's), same size."""
     size, y, x = spans[0]['size'], spans[0]['origin'][1], spans[0]['origin'][0]
-    out = []
+    out, step, prev = [], line_step(lines, spans), spans
     while True:
-        nxt = [l for l in lines if abs(l[0]['size'] - size) < 0.2 and 0.9 * size < l[0]['origin'][1] - y < 1.9 * size
+        nxt = [l for l in lines if not hid(l) and abs(l[0]['size'] - size) < 0.2 and 0.9 * size < l[0]['origin'][1] - y < 1.9 * size
                and abs(l[0]['origin'][0] - x) < 3]
         if not nxt: return out
         l = min(nxt, key=lambda l: l[0]['origin'][1])
+        # a step wider than the paragraph's own line step is a paragraph gap (signalling-2022 2026-12-14: 13 pt lines,
+        # 16 pt between paragraphs; a renamed line re-wrapped two paragraphs into one)
+        if step and abs(l[0]['origin'][1] - y) > 1.15 * step: return out
         # a blank line ends the paragraph (whatsapp-buttons p5 2026-12-08: Work Sans spacer lines survive the font swap,
         # and every edit above them was refused as UNSUPPORTED FONT)
         if not ''.join(s['text'] for s in l).strip(): return out
         if bulleted(page, l): return out   # the next list item
-        out.append(l); y = l[0]['origin'][1]
+        # a line all in another weight or colour is another paragraph: a bold card title over its body text (smarter
+        # cities p5 2026-12-14: "Smart Parking" renamed, the body "Sensors in each ..." was re-wrapped into the title)
+        if looks(prev) and looks(l) and looks(prev) != looks(l): return out
+        out.append(l); y = l[0]['origin'][1]; prev = l
 
 
 def preceding(lines, spans, page=None):
     """Lines above `spans` in the same paragraph (same left edge, same size, one line apart), top line first."""
     size, y, x = spans[0]['size'], spans[0]['origin'][1], spans[0]['origin'][0]
-    out = []
+    out, step = [], line_step(lines, spans)
     if bulleted(page, spans): return out   # a list item's first line: the lines above are other items
     while True:
-        prv = [l for l in lines if abs(l[0]['size'] - size) < 0.2 and 0.9 * size < y - l[0]['origin'][1] < 1.9 * size
+        prv = [l for l in lines if not hid(l) and abs(l[0]['size'] - size) < 0.2 and 0.9 * size < y - l[0]['origin'][1] < 1.9 * size
                and abs(l[0]['origin'][0] - x) < 3
                # same colour and weight: a heading of the body's size is not part of the paragraph (kotak p6)
                and l[0]['color'] == spans[0]['color'] and (l[0]['flags'] & 16) == (spans[0]['flags'] & 16)]
         if not prv: return out[::-1]
-        l = max(prv, key=lambda l: l[0]['origin'][1]); y = l[0]['origin'][1]
+        l = max(prv, key=lambda l: l[0]['origin'][1])
+        # a step wider than the paragraph's own line step is a paragraph gap (signalling-2022 2026-12-14: 13 pt lines,
+        # 16 pt between paragraphs; a renamed line re-wrapped two paragraphs into one)
+        if step and abs(l[0]['origin'][1] - y) > 1.15 * step: return out[::-1]
+        y = l[0]['origin'][1]
         # an earlier edit redrew this line's tail as its own fragment (kotak p6 N-004): take every piece on the baseline
         # (only pieces that touch the line, never the next column on the same baseline)
         same = sorted([m for m in lines if m is not l and abs(m[0]['origin'][1] - y) < 1 and abs(m[0]['size'] - size) < 0.2
@@ -307,7 +347,10 @@ _COATS = 1   # copies of the line being edited the source paints over each other
 def draw(page, x, y, chars, tc):
     for _ in range(_COATS):
         cx = x
-        for ch, s in chars:
+        for c in chars:
+            ch, s = c
+            pin = _PINS.get(id(c))
+            if pin and abs(pin[1] - y) < 1: cx = max(cx, pin[0])   # on its source line: not left of its source start
             if not ch.strip('\r\n'): continue   # insert_text fails on '' and on a bare line break
             ff, fname, fo = font_of(s)
             # a Symbol-font bullet (signalling-2022 p1 2026-12-14): the embedded subset has no U+2022 glyph and drew a box;
@@ -333,6 +376,27 @@ def glued(words, names):
         out.append(w); i += len(t)
     return out
 
+
+_VOCAB = set()   # lower-case words of the whole document (main), to tell a line-break hyphen from a compound's
+
+def join_line(st, lc):
+    """Appends line lc to the stream st as re-wrapped text: a space between lines; a line ending in a hyphen joins with none,
+    and the hyphen goes when it only broke a word ("lev-" / "eraging", ilm p13 2026-12-14): the joined word is in the document,
+    or the second half is not a word of its own. A word after it and the join unknown ("asset-" / "tracking") keep it."""
+    while st and st[-1][0].isspace(): st.pop()
+    if not st or not lc: st += lc; return st
+    if st[-1][0] not in '-‐': st.append((' ', lc[0][1]))
+    else:
+        k = len(st) - 1
+        while k and st[k - 1][0].isalpha(): k -= 1
+        a, b = ''.join(c for c, _ in st[k:-1]), re.match(r'[^\W\d_]*', ''.join(c for c, _ in lc))[0]
+        if a and b[:1].islower() and ((a + b).lower() in _VOCAB or b.lower() not in _VOCAB): st.pop()
+    st += lc
+    return st
+_VOCAB.update({'cutting', 'edge', 'be', 'low', 'below', 'tracking'})
+_j = lambda a, b: ''.join(c for c, _ in join_line([(c, 0) for c in a], [(c, 0) for c in b]))
+assert [_j('lev-', 'eraging'), _j('be-', 'low'), _j('cutting-', 'edge'), _j('asset-', 'tracking'), _j('ends ', 'here')] == ['leveraging', 'below', 'cutting-edge', 'asset-tracking', 'ends here']
+_VOCAB.clear()
 
 def layout(stream, x0, para_x, measure, tc, k=1.0, glue=()):
     """Wrap (char, span) stream onto lines within the measure at size scale k: (lines, None) or (None, reason).
@@ -382,8 +446,10 @@ def cached(page):
         _PAGE[k] = dict(rects=[d['rect'] for d in ds], solid=solid, images=[pymupdf.Rect(i['bbox']) for i in page.get_image_info()],
                         # a band painted as a shading through a clip is no drawing: its clip is its edge (area_free only)
                         clips=[pymupdf.Rect(d['scissor']) for d in page.get_drawings(extended=True) if d.get('type') == 'clip' and d.get('scissor')],
+                        # invisible text (opacity 0) blocks no layout: it is no ink (connected-vehicles p2 2026-12-14)
                         lines=[(pymupdf.Rect(ln['bbox']), ''.join(x['text'] for x in ln['spans']))
-                               for b in page.get_text('dict')['blocks'] for ln in b.get('lines', [])])
+                               for b in page.get_text('dict')['blocks'] for ln in b.get('lines', [])
+                               if not all(x.get('alpha') == 0 for x in ln['spans'] if x['text'].strip())])
     return _PAGE[k]
 
 
@@ -525,7 +591,7 @@ _ORIG = {}   # (doc, page) -> its lines before the first edit: a re-centred neig
 
 def apply_edit(page, e):
     global _EDIT_OLD, _COATS
-    _COATS = 1
+    _COATS = 1; _PINS.clear()
     # spacing only ("DDoS  service" -> "DDoS service"): font_swap re-sets every line with single spaces; edited after the
     # swap the row took the one space left (ddos-protection p2 2026-12-11: "DDoSservice")
     if e['old'] != e['new'] and ' '.join(e['old'].split()) == ' '.join(e['new'].split()):
@@ -547,6 +613,7 @@ def apply_edit(page, e):
         # nearest first when the anchored line moved (interglobe p6 2026-12-07: N-002's re-wrap pushed the "SDWAN" line
         # 12 pt down and N-002b deleted the first "SDWAN" on the page, inside N-003's line)
         order = near + sorted([l for l in order if d(l) >= 3], key=d)
+    order = sorted(order, key=hid)   # the visible copy first (hid)
     for spans in order:
         # a line an earlier edit re-set reads U+2010 for '-' until fix_hyphens (instacc p1 2026-12-09: L-004 "on-premise" after L-003)
         text = ''.join(s['text'] for s in spans).replace('‐', '-')
@@ -554,7 +621,7 @@ def apply_edit(page, e):
         if i < 0: continue
         # the source may paint a line several times over itself (darker text; sase p1/p2 2026-12-10): the redaction takes
         # every copy, so every draw() of this edit paints its text as many times, or it reads lighter than its neighbours
-        same = lambda l: ''.join(s['text'] for s in l).replace('‐', '-') == text and abs(l[0]['origin'][0] - spans[0]['origin'][0]) < 0.5 and abs(l[0]['origin'][1] - spans[0]['origin'][1]) < 0.5
+        same = lambda l: not hid(l) and ''.join(s['text'] for s in l).replace('‐', '-') == text and abs(l[0]['origin'][0] - spans[0]['origin'][0]) < 0.5 and abs(l[0]['origin'][1] - spans[0]['origin'][1]) < 0.5
         _COATS = min(4, max(1, sum(1 for l in lines if same(l))))
         # a deletion at the line start takes the space after it (interglobe p5 N-001b: "SDWAN expansion" -> " expansion"
         # started the line with a space); at the line end, the space before it
@@ -594,6 +661,19 @@ def apply_edit(page, e):
             while j > 0 and MARK(old_tail[j][1]) and not (ch in '®™©℠'): j -= 1   # ushering p3: the space after "Kubernetes" took the ® size
             new_tail.append((ch, old_tail[j][1]))
         new_tail += old_tail[len(e['old']):]
+        # a figure in its own drawn box ("Up to [60%] reduction", connected-vehicles p5 2026-12-14): the box stays, Trebuchet
+        # runs shorter, the next word slid into it: a boxed word and the word after a box keep their source start (draw)
+        src = [c for s in spans for c in s.get('chars', [])]
+        if len(src) == len(chars):
+            lr = pymupdf.Rect(spans[0]['bbox'][0], spans[0]['bbox'][1], spans[-1]['bbox'][2], spans[-1]['bbox'][3])
+            figs = [r for r in cached(page)['rects'] if 8 < r.height < 3 * max(s['size'] for s in spans) and r.width < 0.5 * lr.width and r.intersects(lr)]
+            box = lambda c: next((n for n, b in enumerate(figs) if b.contains(pymupdf.Point(c['origin'][0] + 1, c['origin'][1] - 2))), None)
+            last = box(src[i + len(e['old']) - 1]) if e['old'] else None
+            for j in range(i + len(e['old']), len(chars)):
+                if not chars[j][0].strip(): continue
+                b = box(src[j])
+                if figs and j and not chars[j - 1][0].strip() and b != last: _PINS[id(chars[j])] = src[j]['origin']
+                last = b
         measure = max([spans[-1]['bbox'][2]] + [l[-1]['bbox'][2] for l in rest]) + 0.5
         right = spans[-1]['bbox'][2]
         # a paragraph's last line (lines above it, none below) is a body line: it wraps at the column the lines above
@@ -672,32 +752,31 @@ def apply_edit(page, e):
                 if len(para) > 1:
                     st = []
                     for l in para:
-                        lc = chars[:i] + new_tail if l is spans else [(ch, s) for s in l for ch in s['text']]
-                        while st and st[-1][0].isspace(): st.pop()
-                        if st and st[-1][0] not in '-‐': st.append((' ', lc[0][1]))
-                        st += lc
+                        join_line(st, chars[:i] + new_tail if l is spans else [(ch, s) for s in l for ch in s['text']])
                     while st and st[-1][0].isspace(): st.pop()
+                    # the bullet keeps its place and its text starts on the hanging indent, as in the other items
+                    # (signalling-2022 p1 2026-12-14: "• Select…" was set one space after the bullet)
+                    while st and st[0][0].isspace(): st.pop(0)
+                    st = st[1:]
+                    while st and st[0][0].isspace(): st.pop(0)
                     hx, rx = para[1][0]['origin'][0], max([measure] + [l[-1]['bbox'][2] for l in para])
                     lead_ = para[1][0]['origin'][1] - spans[0]['origin'][1]
                     glue_ = ['Tata Communications'] + ([e['new'][e['new'].find('Tata Communications'):]] if 'Tata Communications' in e['new'] else []) + e.get('_pending', [])
                     for k in [1.0] + ([round(1 - 0.03 * j, 2) for j in range(1, 11 if 'shrink-more' in e.get('fit', '') else 6)] if 'shrink' in e.get('fit', '') else []):
-                        out_, why_ = layout(st, spans[0]['origin'][0], hx, rx, tc, k, glue_)
+                        out_, why_ = layout(st, hx, hx, rx, tc, k, glue_)
                         if not why_ and len(out_) <= len(para): break
                     else: out_ = None
                     if out_:
-                        for l in para: page.add_redact_annot(band(l[0]['bbox'][0], l[-1]['bbox'][2], l[0]))
+                        for l in para: page.add_redact_annot(band(hx - 0.5 if l is spans else l[0]['bbox'][0], l[-1]['bbox'][2], l[0]))   # the source bullet stays
                         redact_keep_links(page, True, images=0, graphics=0, text=0); _PAGE.clear()
                         for n, ln in enumerate(out_):
-                            draw(page, spans[0]['origin'][0] if n == 0 else hx, spans[0]['origin'][1] + lead_ * k * n, ln, tc)
+                            draw(page, hx, spans[0]['origin'][1] + lead_ * k * n, ln, tc)
                         return f'applied (bullet re-wrapped on {len(out_)} lines' + (f', set at {k:.0%})' if k < 1 else ')')
             elif len(para) > 1 and max(steps) - min(steps) < 0.15 * min(steps) and max(l[0]['bbox'][0] for l in para) - min(l[0]['bbox'][0] for l in para) > 3:
                 pc = sum(cen(l) for l in para) / len(para)
                 st = []
                 for l in para:   # a line ending in a hyphen joins the next with none ("on-" / "field")
-                    lc = chars[:i] + new_tail if l is spans else [(ch, s) for s in l for ch in s['text']]
-                    while st and st[-1][0].isspace(): st.pop()
-                    if st and st[-1][0] not in '-‐': st.append((' ', lc[0][1]))
-                    st += lc
+                    join_line(st, chars[:i] + new_tail if l is spans else [(ch, s) for s in l for ch in s['text']])
                 while st and st[-1][0].isspace(): st.pop()
                 glue_ = ['Tata Communications'] + ([e['new'][e['new'].find('Tata Communications'):]] if 'Tata Communications' in e['new'] else []) + e.get('_pending', [])
                 w_, lim, got = max(wid(l) for l in para), 2 * min(pc - 20, page.rect.width - 20 - pc), None
@@ -786,9 +865,7 @@ def apply_edit(page, e):
         lead = (rest[0][0]['origin'][1] - y) if rest else 1.2 * spans[0]['size']
         stream = list(new_tail)
         for l in rest:   # a line ending in a hyphen joins the next with none (unified p8 "cutting-" / "edge": not "cutting- edge")
-            while stream and stream[-1][0] == ' ': stream.pop()
-            if not (stream and stream[-1][0] in '-‐'): stream.append((' ', l[0]))
-            stream += [(ch, s) for s in l for ch in s['text']]
+            join_line(stream, [(ch, s) for s in l for ch in s['text']])
         # company and renamed product name kept on one line (user 2026-12-01; unified p8 N-007 split after "Communications")
         glue = ['Tata Communications'] + ([e['new'][e['new'].find('Tata Communications'):]] if 'Tata Communications' in e['new'] else [])
         # names later rows on this page still have to find on one line (air-asia p7 2026-12-09: N-028's re-wrap broke
@@ -994,6 +1071,8 @@ def main(src, dst, spec, hidden_only=False):
     edits = edits_from_map(spec) if spec.endswith('.md') else json.load(open(spec, encoding='utf-8'))
     doc = pymupdf.open(src)
     load_embedded(doc)
+    _VOCAB.update(w.lower() for pg in doc   # a word broken at a line end counts whole, hyphen kept
+                  for w in re.findall(r'[^\W\d_]+(?:[-\u2010][^\W\d_]+)*', re.sub(r'([-\u2010])\s*\n', r'\1', pg.get_text())))
     done, missing, skipped = [], [], []
     for pno in sorted({e['page'] for e in edits if e.get('hidden')}):
         rows = [e for e in edits if e.get('hidden') and e['page'] == pno]

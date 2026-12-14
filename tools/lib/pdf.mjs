@@ -95,11 +95,15 @@ export async function pageGraphics(page) {
   // 2026-12-09): artwork, not live text for the brand-font check
   const clipFonts = new Set(), seenFonts = new Set(); let mode = 0, font = null;
   let ctm = [1, 0, 0, 1, 0, 0]; const stack = [];
+  const pend = { f: null, s: null }, pstack = [];
+  const FILL_OPS = new Set([O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke, O.paintImageMaskXObject, O.paintImageMaskXObjectGroup, O.paintImageMaskXObjectRepeat, O.paintSolidColorImageMask].filter((x) => x != null));
+  const STROKE_OPS = new Set([O.stroke, O.closeStroke, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke].filter((x) => x != null));
+  const TEXT_OPS = new Set([O.showText, O.showSpacedText, O.nextLineShowText, O.nextLineSetSpacingShowText]);
   const mul = (m, n) => [m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
   for (let i = 0; i < ops.fnArray.length; i++) {
     const fn = ops.fnArray[i]; const args = ops.argsArray[i];
-    if (fn === O.save) stack.push(ctm);
-    else if (fn === O.restore) ctm = stack.pop() || ctm;
+    if (fn === O.save) { stack.push(ctm); pstack.push({ ...pend }); }
+    else if (fn === O.restore) { ctm = stack.pop() || ctm; Object.assign(pend, pstack.pop() || { f: null, s: null }); }
     else if (fn === O.transform) ctm = mul(ctm, args);
     else if (fn === O.setTextRenderingMode) mode = args[0];
     else if (fn === O.setFont) font = args[0];
@@ -109,8 +113,13 @@ export async function pageGraphics(page) {
       images.push({ id: typeof args[0] === 'string' ? args[0] : 'inline', x: +x.toFixed(1), yBottom: +y.toFixed(1), w: +w.toFixed(1), h: +h.toFixed(1), srcW: args[1], srcH: args[2] });
     } else if (fn === O.setFillRGBColor || fn === O.setStrokeRGBColor) {
       const hex = typeof args[0] === 'string' ? args[0] : '#' + [...args].slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-      colours.set(hex.toUpperCase(), (colours.get(hex.toUpperCase()) || 0) + 1);
-    }
+      pend[fn === O.setFillRGBColor ? 'f' : 's'] = hex.toUpperCase();
+    } else if (fn === O.setFillColorN) pend.f = null;
+    else if (fn === O.setStrokeColorN) pend.s = null;
+    // a colour counts once it paints (5g-roaming T2 2026-12-14: Chrome's "0 0 0 RG 0 0 0 rg" resets before a form that
+    // sets its own colours were read as black ink); shortcut: a colour already counted, restored by Q and painted again, counts once
+    const paintF = FILL_OPS.has(fn) || (TEXT_OPS.has(fn) && [0, 2, 4, 6].includes(mode)), paintS = STROKE_OPS.has(fn) || (TEXT_OPS.has(fn) && [1, 2, 5, 6].includes(mode));
+    for (const [k, on] of [['f', paintF], ['s', paintS]]) if (on && pend[k]) { colours.set(pend[k], (colours.get(pend[k]) || 0) + 1); pend[k] = null; }
   }
   return { images, colours: [...colours.entries()].sort((a, b) => b[1] - a[1]), clipOnly: [...clipFonts].filter((f) => !seenFonts.has(f)) };
 }

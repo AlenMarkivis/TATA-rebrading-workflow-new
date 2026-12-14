@@ -69,10 +69,20 @@ def title_case(doc):
     outline comparison if one is reported."""
     fonts = type3_fonts(doc)
     caps = collections.defaultdict(set)
-    for _, glyph, text in fonts.values():
+    for x, (_, glyph, text) in fonts.items():
+        # a font that maps small drawings to capitals (private-5g 2026-12-14: font 149 gave "A"/"P"/"T" to its x-height
+        # and descender letters) is no witness: its "capitals" made every body letter of the same box a capital
+        # ("suPPoRTs mIssIon cRITIcaL")
+        if sum(text[c].isupper() for c in glyph_low(doc, x, glyph, text)) >= 3: continue
         for c, t in text.items():
             if c in glyph and len(t) == 1 and t.isupper(): caps[t].add(glyph[c].split(b'\n')[0])
-    n = 0
+    # a font's change that adds capitals inside lower-case words ("suPPoRTs", "NETwOrk") is undone: Title Case and
+    # all-caps repairs never do that (private-5g 2026-12-14: metrics twins across 14 fonts of one family were not twins)
+    # (a few are fine: draft-8th-september's heading fix also gives "WITh", left to a change-map row; undone only when
+    # over a quarter of the words a font's change touches come out mixed)
+    words = lambda: re.findall(r'[^\W\d_]{2,}', ' '.join(p.get_text() for p in pymupdf.open('pdf', doc.tobytes(garbage=0))))
+    mixed = lambda w: not (w.islower() or w.isupper() or w[0].isupper() and w[1:].islower())
+    n, base = 0, None
     for x, (tu, glyph, text) in fonts.items():
         low = glyph_low(doc, x, glyph, text)
         up = {c for c, t in text.items() if c in glyph and len(t) == 1 and t.islower() and c not in low and glyph[c].split(b'\n')[0] in caps.get(t.upper(), ())}
@@ -80,8 +90,43 @@ def title_case(doc):
         down = {c for c in low if text[c].isupper()}
         if not up and not down: continue
         hx = lambda c: (text[c].lower() if c in down else text[c].upper()).encode('utf-16-be').hex().upper().encode()
-        doc.update_stream(tu, ENTRY.sub(lambda m: b'<%s> <%s>' % (m[1], hx(int(m[1], 16))) if int(m[1], 16) in up | down else m[0], doc.xref_stream(tu)))
-        n += len(up) + len(down)
+        if base is None: base = words()
+        old = doc.xref_stream(tu)
+        doc.update_stream(tu, ENTRY.sub(lambda m: b'<%s> <%s>' % (m[1], hx(int(m[1], 16))) if int(m[1], 16) in up | down else m[0], old))
+        now = words()
+        # small letters drawn but mapped to capitals: i and l have ascenders, so glyph_low leaves "ruraL scenarIo"
+        # (smart-metering p5 2026-12-14: "Rural scenario" read "RURAL SCENARIO"); with I/L small too, if that is cleaner
+        for c in sorted(c for c, t in text.items() if t in ('I', 'L') and c in glyph) if down and len(now) == len(base) else ():
+            first = doc.xref_stream(tu); down.add(c)
+            doc.update_stream(tu, ENTRY.sub(lambda m: b'<%s> <%s>' % (m[1], hx(int(m[1], 16))) if int(m[1], 16) in up | down else m[0], old))
+            alt = words()
+            if len(alt) == len(base) and sum(map(mixed, alt)) < sum(map(mixed, now)): now = alt
+            else: down.discard(c); doc.update_stream(tu, first)
+        hit = [w for v, w in zip(base, now) if v != w]
+        if len(now) == len(base) and sum(map(mixed, hit)) - sum(mixed(v) for v, w in zip(base, now) if v != w) > len(hit) / 4:
+            doc.update_stream(tu, old); continue
+        base = now; n += len(up) + len(down)
+    return n
+
+
+def small_il(doc):
+    """Codes mapped to "I" / "L" that draw the small letter (india-smart-metering 2026-12-14: "ExecutIve summary",
+    "probLem", "Last-mILe"; i and l have ascenders, so glyph_low and the metrics twins cannot tell them). Each such code is
+    tried as the small letter and kept only when it clears at least two mixed-case words ("ExecutIve" -> "Executive")
+    and makes none ("IoT" -> "ioT" is refused; "India" -> "india" clears nothing, so it stays). -> codes changed."""
+    words = lambda: re.findall(r'[^\W\d_]{2,}', ' '.join(p.get_text() for p in pymupdf.open('pdf', doc.tobytes(garbage=0))))
+    mixed = lambda w: not (w.islower() or w.isupper() or w[0].isupper() and w[1:].islower())
+    n, base = 0, None
+    for x, (tu, glyph, text) in type3_fonts(doc).items():
+        for c in [c for c, t in text.items() if t in ('I', 'L') and c in glyph]:
+            if base is None: base = words()
+            old = doc.xref_stream(tu)
+            doc.update_stream(tu, ENTRY.sub(lambda m: b'<%s> <%s>' % (m[1], text[c].lower().encode('utf-16-be').hex().upper().encode()) if int(m[1], 16) == c else m[0], old))
+            now = words()
+            if len(now) != len(base): doc.update_stream(tu, old); continue
+            made = sum(mixed(w) and not mixed(v) for v, w in zip(base, now)); cleared = sum(mixed(v) and not mixed(w) for v, w in zip(base, now))
+            if cleared >= 2 and not made: base = now; n += 1
+            else: doc.update_stream(tu, old)
     return n
 
 
@@ -120,7 +165,13 @@ def glyph_cap(doc, x, glyph, text):
 def main(pdf):
     doc = pymupdf.open(pdf)
     lig = ligatures(doc)
-    caps = title_case(doc)
+    caps = title_case(doc) + small_il(doc)
+    # a Type3 FontDescriptor with no FontName makes pdf.js drop the font ("invalid font name"): no source text at all for
+    # the content check, every word "extra" (india-smart-metering 2026-12-14, 19 fonts)
+    named = 0
+    for x in range(1, doc.xref_length()):
+        if doc.xref_get_key(x, 'Subtype')[1] == '/Type3' and doc.xref_get_key(x, 'FontDescriptor')[0] != 'null' and doc.xref_get_key(x, 'FontDescriptor/FontName')[0] == 'null':
+            doc.xref_set_key(x, 'FontDescriptor/FontName', f'/T3Font{x}'); named += 1
     fonts = type3_fonts(doc)
     votes = collections.defaultdict(set)   # glyph program -> characters it is mapped to anywhere in the document
     for _, glyph, text in fonts.values():
@@ -142,10 +193,10 @@ def main(pdf):
     # shortcut: struct-tree ActualText only; inline "/Span <</ActualText ...>> BDC" in content streams is left, strip it too if it shows up
     actual = [x for x in range(1, doc.xref_length()) if doc.xref_get_key(x, 'Type')[1] == '/StructElem' and doc.xref_get_key(x, 'ActualText')[0] != 'null']
     for x in actual: doc.xref_set_key(x, 'ActualText', 'null')
-    if known or unknown or actual or lig or caps:
+    if known or unknown or actual or lig or caps or named:
         doc.save(pdf + '.tmp', garbage=0, deflate=True); doc.close(); os.replace(pdf + '.tmp', pdf)
         assert all(text.get(c) for _, glyph, text in type3_fonts(pymupdf.open(pdf)).values() for c in glyph), 'glyph codes without text left'
-    print(f'fix_tounicode: {known} glyph code(s) given their character, {unknown} marked unknown (kept as artwork), {len(actual)} tag ActualText removed, {lig} ligature code(s) given their letters, {caps} Title Case capital(s) restored')
+    print(f'fix_tounicode: {known} glyph code(s) given their character, {unknown} marked unknown (kept as artwork), {len(actual)} tag ActualText removed, {lig} ligature code(s) given their letters, {caps} Title Case capital(s) restored, {named} Type3 font(s) named')
 
 
 if __name__ == '__main__':

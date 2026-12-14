@@ -171,6 +171,12 @@
    "why": "user: Kaleyra as a company or platform name (no product after it) becomes the Customer Experience Platform (client QC checklist 2026-12-08: Customer Interaction Platform is not on the sheet)"
   },
   {
+   "alias": "Roampulse",
+   "new": "Tata Communications Roaming Service",
+   "source": "rules/decisions.md 2026-12-14",
+   "why": "user 2026-12-14 (elevate-roaming-intelligence-with-roampulse-brochure): bare Roampulse, the platform, is not on the sheet (only its modules R79-R82); it becomes Tata Communications Roaming Service"
+  },
+  {
    "alias": "DIGO",
    "new": "Tata Communications Programmable Voice",
    "source": "rules/decisions.md 2026-12-08",
@@ -188,6 +194,12 @@
    "source": "rules/decisions.md 2026-12-09",
    "why": "user 2026-12-09 (Video Playbook p2, p16): \"Kaleyra Video\" becomes \"Tata Communications Video API\" (not on portfolio-rearchitecture.xlsx: listed in QUESTIONS.md each time, user 2026-12-09)",
    "client_sheet": false
+  },
+  {
+   "alias": "MOVE",
+   "new": "Tata Communications IoT",
+   "source": "rules/decisions.md 2026-12-14",
+   "why": "user 2026-12-14 (IoT white papers): bare MOVE / MOVE™, the IoT platform with no product after it, becomes Tata Communications IoT; sheet rows for MOVE products (R42-R51) still win"
   }
  ]
 }

@@ -27,9 +27,12 @@ GR_PRODUCT = r'(?:™|®|TM)?\s+(?:cloud|voice|enterprise|portal|sip|teams|micro
 LEGAL = re.compile(r'©|copyright|all rights reserved|trademark|registered', re.I)
 CO = 'Tata Communications '
 # once per document (user 2026-12-07): these lines keep "Tata Communications <product>" in full
+LINK_RX = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?://|www\.)\S+|\S*/\S*/\S*|[\w.-]+\.(?:com|net|org|io|co|in|ai|eu|uk|biz|info)\b\S*', re.I)
 CTA = re.compile(r'\s*(?:Explore|Discover|Learn|Contact|Get|Start|Try|Visit|Request|Book|Sign|Talk|Schedule|Download|Find out|Know more|Read more)\b')
 TITLE = re.compile(r'\b(?:Manager|Director|Head|Officer|President|VP|Architect|Engineer|Lead|Specialist|Consultant|Analyst|CEO|CTO|CIO|COO|CFO)\b')
-DET = re.compile(r"(?:\b(?:the|this|that|these|those)\s+[\w-]+|\b(?:the|this|that|these|those|each|every|any|its|their|your|our|first|second|third|new|latest))\s+$", re.I)
+# "the <word> X": not a plural noun ("the initiatives MOVE is utilizing" -> "our IoT", ilm p13 2026-12-14)
+DET = re.compile(r"(?:\b(?:the|this|that|these|those)\s+[\w-]*(?:[^\Ws]|ss)|\b(?:the|this|that|these|those|each|every|any|its|their|your|our|first|second|third|new|latest))\s+$", re.I)
+assert not DET.search("the initiatives ") and DET.search("the first ") and DET.search("the business ")
 DROP_IZO = dict(type='PRODUCT-NAME', why='bare IZO sub-brand with no mapping: removed', source='CLAUDE.md decision 2026-11-26')
 
 
@@ -377,7 +380,8 @@ def build(pdf, rules, names):
                     # a name inside a link (secure-cloud-backup 2026-12-07: ".../vayu-cloud-for-enterprise/...") is a URL: protected
                     # by golden rule 2, never a client question; a renamed path would break the link
                     # a bare domain too (5-ways-banking p1 2026-12-09: "Kaleyra.com" became "...Experience Platform.com")
-                    if any(u.start() < b and a < u.end() for u in re.finditer(r'(?:https?://|www\.)\S+|\S*/\S*/\S*|[\w.-]+\.(?:com|net|org|io|co|in|ai|eu|uk|biz|info)\b\S*', text, re.I)):
+                    # and an email (connected-vehicles p6 2026-12-14: "MOVE@tatacommunications.com" became "Tata Communications IoT@...")
+                    if any(u.start() < b and a < u.end() for u in LINK_RX.finditer(text)):
                         add('P', (pno, loc, old_full, old_full, 'PROTECTED', 'inside a URL: kept as source', 'CLAUDE.md golden rule 2', 'Protected')); continue
                     if kind in ('rule', 'CHANGE'):
                         rule = kind == 'rule'
@@ -467,6 +471,7 @@ def selftest():
     assert not quote_block(['Tata Communications Vayu Cloud Service Availability Target (“Service', 'Availability Target” or “SLT”)'])
     assert quote_block(['“Tata Communications helped us scale our platform quickly and safely.”'])
     bl = [[('The visibility Kaleyra™ Phone provides has', True, ('a', 298, 177))], [('helped us streamline', True, ('b', 299, 191))], [('Prakash Thakur,', False, ('c', 299, 250))]]
+    t = 'to us at MOVE@tatacommunications.com '; assert any(u.start() <= 9 < u.end() for u in LINK_RX.finditer(t)), 'email not protected'
     assert testimonial('helped us streamline') and not testimonial('Reach out to Kaleyra to know how our platform can help, contact us at sales@kaleyra.com.')
     assert not testimonial('Reach out to Kaleyra to know how our Cloud-based communication platform can')
     assert 'helped us' in italic_run(bl, 0) and italic_run(bl, 2) == 'Prakash Thakur,'
