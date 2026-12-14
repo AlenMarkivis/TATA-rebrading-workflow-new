@@ -7,12 +7,19 @@ No subsetting: PyMuPDF's subset_fonts() garbles these simple WinAnsi fonts (spac
 Fonts it can't embed (other families, Type0/CID, Type1) are printed as WARN; check-pdf in qa.py reports them as ERROR.
 shortcut: simple TrueType Trebuchet only, whole font file (~0.5 MB per style); add families to FILES when a PDF needs them.
 """
-import re, sys
+import pathlib, re, sys
 import pymupdf
 
 FILES = {'TrebuchetMS': 'trebuc.ttf', 'TrebuchetMS-Bold': 'trebucbd.ttf',
          'TrebuchetMS-Italic': 'trebucit.ttf', 'TrebuchetMS-BoldItalic': 'trebucbi.ttf',
          'Trebuchet-BoldItalic': 'trebucbi.ttf'}
+
+
+def legacy_tokens():
+    """[(token, case_sensitive)]: the portal check's own list (R-3.1 reads the title too; Roampulse brochure 2026-12-14)."""
+    src = open(pathlib.Path(__file__).resolve().parents[1] / 'portal/nameMap.data.ts', encoding='utf-8').read()
+    block = src.split('LEGACY_TOKENS', 1)[1].split('];', 1)[0]
+    return [(t, cs == 'true') for t, cs in re.findall(r'"token": "([^"]+)".*?"caseSensitive": (true|false)', block, re.S)] + [('Kalerya', False)]
 
 
 def font_file(base):
@@ -40,7 +47,7 @@ def main(src, dst):
     left = sorted({f[3] for p in range(len(d)) for f in d.get_page_fonts(p) if f[1] == 'n/a'})
     title = d.metadata.get('title') or ''
     # letter boundaries, not \b: the underscore in 'TC_CloudLyte Infographics' is a word character (retail 2026-12-07)
-    if re.search(r'(?<![A-Za-z])(?:IZO|Vayu|CloudLyte|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|JAMVEE)(?![A-Za-z])', title, re.I):
+    if any(re.search(r'(?<![A-Za-z])' + re.escape(t) + r'(?![A-Za-z])', title, 0 if cs else re.I) for t, cs in legacy_tokens()):
         # K6: no old name in the title. The cover's largest text (already rebranded) is the title; nothing invented
         spans = [s for b in d[0].get_text('dict')['blocks'] for l in b.get('lines', []) for s in l['spans'] if s['text'].strip()]
         top = max((s['size'] for s in spans), default=0)

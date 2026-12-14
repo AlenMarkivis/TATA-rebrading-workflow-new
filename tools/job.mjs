@@ -203,7 +203,8 @@ async function intake(pdf, opts) {
   const changed = !!old && old.source?.sha256 !== sha;
   // a fresh start is the pipeline's job, never a hand reset (FIX-PLAN item 11): --fresh, or a scripts-only trial
   // followed by a full run (its stages skipped the agents, so they must run again)
-  if (fs.existsSync(dir) && (opts.fresh || opts.regress || stale || (old?.scripts_only && !opts.scriptsOnly))) { fs.rmSync(dir, { recursive: true, force: true }); old = null; }
+  // a job stopped inside intake has no finished intake stage to resume from: intake runs again
+  if (fs.existsSync(dir) && (opts.fresh || opts.regress || stale || (old && !old.stages?.intake?.done) || (old?.scripts_only && !opts.scriptsOnly))) { fs.rmSync(dir, { recursive: true, force: true }); old = null; }
   const job = { slug, dir, meta: old, changed: changed && !!old };
   if (!job.meta) {
     const t0 = Date.now();

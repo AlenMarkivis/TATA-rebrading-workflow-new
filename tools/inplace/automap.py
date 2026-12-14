@@ -73,6 +73,8 @@ def load_rules():
         pat = re.sub(r'IZO(?:™)?(?:\\\+)?(?:™)?', lambda m: IZO_PAT, pat) if 'IZO' in pat else pat.replace('™', '(?:™|TM)?')
         # a mark after the brand word: "Kaleyra™ CCaaS" is the alias "Kaleyra CCaaS" (batch 07c case studies 2026-12-07)
         if '™' not in n['alias']: pat = re.sub(r'^([\w.]+)(\\ )', r'\1(?:™|®)?\2', pat)
+        # "MOVE-SIM Connect" is the alias "MOVE Sim Connect" (2026-12-14): a space may be a hyphen, a Capitalised word all caps
+        if 'IZO' not in pat: pat = re.sub(r'(?<![\\\w])([A-Z][a-z]+)(?!\w)', lambda m: f'(?:{m[1]}|{m[1].upper()})', pat.replace('\\ ', '[ -]'))
         # a local bare word: its mark goes with it ("Kaleyra™"); joined to another name ("Kaleyra-Widiba") it is left to be asked
         if n.get('local'): pat += r'(?:™|®)?(?!-\w)'
         # any old name's own mark goes with it: kept, it brands the new generic term (juniper 2026-12-09: "Our CCaaS™");
@@ -105,6 +107,9 @@ def hits(text, rules, names, prev='', same_block=False, nxt=''):
                 out.append((*m.span(), new, 'rule', r))
     for n in names:
         for m in (n['rx_caps'] if caps else n['rx']).finditer(text):
+            # an all-caps span on a mixed line ("CXaaS WITH VAYU CLOUD") is left to be asked, as before the 2026-12-14
+            # widening: the build's capitals there are judged on the whole line and would set the new name in mixed case
+            if not caps and not n.get('case') and not re.search('[a-z]', m[0]) and re.search('[a-z]', n['alias']): continue
             new, (a, b) = n['new'], m.span()
             if n.get('case'):  # only right after the company name, never in an all-caps heading (as the portal check)
                 if m[0] != new and m[0].upper() != m[0] and re.search(r'Tata\s+Communications\s+$', pre + text[:a]) and free(a, b):
@@ -442,6 +447,7 @@ def selftest():
     assert ed('IZOTM+ Multi Cloud Connect with') == [('IZOTM+', 'Tata Communications', '')]
     assert ed('with IZO™+ SD WAN to') == [('IZO™+ SD WAN', 'Tata Communications’ SD-WAN', '')]
     assert ed('our Tata Communications Global VPN') == []
+    assert ed('Tata Communications MOVE-SIM Connect presents a low') == [('MOVE-SIM', 'SIM', '')]
     assert ed('TATA COMMUNICATIONS GLOBALRAPIDE') == [('GLOBALRAPIDE', 'Managed UCaaS', '')]  # zebra title: name never doubled  # already the new name
     assert ed('Tata Communications IZO™+ Multi Cloud Connect, built') == [('IZO™+ Multi', 'Multi', '')]
     assert ed('IZO™+ MULTI', 'CLOUD CONNECT') == [('IZO™+', 'Tata Communications', '')]  # split name, edit fits line 1

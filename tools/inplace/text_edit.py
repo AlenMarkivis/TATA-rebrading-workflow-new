@@ -80,9 +80,27 @@ def font_of(span):
         stem = ('gothamnarrow-' if 'narrow' in n else 'gotham-') + w
     for fam, files in FAMILIES.items():
         if fam in n: stem = files[(bold, italic)]
-    if not stem or stem not in FILES: return None
+    if not stem or stem not in FILES: return EMBED.get(span['font'].split('+')[-1])
     if stem not in _CACHE: _CACHE[stem] = (FILES[stem], 'F' + re.sub(r'\W', '', stem)[:12], pymupdf.Font(fontfile=FILES[stem]))
     return _CACHE[stem]
+
+
+EMBED = {}   # base font name -> (file, pdf name, Font): the source's own embedded font when no installed file matches
+
+
+def load_embedded(doc):
+    """The source's embedded fonts as files, for spans no installed font matches (voice magazine p5 2026-12-14:
+    GothamNarrow-Medium is not installed; its subset in the PDF has every glyph a deletion or a missing letter needs)."""
+    import tempfile
+    for page in doc:
+        for xref, ext, _, name, _, _ in page.get_fonts():
+            base = name.split('+')[-1]
+            if base in EMBED or ext in ('n/a', '') or font_of({'font': base, 'flags': 0}): continue
+            buf = doc.extract_font(xref)[3]
+            if not buf: continue
+            fp = os.path.join(tempfile.gettempdir(), f'te-{abs(hash(buf))}.{ext}')
+            open(fp, 'wb').write(buf)
+            EMBED[base] = (fp, 'E' + re.sub(r'\W', '', base)[:12], pymupdf.Font(fontbuffer=buf))
 
 
 def edits_from_map(path):
@@ -292,7 +310,11 @@ def draw(page, x, y, chars, tc):
         for ch, s in chars:
             if not ch.strip('\r\n'): continue   # insert_text fails on '' and on a bare line break
             ff, fname, fo = font_of(s)
-            col = tuple(((s['color'] >> sh) & 255) / 255 for sh in (16, 8, 0))
+            # a Symbol-font bullet (signalling-2022 p1 2026-12-14): the embedded subset has no U+2022 glyph and drew a box;
+            # the glyph comes from a font of the same line that has it
+            if not fo.has_glyph(ord(ch)):
+                ff, fname, fo = next((f for f in (font_of(t) for _, t in chars) if f and f[2].has_glyph(ord(ch))), (ff, fname, fo))
+            col =tuple(((s['color'] >> sh) & 255) / 255 for sh in (16, 8, 0))
             page.insert_text((cx, y + s.get('_raise', 0)), ch, fontsize=s['size'], fontfile=ff, fontname=fname, color=col)   # a raised mark stays raised (joined)
             cx += fo.text_length(ch, s['size']) + tc
 
@@ -549,7 +571,12 @@ def apply_edit(page, e):
             for k, sp in enumerate(l):
                 nb = next((o for o in l[k - 1::-1] + l[k + 1:] if o['text'].strip() and font_of(o)), None) if k else next((o for o in l[1:] if o['text'].strip() and font_of(o)), None)
                 if not sp['text'].strip() and not font_of(sp) and nb: sp['font'], sp['flags'] = nb['font'], nb['flags']
-        missing = {s['font'] for l in [spans] + rest for s in l if not font_of(s)}
+        # only the spans re-drawn count: a bullet in Symbol before the match is never touched (signalling p1 2026-12-14)
+        drawn = [s for k, s in enumerate(spans) if len(''.join(x['text'] for x in spans[:k + 1])) > i] + [s for l in rest for s in l]
+        missing = {s['font'] for s in drawn if not font_of(s)}
+        # an embedded subset must hold every new character
+        missing |= {s['font'] + ' (subset lacks glyphs)' for s in drawn if font_of(s) and font_of(s)[1].startswith('E')
+                    and any(c.strip() and not font_of(s)[2].has_glyph(ord(c)) for c in e['new'])}
         if missing: return 'UNSUPPORTED FONT (no installed file): ' + ', '.join(sorted(missing))
         chars = [(ch, s) for s in spans for ch in s['text']]
         # the glyph's real position: font widths miss kerning, and a band started short wipes the char before (kotak p6 "limits.")
@@ -966,6 +993,7 @@ def button_text(path):
 def main(src, dst, spec, hidden_only=False):
     edits = edits_from_map(spec) if spec.endswith('.md') else json.load(open(spec, encoding='utf-8'))
     doc = pymupdf.open(src)
+    load_embedded(doc)
     done, missing, skipped = [], [], []
     for pno in sorted({e['page'] for e in edits if e.get('hidden')}):
         rows = [e for e in edits if e.get('hidden') and e['page'] == pno]

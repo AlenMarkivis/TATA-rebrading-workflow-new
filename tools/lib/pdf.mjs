@@ -30,14 +30,18 @@ export function itemsToLines(items, styles, viewportHeight) {
     .map((it) => {
       const [a, b, , d, e, f] = it.transform;
       const size = Math.round(Math.hypot(a, b) * 10) / 10;
+      // u/v: position along / across the item's own baseline (u = x, v = y when level). Text on a slant re-set word by
+      // word (font_swap; voice magazine p10 2026-12-14) is joined along its slant, not by level y, or it reads "ou r"
+      const cs = a / (Math.hypot(a, b) || 1), sn = -b / (Math.hypot(a, b) || 1), y = viewportHeight - f;
       return {
-        str: it.str, x: e, y: viewportHeight - f, w: it.width, h: it.height || size,
+        u: e * cs + y * sn, v: -e * sn + y * cs, ang: Math.atan2(sn, cs),
+        str: it.str, x: e, y, w: it.width, h: it.height || size,
         size, font: styles[it.fontName]?.fontFamily || it.fontName, fontId: it.fontName,
         eol: it.hasEOL, rot: b > 0.01 ? 1 : b < -0.01 ? -1 : 0,   // 1: reads upward (glyphs left of x), -1: downward scaleY: d,
       };
     });
   const lines = [];
-  const near = (l, r, gap) => l && Math.abs(l.y - r.y) < Math.max(1.5, r.size * 0.3) && r.x >= l.x1 - 2 && r.x - l.x1 < r.size * gap;
+  const near = (l, r, gap) => l && Math.abs(l.ang - r.ang) < 0.02 && Math.abs(l.v - r.v) < Math.max(1.5, r.size * 0.3) && r.u >= l.u1 - Math.max(2, r.size * 0.3) && r.u - l.u1 < r.size * gap;
   for (const r of rows) {
     const prev = lines[lines.length - 1];
     // an item drawn later in the stream but continuing an earlier line (an in-place edit's new word) joins that line
@@ -50,19 +54,19 @@ export function itemsToLines(items, styles, viewportHeight) {
     // drawn again over a shorter line that starts at the same point (ucc-cx p2 2026-12-10: "1." under "1, 2, 3." reads
     // "1, 2, 3."): the later drawing is what shows
     const over = !last && r.str.trim() && lines.findLast((l) => Math.abs(l.x - r.x) < 0.5 && Math.abs(l.y - r.y) < 1 && l.text.trim()[0] === r.str.trim()[0] && l.x1 <= r.x + r.w + 0.5);
-    if (over) { Object.assign(over, { text: r.str, x1: Math.max(over.x1, r.x + r.w), parts: [[r.str, r.fontId]] }); over.sizes.add(r.size); over.fonts.add(r.font); over.fids.add(r.fontId); continue; }
+    if (over) { Object.assign(over, { text: r.str, x1: Math.max(over.x1, r.x + r.w), u1: Math.max(over.u1, r.u + r.w), parts: [[r.str, r.fontId]] }); over.sizes.add(r.size); over.fonts.add(r.font); over.fids.add(r.fontId); continue; }
     const head = !last && r.str.trim() && lines.findLast((l) => Math.abs(l.y - r.y) < Math.max(1.5, r.size * 0.3) && Math.abs(r.x + r.w - l.x) < 0.5);
     if (head) {
       head.text = r.str + head.text; head.x = r.x;
       head.sizes.add(r.size); head.fonts.add(r.font); head.fids.add(r.fontId); head.parts.unshift([r.str, r.fontId]);
     } else if (last) {
-      const gap = r.x - last.x1;
+      const gap = r.u - last.u1;
       last.text += (gap > r.size * 0.15 && !last.text.endsWith(' ') && !r.str.startsWith(' ') ? ' ' : '') + r.str;
-      if (r.str.trim()) last.x1 = r.x + r.w; // a space used as a tab can be 600 pt wide: it is not ink
+      if (r.str.trim()) { last.x1 = r.x + r.w; last.u1 = r.u + r.w; } // a space used as a tab can be 600 pt wide: it is not ink
       last.sizes.add(r.size); last.fonts.add(r.font); last.fids.add(r.fontId); last.parts.push([r.str, r.fontId]);
     } else if (r.str.trim() !== '' || (last && r.str === ' ')) {
       if (r.str.trim() === '') continue;
-      lines.push({ text: r.str, x: r.x, x1: r.x + r.w, y: r.y, size: r.size, sizes: new Set([r.size]), fonts: new Set([r.font]), fids: new Set([r.fontId]), parts: [[r.str, r.fontId]], rot: r.rot });
+      lines.push({ text: r.str, x: r.x, x1: r.x + r.w, y: r.y, u1: r.u + r.w, v: r.v, ang: r.ang, size: r.size, sizes: new Set([r.size]), fonts: new Set([r.font]), fids: new Set([r.fontId]), parts: [[r.str, r.fontId]], rot: r.rot });
     }
   }
   // reading order: a line drawn after the line printed below it in its column (an in-place edit re-sets a line at the
