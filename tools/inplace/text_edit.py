@@ -269,6 +269,13 @@ def hid(l):
     return all(sp.get('alpha') == 0 for sp in l if sp['text'].strip())
 
 
+def dash_inside(prev, l):
+    """A line starting with a sentence's own dash ("... data centres worldwide / – ensuring large builds", always-game p2
+    2026-12-15), not a dash list item: the line above is as wide, stops mid-sentence and is no dash item itself."""
+    a, b = (''.join(s['text'] for s in x).strip() for x in (prev, l))
+    return bool(re.match(r'[–-]\s+[a-z]', b) and re.search(r'[a-z,]$', a) and not re.match(r'[–-]\s', a) and prev[-1]['bbox'][2] >= l[-1]['bbox'][2])
+
+
 def following(lines, spans, page=None):
     """Lines that continue the same paragraph below `spans`: same left edge (or the paragraph's), same size."""
     size, y, x = spans[0]['size'], spans[0]['origin'][1], spans[0]['origin'][0]
@@ -284,7 +291,7 @@ def following(lines, spans, page=None):
         # a blank line ends the paragraph (whatsapp-buttons p5 2026-12-08: Work Sans spacer lines survive the font swap,
         # and every edit above them was refused as UNSUPPORTED FONT)
         if not ''.join(s['text'] for s in l).strip(): return out
-        if bulleted(page, l): return out   # the next list item
+        if bulleted(page, l) and not dash_inside(prev, l): return out   # the next list item
         # a line all in another weight or colour is another paragraph: a bold card title over its body text (smarter
         # cities p5 2026-12-14: "Smart Parking" renamed, the body "Sensors in each ..." was re-wrapped into the title)
         if looks(prev) and looks(l) and looks(prev) != looks(l): return out
@@ -794,7 +801,8 @@ def apply_edit(page, e):
                         ww = width(ln) + tc * len(ln)
                         draw(page, pc - ww / 2, ys[0] + steps[0] * k * n, ln, tc)
                     return f'applied (centred paragraph re-wrapped on {len(out_)} lines' + (f', set at {k:.0%})' if k < 1 else ')')
-        if x0 + width(new_tail) + tc * len(new_tail) <= measure:  # fits on its own line: only that line changes
+        # [fit:rewrap] (satel p3 2026-12-15): a shorter name left a short line mid-paragraph; the lines below are re-wrapped too
+        if x0 + width(new_tail) + tc * len(new_tail) <= measure and not (rest and 'rewrap' in e.get('fit', '')):  # fits on its own line: only that line changes
             page.add_redact_annot(redact[0]); redact_keep_links(page, True, images=0, graphics=0, text=0); _PAGE.clear()
             draw(page, x0, y, new_tail, tc)
             return 'applied' if x0 + width(new_tail) + tc * len(new_tail) <= right + 1 else 'applied (line longer, into free space)'

@@ -2,6 +2,7 @@
 // Coordinator (FINAL-PLAN §5): runs each PDF through the pipeline with scripts and short role calls. No chat session.
 //   node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)]
 //        [--fresh: start the jobs again from intake] [--scripts-only: scripts trial, no agent call, nothing to output/]
+//   node tools/job.mjs light <pdf...> [--fresh]   (light redesign in the fixed template; asks the user first: <pdf>.light.json)
 //   node tools/job.mjs status
 // Per job: intake -> proofread (Sonnet x1) -> auto build v1 -> scripts plan + advisor (Opus, if decisions) -> script v2
 // -> [builder rounds until the gates pass] -> QA (Opus) -> [repair QA findings -> gates -> recheck (Opus), until none open] -> deliver / ask.
@@ -24,7 +25,7 @@ const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', de
   // one Check call -> at most one repair build -> script gates -> delivery. No advisor call, no recheck call, no repair
   // loops. A file whose content gates pass is delivered; design remarks left over go with it as a list (QA.md), they
   // do not hold it back. Only content faults and open client questions do.
-  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, qa: 1_300_000 /* globalrapide 2026-12-10: two QA calls stopped at 1.21M and 1.17M of 1.17M (14 pages) */ } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, 'light-designer': 1_500_000 /* renders and looks at every page a few times */, qa: 1_300_000 /* globalrapide 2026-12-10: two QA calls stopped at 1.21M and 1.17M of 1.17M (14 pages) */ } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -88,7 +89,7 @@ async function agent(job, role, task, { model, tools, turns }) {
   if (mine >= jobCap) throw Object.assign(new Error(`token cap ${(jobCap / 1e6).toFixed(2)}M reached (${(mine / 1e6).toFixed(2)}M this run)`), { escalate: true });
   // agent time only (user 2026-12-08: files were stopped by the clock while a script build hung or the machine was busy)
   // this run's calls only, like the token cap (ricoh 2026-12-09: a --continue stopped before QA on the earlier runs' 10 min)
-  const mins = (job.meta.calls || []).slice(job.meta.calls_run_start || 0).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
+  const mins = (job.meta.calls || []).slice(job.meta.calls_run_start || 0).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = job.meta.light ? Math.max(25, 4 * job.meta.pages.length) /* light redesign: one long designer call that renders itself */ : Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
   if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
   // the user's notes for this PDF (<pdf>.notes.md beside the source), given to every role
   const notes = read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md'));
@@ -102,7 +103,7 @@ async function agent(job, role, task, { model, tools, turns }) {
   // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
   const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const seen = {}; const cap = (CFG.callCap[role] || 400_000) * Math.max(1, job.meta.pages.length / 12);
   fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
-  const r = await sh('claude', args, { input: prompt, killAfterMs: Math.min(/patcher/.test(role) ? Infinity : CFG.callMins * 60_000 /* a patcher runs builds inside its call */, Math.max(60_000, (budget - mins) * 60_000)), onLine: (l) => {
+  const r = await sh('claude', args, { input: prompt, killAfterMs: Math.min(/patcher|light-designer/.test(role) ? Infinity : CFG.callMins * 60_000 /* a patcher runs builds inside its call */, Math.max(60_000, (budget - mins) * 60_000)), onLine: (l) => {
     let e; try { e = JSON.parse(l); } catch { return; }
     if (e.type === 'result') { d = e; return; }
     const u = e.type === 'assistant' && e.message?.usage;
@@ -735,8 +736,155 @@ function status() {
   fs.writeFileSync(path.join(JOBS, 'STATUS.md'), md.join('\n') + '\n'); console.log(md.join('\n'));
 }
 
+// ---------- light redesign (user 2026-12-17): the PDF's content put into the fixed light template (tools/light/).
+// Never switched on by the pipeline: `node tools/job.mjs light <pdf...>` first ASKS (user: "before activation of this
+// light redesign always ask the user for clarification"): it writes <pdf>.light.json beside the PDF with the questions
+// and builds nothing. Only "go": true in that file, for that same source file, starts the build; a changed source asks again.
+// Build: extract (scripts) -> light-designer (Opus: content.json, renders itself) -> render + word check + qa.py + gates
+// (scripts) -> output/<slug>/<name> - light.pdf beside the files there (job folder jobs/light-<slug>/).
+const LIGHT_HELP = {
+  go: 'true = rebuild this PDF as a light-background design in the fixed Tata template; false = leave it as it is',
+  pages: '"all", or the page numbers to rebuild, e.g. [1, 3]; the other pages stay exactly as the source',
+  illustrations: '"frame" = illustrations and photos kept in rounded frames; "omit" = decorative illustrations left out (photos, charts and logos always stay)',
+  qr_style: '"dark-on-white" = QR code redrawn dark on a white tile (scans best); "as-source" = the source QR picture as it is',
+  footer: 'REQUIRED, the footer is never changed without your answer (user 2026-12-17): "strip" = the source\'s footer kept as a strip across the page bottom (solid Royal band: info line, contact button, social icons, legal text); "line" = a thin rule with the legal text and the social icons, the info line moves into a contact panel',
+  notes: 'anything else the designer should know: what to emphasise, layout wishes, pages to treat differently',
+};
+async function lightBrief(pdf) {
+  const f = pdf.replace(/\.pdf$/i, '.light.json'), sha = crypto.createHash('sha256').update(fs.readFileSync(pdf)).digest('hex');
+  const b = readJ(f, null);
+  if (b && b._source_sha === sha && (b.go === false || (b.go === true && ['strip', 'line'].includes(b.footer)))) return b;
+  const found = JSON.parse((await py('tools/light/extract.py', 'scan', pdf)).out.trim() || '{}');
+  // the user's answers survive a new scan; a changed source file is asked again (go back to null)
+  const keep = b && b._source_sha === sha ? b : {};
+  writeJ(f, { _question: `Rebuild "${path.basename(pdf)}" as a light-background design? Fill in the answers below, then run: node tools/job.mjs light "${rel(pdf)}"`,
+    _found: { ...found, note: b && b._source_sha !== sha ? 'the source PDF changed since your last answer: please answer again' : undefined },
+    _help: LIGHT_HELP, _source_sha: sha, go: null, pages: keep.pages ?? 'all', illustrations: keep.illustrations ?? 'frame', qr_style: keep.qr_style ?? 'dark-on-white', footer: keep.footer ?? null, notes: keep.notes ?? '' });
+  return null;
+}
+async function lightJob(pdf, brief, opts) {
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(pdf)).digest('hex');
+  const base = path.basename(pdf, '.pdf').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);   // the pipeline's slug: output folder
+  let slug = `light-${base.slice(0, 54)}`; const old = readJ(path.join(JOBS, slug, 'job.json'));
+  if (old?.source && old.source.sha256 !== sha && path.resolve(old.source.path).toLowerCase() !== path.resolve(pdf).toLowerCase()) slug = `${slug.slice(0, 51)}-${sha.slice(0, 8)}`;
+  const dir = path.join(JOBS, slug), m0 = readJ(path.join(dir, 'job.json'));
+  // --continue: the designer's content.json is kept and only the scripts run again (after a script fix or a hand fix of
+  // content.json): no designer call. Otherwise a light job always starts clean.
+  const cont = opts.cont && m0 && m0.source.sha256 === sha && fs.existsSync(path.join(dir, '03-build/light/content.json'));
+  if (m0 && ['delivered', 'escalated'].includes(m0.state) && !opts.fresh && !cont && m0.source.sha256 === sha) { console.log(`skipped (already ${m0.state}; --continue to rebuild from its content.json, --fresh to redo): ${slug}`); return; }
+  if (!cont) {
+    if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+    const r0 = await sh('node', ['tools/new-job.mjs', pdf, slug]); if (r0.code) throw new Error(`new-job failed: ${r0.err || r0.out}`);
+  }
+  // the template's empty example rows (F-001 / P-001 / Q-1) are not questions: the pipeline's intake fills the map, a light job has none
+  const cm = path.join(dir, 'approved-change-map.md');
+  fs.writeFileSync(cm, read(cm, '').split('\n').filter((l) => !/^\| [FP]-001 \|( \|){4}/.test(l) && !/^\| Q-1 \| F-001 \| \|/.test(l)).join('\n'));
+  fs.mkdirSync(path.join(dir, 'logs'), { recursive: true }); fs.mkdirSync(path.join(dir, '05-qa'), { recursive: true });
+  const n = (await py('-c', 'import sys, pymupdf; print(len(pymupdf.open(sys.argv[1])))', pdf)).out.trim();
+  const prev = cont ? m0 : null;
+  const job = { slug, dir, meta: { ...(prev ? { calls: prev.calls, tokens_total: prev.tokens_total, tokens_run_start: prev.tokens_total, calls_run_start: prev.calls.length } : {}), slug, light: true, base_slug: base, brief, source: { path: pdf, sha256: sha }, created: new Date().toISOString(), started: new Date().toISOString(),
+    state: 'running', stages: {}, ...(prev ? {} : { calls: [], tokens_total: 0 }), version: 'light', pages: Array.from({ length: +n }, (_, i) => ({ page: i + 1, tier: 'T2' })), pid: process.pid } };
+  save(job);
+  const L = path.join(dir, '03-build/light'), Lr = rel(L), J = rel(dir);
+  const done = (state, why) => {
+    Object.assign(job.meta, { state, reason: why, finished: new Date().toISOString() });
+    job.meta.seconds_total = Math.round((Date.parse(job.meta.finished) - Date.parse(job.meta.started)) / 1000);
+    const pdfL = path.join(L, 'light.pdf');
+    if (fs.existsSync(pdfL)) {
+      const d = outDir(base); fs.mkdirSync(d, { recursive: true });
+      const all = readJ(WROTE, {}), mine = all[slug] || {}, name = path.basename(pdf, '.pdf'), tag = state === 'delivered' ? ' - light' : ' - light - NOT FINAL';
+      for (const f of fs.readdirSync(d)) if (mine[f] && fs.statSync(path.join(d, f)).isFile() && mine[f] === md5(path.join(d, f))) fs.rmSync(path.join(d, f));
+      let file = `${name}${tag}.pdf`; for (let k = 2; fs.existsSync(path.join(d, file)); k++) file = `${name}${tag} (${k}).pdf`;
+      fs.copyFileSync(pdfL, path.join(d, file));
+      const wc = readJ(path.join(L, 'wordcheck.json'), { pages: [] }), fit = readJ(path.join(L, 'fit.json'), []);
+      const fnd = readJ(path.join(dir, '05-qa/QA-FINDINGS.json'), { findings: [] }).findings || [];
+      const qa = [`# Light redesign: ${name}`, '', `State: ${state}${why ? ` (${why})` : ''}`, '', `Brief: ${JSON.stringify(Object.fromEntries(Object.entries(brief).filter(([k]) => !k.startsWith('_'))))}`, '',
+        read(path.join(L, 'qa/GATES.md'), 'gates not run'), '', '## Word check (every source word on its page, nothing added)',
+        ...wc.pages.map((p) => `- p${p.page}${p.ocr ? ' (OCR)' : ''}: ${p.status}${p.missing.length ? `; missing ${p.missing.join(' ')}` : ''}${p.added.length ? `; added ${p.added.join(' ')}` : ''}`),
+        ...((wc.ocr_explained || []).length ? ['', 'Words the designer called OCR errors (check them on the source page):', ...wc.ocr_explained.map((x) => `- ${x}`)] : []), '',
+        '## Layout vs the source (lines moved / size of text vs body text)', ...readJ(path.join(L, 'layout.json'), []).map((x) => `- p${x.page}: ${x.moved} of ${x.matched} lines moved${x.changed ? ' - LAYOUT CHANGED' : ''}; ${x.hierarchy.length} hierarchy change(s)${x.hierarchy.length ? `: ${x.hierarchy.slice(0, 4).map((h) => `"${h.text}" x${h.source} -> x${h.now}`).join('; ')}` : ''}`), '',
+        // every picture of the source should be in the light page (user 2026-12-17: "we lost the image completely")
+        ...(() => { const json = read(path.join(L, 'content.json'), ''), all = readJ(path.join(L, 'assets.json'), []), on = (x) => json.includes(`"${x.id}"`);
+          // a cut from inside a picture (part of a background photo) counts as that picture used
+          const inside = (c, x) => c.page === x.page && c.bbox[0] >= x.bbox[0] && c.bbox[1] >= x.bbox[1] && c.bbox[2] <= x.bbox[2] && c.bbox[3] <= x.bbox[3];
+          const pics = all.filter((x) => ['image', 'background'].includes(x.kind) && !on(x) && !all.some((c) => c !== x && c.kind === 'image' && on(c) && inside(c, x)));
+          return ['## Pictures of the source not used', ...(pics.length ? pics.map((x) => `- ${x.id} (${x.kind}, p${x.page}, ${x.w}x${x.h}pt): check it was only decoration`) : ['none']), '']; })(),
+        '## Fit', ...fit.map((x) => `- p${x.page}: ${x.over ? `OVERFLOW ${x.over}pt` : 'fits'}, filled ${x.fill}%, type x${x.s}, space x${x.g}`), '',
+        '## Designer remarks', ...(fnd.length ? fnd.map((f) => `- ${f.id} p${f.page} [${f.severity}] ${f.what}`) : ['none'])].join('\n') + '\n';
+      fs.writeFileSync(path.join(d, `${name} - LIGHT-QA.md`), qa);
+      all[slug] = { [file]: md5(path.join(d, file)), [`${name} - LIGHT-QA.md`]: md5(path.join(d, `${name} - LIGHT-QA.md`)) }; writeJ(WROTE, all);
+      log(job, `output: ${rel(d)}/${file}`);
+    }
+    save(job); log(job, `FINISHED ${state}${why ? `: ${why}` : ''}`);
+  };
+  try {
+    log(job, `light redesign: ${path.basename(pdf)} (${n} pages), brief ${JSON.stringify({ pages: brief.pages, illustrations: brief.illustrations, qr_style: brief.qr_style, footer: brief.footer })}`);
+    if (!cont) { const x = await py('tools/light/extract.py', J); if (x.code) return done('escalated', `extract failed: ${(x.err || x.out).slice(-300)}`); log(job, x.out.trim().split('\n').pop()); }
+    else log(job, 'light --continue: content.json kept, scripts only');
+    const keep = brief.pages === 'all' || !Array.isArray(brief.pages) ? [] : job.meta.pages.map((p) => p.page).filter((p) => !brief.pages.includes(p));
+    const size = (await py('-c', 'import sys, pymupdf; r = pymupdf.open(sys.argv[1])[0].rect; print(f"{r.width:.0f} x {r.height:.0f} pt, " + ("landscape" if r.width > r.height else "portrait"))', pdf)).out.trim();
+    const task = (extra) => `Light folder: ${Lr}. Source pages: ${n}, ${size} (the template uses the same page size: plan the layout for it). The user's brief: pages to rebuild ${keep.length ? JSON.stringify(brief.pages) + ` (pages ${keep.join(', ')}: {"keep_source": true})` : 'all'}; illustrations "${brief.illustrations}"; qr_style "${brief.qr_style}"; footer_style "${brief.footer}".${brief.notes ? `\nUser's notes for this redesign: ${brief.notes}` : ''}${extra ? `\n${extra}` : ''}`;
+    const tools = ['Read', 'Write', 'Edit', 'Bash(python -P -E tools/light/render.py *)', 'Bash(python -P -E tools/light/wordcheck.py *)', 'Bash(python -P -E tools/light/extract.py cut *)'];
+    let a = cont ? { text: '' } : await agent(job, 'light-designer', task(''), { model: 'opus', tools, turns: 45 });
+    // the designer could not show a page (an infographic no block fits): a question for the user, never flattened
+    if (/^\s*blocked/i.test(a.text)) return done('needs_answer', `the designer asks: ${a.text.trim().slice(0, 600)}`);
+    const check = async () => {
+      const r = await py('tools/light/render.py', J); if (r.code) return `render: ${r.out.trim().split('\n').slice(-4).join(' | ')}`;
+      const w = await py('tools/light/wordcheck.py', J); if (w.code) return `word check: ${w.out.trim().split('\n').filter((l) => /FAIL/.test(l)).join(' | ').slice(0, 1500)}`;
+      return '';
+    };
+    let fault = fs.existsSync(path.join(L, 'content.json')) ? await check() : `no content.json (designer: ${a.text.slice(0, 200)})`;
+    if (fault && !cont && fs.existsSync(path.join(L, 'content.json'))) {   // one repair round, with the failure named
+      log(job, `light: ${fault}; one repair call`);
+      a = await agent(job, 'light-designer', task(`Your content.json is written; fix it. The scripts report: ${fault}`), { model: 'opus', tools, turns: 25 });
+      fault = await check();
+    }
+    if (fault) return done('escalated', fault);
+    const qaDir = path.join(L, 'qa'), out = path.join(L, 'light.pdf');
+    await py('tools/inplace/qa.py', J, out, qaDir);
+    const g = await py('tools/gates.py', J, out, qaDir), gates = readJ(path.join(qaDir, 'gates.json'), {});
+    job.meta.final_pdf = rel(out); job.meta.outcomes = { portal: gates.portal?.status, internal: gates.internal?.status, visual: gates.visual?.status };
+    // the simple flow: content and the portal decide; design remarks travel with the file (LIGHT-QA.md)
+    if (gates.portal?.status !== 'pass') return done('escalated', `portal: ${gates.portal?.verdict}`);
+    // content: tools/light/wordcheck.py above is the content gate here (it reads OCR pages too; compare.mjs sees no
+    // source words on a page drawn as shapes and calls every output word "extra")
+    const hard = (gates.internal?.gates || []).filter((x) => x.status === 'fail' && /page count|page geometry|flagged|prohibited|links|font/i.test(x.name));
+    if (hard.length) return done('escalated', hard.map((x) => `${x.name}: ${x.detail}`).join('; ').slice(0, 600));
+    done('delivered', g.code ? 'design remarks in LIGHT-QA.md' : '');
+  } catch (e) {
+    if (e.pause) { job.meta.state = 'paused'; job.meta.reason = `${e.message} (run the same command again after the reset)`; save(job); log(job, job.meta.reason); return; }
+    done('escalated', e.message);
+  }
+}
+async function light(args) {
+  const pdfs = args.filter((a) => a.toLowerCase().endsWith('.pdf')).map((p) => path.resolve(p)), opts = { fresh: args.includes('--fresh'), cont: args.includes('--continue') };
+  fs.mkdirSync(JOBS, { recursive: true }); writeJ(NOMCP, { mcpServers: {} });
+  const go = [], asked = [];
+  for (const p of pdfs) {
+    const b = await lightBrief(p);
+    if (!b) asked.push(p); else if (b.go) go.push([p, b]); else console.log(`not rebuilt (go: false in ${path.basename(p, '.pdf')}.light.json): ${path.basename(p)}`);
+  }
+  if (asked.length) {
+    // the questions, per folder, in one file (like QUESTIONS.md for client questions)
+    for (const dir of [...new Set(asked.map((p) => path.dirname(p)))]) {
+      const here = asked.filter((p) => path.dirname(p) === dir).map((p) => [p, readJ(p.replace(/\.pdf$/i, '.light.json'))]);
+      fs.writeFileSync(path.join(dir, 'LIGHT-QUESTIONS.md'), ['# Light redesign: your answers first', '',
+        'Nothing is rebuilt until you answer. For each PDF, open `<pdf>.light.json` beside it, set "go" to true (or false),',
+        'choose "footer" ("strip" or "line": it is never changed without your answer) and check the other answers, then run',
+        'the same command again.', '',
+        ...Object.entries(LIGHT_HELP).map(([k, v]) => `- **${k}**: ${v}`), '',
+        '| PDF | pages | dark pages | text drawn as shapes (OCR) | pictures |', '|---|---|---|---|---|',
+        ...here.map(([p, b]) => `| ${path.basename(p)} | ${b._found.pages} | ${(b._found.dark_pages || []).join(', ') || 'none'} | ${(b._found.outlined_text_pages || []).join(', ') || 'none'} | ${b._found.pictures} |`)].join('\n') + '\n');
+    }
+    console.log(`\nWAITING FOR YOUR ANSWERS (light redesign is never switched on without them): ${asked.length} PDF(s)\n` + asked.map((p) => `  ${rel(p.replace(/\.pdf$/i, '.light.json'))}`).join('\n')
+      + `\nQuestions: ${[...new Set(asked.map((p) => rel(path.join(path.dirname(p), 'LIGHT-QUESTIONS.md'))))].join(', ')}`);
+  }
+  await pool(go, 3, ([p, b]) => lightJob(p, b, opts));
+  if (go.length) status();
+}
+
 let [cmd, ...rest] = process.argv.slice(2);
-const real = () => fs.readdirSync(JOBS).filter((s) => !/^(regress|look)-/.test(s)).map((s) => readJ(path.join(JOBS, s, 'job.json'))).filter(Boolean);
+const real = () => fs.readdirSync(JOBS).filter((s) => !/^(regress|look|light)-/.test(s)).map((s) => readJ(path.join(JOBS, s, 'job.json'))).filter(Boolean);
 if (cmd === 'learn') {
   // what was changed after the system's build (build in jobs/ vs the file now in output/), and what became of each source
   // object in that file (kept / removed / recoloured / changed): the examples the Look step is shown. 0 tokens.
@@ -804,6 +952,7 @@ if (cmd === 'regress') {
   rest = [...regress.map((m) => m.source.path), '--scripts-only', '--regress', ...rest.filter((a) => a === '--accept')]; cmd = 'run';
 }
 if (cmd === 'status') status();
+else if (cmd === 'light') await light(rest);
 else if (cmd === 'run') {
   const flag = (k, d) => (rest.includes(k) ? rest[rest.indexOf(k) + 1] : d);
   const qcFlag = flag('--qc-limit', null);
@@ -822,7 +971,7 @@ else if (cmd === 'run') {
     // intake, proofread or advisor call (SYSTEM-PLAN step 3)
     // --continue (user 2026-12-08): an escalated job, or one delivered with design remarks, goes on from its plan and its
     // fixed settings files, as a re-answer
-    if (!opts.fresh && opts.cont && ['escalated', 'delivered', 'needs_manual'].includes(j.meta.state)) {
+    if (!opts.fresh && opts.cont && ['escalated', 'delivered', 'needs_manual', 'failed'].includes(j.meta.state)) {
       const planF = path.join(j.dir, '05-qa/JOB-PLAN.json'), p = readJ(planF, null);
       if (p?.design_before_look) { delete p.design_before_look; writeJ(planF, p); }   // the settings as fixed now are the baseline
       j.meta.state = 'needs_answer'; j.meta.answers_sha = null;
@@ -866,4 +1015,4 @@ else if (cmd === 'run') {
     if (rest.includes('--accept')) { fs.mkdirSync(path.dirname(BASE), { recursive: true }); writeJ(BASE, { ...base, ...now }); console.log(`baseline saved: ${rel(BASE)}`); }
     else if (md.some((l) => l.includes('WORSE'))) process.exitCode = 1;
   }
-} else if (!['learn', 'look'].includes(cmd)) console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] [--fresh] [--scripts-only] | status | learn <job...> | regress [job...] [--accept]');
+} else if (!['learn', 'look'].includes(cmd)) console.log('Usage: node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4] [--qc-limit N (1-20; default: set per batch)] [--fresh] [--scripts-only] | light <pdf...> [--fresh|--continue] (asks first: <pdf>.light.json) | status | learn <job...> | regress [job...] [--accept]');

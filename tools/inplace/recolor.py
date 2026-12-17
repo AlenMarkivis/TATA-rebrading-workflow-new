@@ -356,6 +356,7 @@ def rewrite(data, M, ctx=None, ctm0=ID, done=None, fonts=None, fill0=None, impli
                 glue(out)
                 out.append(op_for(tdst, False) + b' ' + raw_operands + b' ' + tok + b' ' + restore)
                 operands = []; continue
+        if tok in (b'S', b's'): path_pt = None   # a stroke ends the path too: the next fill took its point (first T of the Tata logo, outside keep_boxes)
         if tok in PAINT:
             pt, path_pt = path_pt, None
             if pt and ctx and M.keep_boxes and fill_src is not None and tok != b'n' and                     any(p == ctx.pno and r.contains(pymupdf.Point(ctx.point(pt))) for p, r in M.keep_boxes):

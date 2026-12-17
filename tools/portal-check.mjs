@@ -34,8 +34,10 @@ const counts = rules.severityCounts(findings);
 // What we decided on purpose (helps the QC pass explain REVIEW items to the client).
 const words = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const expected = new Set(), flagged = new Set(), kept = [];
+let renames = 0;   // approved rows that change words
 if (mapFile && fs.existsSync(mapFile)) {
   for (const r of readChangeMap(mapFile)) {
+    if (/approved/i.test(r.status) && r.original !== r.proposed) renames++;
     if (/approved/i.test(r.status) && r.proposed) expected.add(r.proposed.toLowerCase());
     // rows the scripts protected under rules/01 (never a row an agent added: that would let a repair hide a legacy name)
     // + automap's URL rows (golden rule 2, decisions 2026-12-07: "visit kaleyra.com" stays; us-guide-to-mms 2026-12-10)
@@ -54,7 +56,16 @@ const isExpected = (f) => f.match && ([...expected].some((e) => e.includes(f.mat
 // 2026-12-11: "SharePoint, and .NET Framework"); a break our rename made is not in the source, so it still blocks
 const sq = (t) => (t || '').replace(/[…\s]+/g, ' ').trim();
 const inSource = (f) => f.excerpt && original.some((p) => p.page === f.page && sq(p.text).includes(sq(f.excerpt)));
-const isAccepted = (f) => (f.rule === 'R-8.9' && f.origin === 'PRE-EXISTING') || (f.rule === 'R-6.2' && f.origin === 'PRE-EXISTING' && inSource(f)) || !!f.match && kept.some((k) => (!f.page || k.page === f.page) && ` ${k.text} `.includes(` ${words(f.match)} `));
+// a legacy name found on the page only inside email addresses ("MES@tatacommunications.com") is a real mailbox: kept (user
+// 2026-12-14, decisions.md; automap sees no row for a token the name map has no alias for: broadcast case studies 2026-12-15)
+const inEmailOnly = (f) => {
+  if (f.rule !== 'R-3.1' || !f.match || !f.page) return false;
+  const t = pages.find((p) => p.page === f.page)?.text || '', rx = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g, has = (s) => ` ${words(s)} `.includes(` ${words(f.match)} `);
+  return has((t.match(rx) || []).join(' ')) && !has(t.replace(rx, ' '));
+};
+// "No changes made" is right when the user kept the only old name (hubspot-inbound 2026-12-15 "(formerly The Switch)")
+const keptAll = (f) => f.rule === 'R-C.13' && kept.length > 0 && !flagged.size && !renames;
+const isAccepted = (f) => keptAll(f) || inEmailOnly(f) || (f.rule === 'R-8.9' && f.origin === 'PRE-EXISTING') || (f.rule === 'R-6.2' && f.origin === 'PRE-EXISTING' && inSource(f)) || !!f.match && kept.some((k) => (!f.page || k.page === f.page) && ` ${k.text} `.includes(` ${words(f.match)} `));
 
 const s = res.summary;
 let md = `# Portal rulebook check (rulebook ${rules.RULEBOOK_VERSION}, name map ${names.NAME_MAP_VERSION})\n\n`;

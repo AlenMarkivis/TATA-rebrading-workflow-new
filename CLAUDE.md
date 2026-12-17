@@ -20,6 +20,12 @@ node tools/job.mjs run <pdf...> [--colour-scope all|none] [--redesign 2,4]   # w
     [--continue]       # an escalated, needs_manual or delivered job goes on from its plan + fixed settings files (rebuild from v2, no intake/proofread/Look)
     [--scripts-only]   # scripts trial: no agent call, 0 tokens, nothing written to output/
 node tools/job.mjs status                                                     # jobs/STATUS.md: state, outcomes, tokens, time
+node tools/job.mjs light <pdf...> [--fresh]   # light redesign in the fixed template (tools/light/, role team/light-designer.md);
+                                       # ALWAYS asks first: writes <pdf>.light.json + LIGHT-QUESTIONS.md and builds nothing until
+                                       # the user sets "go": true there. Never start it, or set "go", without the user's answer.
+                                       # The footer is never changed without asking: "footer" ("strip" = kept as a Royal strip
+                                       # across the bottom like the source, or "line") is a required answer in the same file.
+                                       # Output: output/<slug>/<name> - light.pdf (+ LIGHT-QA.md) beside the files there
 node tools/job.mjs learn <job...>      # what was changed after the system's build (build in jobs/ vs the file in output/), 0 tokens
 node tools/job.mjs regress [job...] [--accept]   # scripts-only builds of finished PDFs vs their targets -> jobs/REGRESS.md;
                                        # run once before a commit of tool changes, never around each edit and never as part of a

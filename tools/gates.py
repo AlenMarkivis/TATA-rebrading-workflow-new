@@ -122,7 +122,11 @@ def main(job, pdf, qa=None):
     else: portal = dict(status='fail', verdict='NOT RUN', counts={}, blocking=[])
 
     vf = os.path.join(job, '05-qa', 'QA-FINDINGS.json')
-    if os.path.exists(vf):
+    # the findings are about this job's own builds: a PDF from elsewhere (a hand-made redesign checked against the job,
+    # 2026-12-17) is not judged by them
+    if not os.path.abspath(pdf).lower().startswith(os.path.abspath(job).lower() + os.sep):
+        visual = dict(status='pending', open_major=None, note='QA findings are for the job\'s own builds, not this file')
+    elif os.path.exists(vf):
         v = json.load(open(vf, encoding='utf-8'))
         opn = [f for f in v.get('findings') or [] if f.get('status', 'open') == 'open' and f.get('severity') in ('critical', 'major')]
         # a pass needs evidence (review 2026-12-07): a findings list and a design result for every page

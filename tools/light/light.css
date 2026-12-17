@@ -1,0 +1,113 @@
+/* Light redesign template (tools/light/render.py). Palette only: Royal #003080, Cobalt #144CA7, Azure #00AAFF,
+   Grey #717171 (body text on white), White. Trebuchet MS. --s scales type, --g scales vertical space: export.mjs
+   sets both per page so the content fits between the header rule and the footer. */
+@page{size:595.28pt 841.89pt;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Trebuchet MS",sans-serif;color:#717171;-webkit-print-color-adjust:exact}
+a{color:inherit;text-decoration:underline;text-decoration-color:#00AAFF}
+.page{--s:1;--g:1;position:relative;width:595.28pt;height:841.89pt;overflow:hidden;background:#FFFFFF;page-break-after:always}
+.page:last-child{page-break-after:auto}
+.head{position:absolute;left:42pt;right:42pt;top:72pt;border-top:1.25pt solid #003080}
+.foot{position:absolute;left:42pt;right:42pt;bottom:26pt;border-top:.5pt solid #00AAFF;padding-top:7pt;display:flex;justify-content:space-between;align-items:flex-start;column-gap:20pt;font-size:6.5pt;line-height:1.45}
+.foot b{font-weight:bold;color:#144CA7;font-size:8pt;white-space:nowrap}
+.foot .end{display:flex;align-items:center;column-gap:12pt;flex:none}
+.soc{display:flex;column-gap:5pt}
+/* footer strip (brief footer "strip"): the source's bottom band, full width, Royal, white text, white buttons and tiles */
+.foot.strip{left:0;right:0;bottom:0;border-top:none;background:#003080;color:#FFFFFF;padding:12pt 42pt 12pt;display:block}
+.strip .r1{display:flex;justify-content:space-between;align-items:center;column-gap:16pt;padding-bottom:9pt;margin-bottom:8pt;border-bottom:.5pt solid #00AAFF}
+.strip .r1 p{color:#FFFFFF;font-weight:bold;font-size:calc(10pt*var(--s));line-height:1.35}
+.strip .r2{display:flex;justify-content:space-between;align-items:flex-start;column-gap:20pt}
+.strip b{color:#FFFFFF}
+.strip .btn{background:#FFFFFF;color:#003080;font-weight:bold;font-size:8pt;padding:4pt 12pt;border-radius:4pt;text-decoration:none;white-space:nowrap}
+.strip .so{background:#FFFFFF}.strip .so svg{fill:#003080}.strip .so svg [stroke]{stroke:#003080}.strip .so svg [fill="#003080"]{fill:#FFFFFF}
+.so{display:flex;width:16pt;height:16pt;border-radius:4pt;background:#003080;align-items:center;justify-content:center}
+.so svg{width:10pt;height:10pt}
+.body{position:absolute;left:42pt;right:42pt;top:96pt}
+.body>*+*{margin-top:calc(16pt*var(--g))}
+.body>.heading{margin-top:calc(26pt*var(--g))}
+h1,.h1{color:#003080;font-weight:bold;font-size:calc(25pt*var(--s));line-height:1.18;letter-spacing:-.2pt}
+h2,.h2{color:#003080;font-weight:bold;font-size:calc(20pt*var(--s));line-height:1.2}
+.accent{display:block;color:#144CA7}
+h3{color:#003080;font-weight:bold;font-size:calc(15pt*var(--s));line-height:1.25}
+h4{color:#144CA7;font-weight:bold;font-size:calc(12pt*var(--s));line-height:1.3}
+p,li{font-size:calc(10pt*var(--s));line-height:1.55}
+.lead{color:#003080;font-size:calc(12pt*var(--s));line-height:1.5}
+.paras>p+p{margin-top:calc(9pt*var(--g))}
+ul.bullets{list-style:none;display:grid;row-gap:calc(5pt*var(--g))}
+ul.bullets li{position:relative;padding-left:14pt}
+ul.bullets li:before{content:"";position:absolute;left:0;top:.55em;width:5pt;height:5pt;background:#00AAFF;border-radius:1pt}
+.frame{border-radius:12pt;overflow:hidden;background:#003080}
+.frame img,.banner img{width:100%;height:100%;display:block}
+.banner{margin-left:-42pt;margin-right:-42pt;overflow:hidden;background:#003080}
+h3.hi{display:flex;align-items:center;column-gap:8pt}h3.hi img{height:1.4em;width:auto}
+.btn{display:inline-block;background:#FFFFFF;color:#003080;font-weight:bold;font-size:8.5pt;padding:5pt 14pt;border-radius:5pt;text-decoration:none;white-space:nowrap}
+.cta .bw{margin-top:10pt}
+/* hub infographic */
+.hub{display:grid;align-items:center;column-gap:0}
+.hubring{position:relative}.hubring svg{position:absolute;inset:0;width:100%;height:100%}
+.hubc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#003080;display:flex;align-items:center;justify-content:center;text-align:center;padding:6pt}
+.hubc span{color:#FFFFFF;font-weight:bold;font-size:calc(11pt*var(--s));line-height:1.2}
+.hubic{position:absolute;width:38pt;height:38pt}.hubic img{width:22pt;height:22pt}
+.hubside{position:relative}
+.hubit{position:absolute;left:0;right:0;transform:translateY(-50%)}
+.hubside.l .hubit{text-align:right;padding-right:10pt}.hubside.r .hubit{padding-left:10pt}
+.hubit h4{font-size:calc(11pt*var(--s))}.hubit p{font-size:calc(9pt*var(--s));line-height:1.4;margin-top:2pt}
+/* timeline infographic */
+.tl{position:relative;display:grid;row-gap:calc(6pt*var(--g))}
+.tl:before{content:"";position:absolute;left:50%;top:10pt;bottom:10pt;border-left:1.5pt solid #00AAFF}
+.tl.one:before{left:25pt}
+.trow{display:grid;grid-template-columns:1fr 60pt 1fr;align-items:center}
+.tl.one .trow{grid-template-columns:0 50pt 1fr}
+.tl-c{display:flex;justify-content:center;position:relative}
+.tl-l .tlx{text-align:right}
+.tlx h4{font-size:calc(11.5pt*var(--s))}.tlx p{font-size:calc(9.5pt*var(--s));line-height:1.45;margin-top:2pt}
+.split{display:grid;column-gap:20pt}
+.split>div>*+*{margin-top:calc(12pt*var(--g))}
+/* challenge -> approach -> outcome rows */
+.flow{display:grid;row-gap:calc(12pt*var(--g))}
+.row{display:grid;align-items:stretch;min-height:calc(68pt*var(--g))}
+.row.r3{grid-template-columns:1fr 14pt 128pt 14pt 1fr}.row.r2{grid-template-columns:1fr 14pt 1fr}
+.cell{border-radius:9pt;display:flex;align-items:center;padding:8pt 12pt;font-size:calc(10pt*var(--s));line-height:1.35;font-weight:bold}
+.cell.ch{border:.75pt solid #00AAFF;color:#003080}
+.cell.ap{background:#144CA7;color:#FFFFFF;justify-content:center;text-align:center;font-weight:normal}
+.cell.oc{background:#003080;color:#FFFFFF}
+.cell img{height:28pt;width:30pt;object-fit:contain;margin-right:11pt;flex:none}
+.arr{display:flex;align-items:center;justify-content:center}.arr svg{width:9pt;height:12pt}
+/* cards */
+.cards{display:grid;gap:14pt}
+.card{border:.75pt solid #00AAFF;border-radius:10pt;padding:calc(15pt*var(--g)) 16pt}
+.card .hd{display:flex;align-items:center;column-gap:11pt;margin-bottom:calc(8pt*var(--g))}
+.ic{width:42pt;height:42pt;border-radius:50%;background:#FFFFFF;border:1.25pt solid #144CA7;display:flex;align-items:center;justify-content:center;flex:none}
+.ic img{width:26pt;height:26pt;object-fit:contain}
+.card p{font-size:calc(9.5pt*var(--s));line-height:1.45}
+/* tick list */
+.checks{display:grid;row-gap:calc(13pt*var(--g))}
+.chk{display:grid;grid-template-columns:22pt 1fr;column-gap:10pt}
+.chk svg{width:18pt;height:18pt;margin-top:1pt}
+.chk h4{font-size:calc(11.5pt*var(--s))}.chk p{margin-top:2pt}
+/* icon list */
+.ilist .irow{display:grid;grid-template-columns:28pt 1fr;column-gap:12pt;align-items:center;padding:calc(11pt*var(--g)) 0;border-bottom:.5pt solid #00AAFF}
+.ilist .irow:first-child{border-top:.5pt solid #00AAFF}
+.ilist img{width:24pt;height:24pt;object-fit:contain}
+.ilist .irow.ni{grid-template-columns:1fr}
+.ilist b{color:#144CA7}
+/* figures */
+.stats{display:grid;gap:14pt}
+.stat{border-top:2pt solid #00AAFF;padding-top:8pt}
+.stat .v{color:#003080;font-weight:bold;font-size:calc(26pt*var(--s));line-height:1.1}
+.stat p{margin-top:4pt}
+.quote{border-left:3pt solid #00AAFF;padding:2pt 0 2pt 16pt}
+.quote p{color:#003080;font-size:calc(13pt*var(--s));line-height:1.45}
+.quote .by{color:#144CA7;font-weight:bold;font-size:calc(9.5pt*var(--s));margin-top:6pt}
+table.tbl{width:100%;border-collapse:collapse;font-size:calc(9.5pt*var(--s));line-height:1.4}
+.tbl th{background:#003080;color:#FFFFFF;text-align:left;padding:6pt 8pt;font-weight:bold}
+.tbl td{padding:6pt 8pt;border-bottom:.5pt solid #00AAFF;vertical-align:top}
+.logos{display:flex;flex-wrap:wrap;align-items:center;gap:14pt 24pt}
+.logos img{object-fit:contain}
+/* contact panel, pinned above the footer */
+.cta{background:#003080;border-radius:12pt;display:grid;grid-template-columns:1fr auto;column-gap:24pt;align-items:center;padding:20pt 22pt 20pt 26pt}
+.cta.pin{position:absolute;left:42pt;right:42pt;bottom:56pt}
+.cta p{color:#FFFFFF;font-size:calc(12.5pt*var(--s));line-height:1.4;font-weight:bold}
+.cta p.s{font-size:calc(10.5pt*var(--s));margin-top:9pt;font-weight:normal}
+.qr{background:#FFFFFF;border-radius:8pt;padding:7pt;width:84pt;height:84pt}
+.qr img{width:100%;height:100%;display:block}

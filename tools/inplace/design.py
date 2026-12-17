@@ -20,8 +20,9 @@ design.json:
    "whiten":  [[page, [x0,y0,x1,y1], ["#144CA7"]]],   # icon parts in these colours inside the area -> white
    "white_icons": [[page, [x0,y0,x1,y1], "#144CA7", 1.4]],  # D1: white square tiles with the glyph knocked out (social
                                                  #   icons) -> plain white glyph, no tile, on this solid background
-   "move_text": [[page, "Operate", dx, dy]],     # D7: move one live text span (exact text on that page) by dx,dy pt;
-                                                 #   same font, size, colour, baseline (re-set via redaction of its text only)
+   "move_text": [[page, "Operate", dx, dy]],    # D7: move one live text span (exact text on that page, or ["text", baseline y] when it occurs more than once) by dx,dy pt;
+                                                 #   same font, size, colour, baseline (re-set via redaction of its text only);
+                                                 #   part of a span works too; optional 5th value: size factor
    "tile_to_band": [[page, [x0,y0,x1,y1]]],      # D1: azure social-icon tiles whose first path starts in the area are painted
                                                  #   in the band's own Royal->Cobalt gradient colour (white glyph stays). Chromium
                                                  #   exports only (blocks `q .24 .. cm`, band gradient stops 0.4286 over 833 pt)
@@ -33,14 +34,14 @@ design.json:
                                                  #   icons on a 25 pt pitch) are cut at the middle of the overlap
    "text_layer": [[page, [x0,y0,x1,y1], "text"]],   # invisible, searchable text over outlined (vector) text
    "flatten": [[page, op]],                      # a form faded by a soft mask under text -> drawn solid (no fade)
-   "social_tiles": [[page, [x0,y0,x1,y1]]],     # D1: raster icons in these social link areas -> standard rounded tiles
+   "social_tiles": [[page, [x0,y0,x1,y1], "linkedin|x|youtube|facebook|instagram" (optional: an icon with no link)]],     # D1: raster icons in these social link areas -> standard rounded tiles
    "blue_keep": {"WxH": [[fx0,fy0,fx1,fy1]]},     # parts of a blue_images picture that keep their colours (fractions of it)
    "blue_images": ["WxH!"],                     # "!": recolour the picture even when it reads as a photo (use with blue_only)
    "blue_only": {"WxH": ["purple"]},            # only these colour families of a blue_images picture change: red orange yellow green purple
    "hue_shift": ["WxH"],                         # raster artwork in the old teal: teal hues -> Cobalt (other colours kept)
    "paper":   [[page, op]],                      # a pale patterned full-page image the page needs as its paper -> plain white
    "remove_logo": [[page, [x0,y0,x1,y1], "image|vector|pixels"]],
-   "shading_stops": [[page, op, {"#FF8636": "#144CA7"}]],   # one sh op's gradient stops in a colour -> another  # old izo logos (logos.py find): deleted, never covered
+   "shading_stops": [[page, op, {"#FF8636": "#144CA7"}]],   # one sh op's (or a form Do op's) gradient stops in a colour -> another; "*": every stop; CMYK stops too  # old izo logos (logos.py find): deleted, never covered
    "move": [[page, [x0,y0,x1,y1], dx, dy]],     # what is inside the box (paths, text, link) moves (user layout fix)
    "drop_shadows": [[page, "Fm1"]],             # a tile/panel form's soft-masked shadow layer is removed (grey boxes in browsers)
    "warm_keep": ["#RRGGBB"],                     # gradient stops warm_gradients leaves as they are (skin, hair)
@@ -67,7 +68,7 @@ import json, math, os, pathlib, re, sys
 import numpy as np
 import pymupdf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -P drops the script dir
-from text_edit import redact_keep_links
+from text_edit import band, redact_keep_links
 
 OP = re.compile(rb'/([A-Za-z0-9_.+-]+)\s+(Do|sh)\b')
 
@@ -1398,8 +1399,13 @@ def realign_underlines(doc, src):
         def tight(pg, s):   # the words' own extent: a span's box also holds its trailing space
             t = pg.search_for(s['text'].strip(), clip=pymupdf.Rect(s['bbox']) + (-1, -1, 1, 1))
             return dict(s, bbox=(t[0].x0, s['bbox'][1], t[-1].x1, s['bbox'][3])) if t else s
-        for d in sp.get_drawings():
+        drawn = sp.get_drawings()
+        cover = [e for e in drawn if 'f' in e['type'] and (e.get('fill_opacity') or 0) >= 0.99 and e['rect'].height > 4
+                 and len(e['items']) == 1]   # one solid box; a card frame is two boxes with a hole
+        for d in drawn:
             r = d['rect']
+            # an old footer link hidden under a later fill (cdn-datasheet p2 2026-12-15): its underline came back under the CTA
+            if any(e['seqno'] > d['seqno'] and e['rect'].x0 <= r.x0 and e['rect'].x1 >= r.x1 and e['rect'].y0 < r.y0 and e['rect'].y1 > r.y1 for e in cover): continue
             # a stroked line, or a thin filled bar (Word exports: whatsapp-buttons p5, maximise p9 2026-12-08)
             bar = d['type'] == 'f' and len(d['items']) == 1 and d['items'][0][0] == 're'
             if not (d['type'] == 's' or bar) or r.height > (1.2 if bar else 1) or r.width < 8 or len(d['items']) > 3: continue
@@ -1934,13 +1940,15 @@ def social_vector(doc, areas):
     for pno in sorted({a[0] for a in areas}):
         page = doc[pno - 1]; shot = page.get_pixmap(dpi=72); links = page.get_links()
         items = []
-        for _, box in (a for a in areas if a[0] == pno):
+        for _, box, *net in (a for a in areas if a[0] == pno):
             area = pymupdf.Rect(box)
+            # shown text only: an old copyright line hidden under the footer ran across the icons (cdn-esd p2 2026-12-15)
+            words = any(s['alpha'] and s['text'].strip() for b in page.get_text('dict', clip=area)['blocks'] for l in b.get('lines', []) for s in l['spans'])
             # an icon is small, about square and holds no text: a text link to a network ("Watch now", Power p14) is content
-            if max(area.width, area.height) > 60 or max(area.width, area.height) > 1.4 * min(area.width, area.height) or page.get_text('text', clip=area).strip():
+            if max(area.width, area.height) > 60 or max(area.width, area.height) > 1.4 * min(area.width, area.height) or words:
                 print(f'  p{pno} social link area {[round(v) for v in area]}: not an icon (size or text), left as it is'); continue
             uri = next((l.get('uri') or '' for l in links if (pymupdf.Rect(l['from']) & area).get_area() >= 0.5 * min(area.get_area(), pymupdf.Rect(l['from']).get_area()) > 0), '')
-            items.append((area, next((n for n, rx in NETWORKS if re.search(rx, uri, re.I)), None)))
+            items.append((area, next((n for n, rx in NETWORKS if re.search(rx, uri, re.I)), *(net or [None]))))
         rows = []
         for it in sorted(items, key=lambda i: (i[0].y0, i[0].x0)):
             row = next((r for r in rows if abs((r[0][0].y0 + r[0][0].y1) - (it[0].y0 + it[0].y1)) / 2 < 4), None)
@@ -2521,6 +2529,19 @@ def drop_shadows(doc, items):
         if new != data: doc.update_stream(fx, new); print(f'  p{pno} {name}: drop shadow removed')
 
 
+def hide_removed(doc, cfg):
+    """On a page with a `move`, the `remove` ops go before it: the moved copy took the washes along and the move shifted the
+    op numbers, so every wash came back (sailgp 2026-12-15). An empty clip, as in move_boxes: the op count stays."""
+    for p in {m[0] for m in cfg.get('move', [])}:
+        idx = {r[1] for r in cfg.get('remove', []) if r[0] == p} - {c[1] for c in cfg.get('card', []) if c[0] == p}
+        if not idx: continue
+        xref = page_stream(doc, doc[p - 1]); data = doc.xref_stream(xref)
+        for i, m in reversed(list(enumerate(ops(data)))):
+            if i in idx: data = data[:m.start()] + b'q 0 0 0 0 re W n ' + m.group(0) + b' Q' + data[m.end():]
+        doc.update_stream(xref, data)
+        cfg['remove'] = [r for r in cfg['remove'] if r[0] != p or r[1] not in idx]
+
+
 def move_boxes(doc, items):
     """[[page, [x0,y0,x1,y1], dx, dy]]: what is drawn inside the box (vector paths, text, its link) moves by dx, dy
     (user 2026-12-04, Bajaj p6 "align the paragraph and CTA to left"). The box's look is copied as vector content from
@@ -2618,11 +2639,19 @@ def shading_stops(doc, items):
     2026-12-07: Royal -> orange plane; the orange cloud sides share that stop and stay)."""
     for pg, op, cmap in items:
         page = doc[pg - 1]; mm = ops(doc.xref_stream(page_stream(doc, page)))
-        if op >= len(mm) or mm[op].group(2) != b'sh': print(f'  p{pg} op {op}: not a shading, skipped'); continue
-        t, v = doc.xref_get_key(page.xref, 'Resources/Shading/' + mm[op].group(1).decode())
-        if t != 'xref': print(f'  p{pg} op {op}: shading not found'); continue
-        pairs = [([int(k[i:i + 2], 16) / 255 for i in (1, 3, 5)], [int(w[i:i + 2], 16) / 255 for i in (1, 3, 5)]) for k, w in cmap.items()]
-        todo, seen, n = [int(v.split()[0])], set(), 0
+        if op >= len(mm) or mm[op].group(2) not in (b'sh', b'Do'): print(f'  p{pg} op {op}: not a shading, skipped'); continue
+        if mm[op].group(2) == b'Do':   # a form holding the gradient (automotive-cx p1 2026-12-14: the cover's black fade, X1)
+            t, v = doc.xref_get_key(page.xref, 'Resources/XObject/' + mm[op].group(1).decode())
+            sh = re.findall(r'/\w+ (\d+) 0 R', doc.xref_get_key(int(v.split()[0]), 'Resources/Shading')[1]) if t == 'xref' else []
+        else:
+            t, v = doc.xref_get_key(page.xref, 'Resources/Shading/' + mm[op].group(1).decode())
+            sh = [v.split()[0]] if t == 'xref' else []
+        if not sh: print(f'  p{pg} op {op}: shading not found'); continue
+        # "*": every stop; 4-number stops are CMYK, matched and written as CMYK (RGB = (1-C)(1-K), as warm_gradients)
+        rgb = lambda h: [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        pairs = [(None if k == '*' else rgb(k), rgb(w)) for k, w in cmap.items()]
+        cmyk_of = lambda b: (lambda k: [1 - q / (1 - k) if k < 1 else 0 for q in b] + [k])(1 - max(b))
+        todo, seen, n = [int(x) for x in sh], set(), 0
         while todo:
             x = todo.pop()
             if x in seen: continue
@@ -2632,9 +2661,11 @@ def shading_stops(doc, items):
             def sub(m):
                 nonlocal n
                 c = [float(q) for q in m.group(2).split()]
+                if len(c) not in (3, 4): return m.group(0)
+                v = c if len(c) == 3 else [(1 - q) * (1 - c[3]) for q in c[:3]]
                 for a, b in pairs:
-                    if len(c) == 3 and all(abs(p_ - q) < 0.01 for p_, q in zip(c, a)):
-                        n += 1; return m.group(1) + ' [ ' + ' '.join('%.4f' % q for q in b) + ' ]'
+                    if a is None or all(abs(p_ - q) < 0.01 for p_, q in zip(v, a)):
+                        n += 1; return m.group(1) + ' [ ' + ' '.join('%.4f' % q for q in (b if len(c) == 3 else cmyk_of(b))) + ' ]'
                 return m.group(0)
             o2 = re.sub(r'(/C[01])\s*\[([^\]]*)\]', sub, ob)
             if o2 != ob: doc.update_object(x, o2)
@@ -2801,6 +2832,7 @@ def cmd_apply(src, dst, spec):
             page.insert_text(((r.x0 + r.x1 - font.text_length(l, fs)) / 2, y), l, fontsize=fs, fontname='TrebucBd',
                              fontfile='C:/Windows/Fonts/trebucbd.ttf', color=ROYAL_RGB)
         print(f'  p{pg} label "{text}" in {box}')
+    hide_removed(doc, cfg)
     move_boxes(doc, cfg.get('move', []))
     for pno, box, dx, dy in cfg.get('move', []):   # social tiles / buttons inside a moved box move with it (pricing footer)
         for k in ('social_tiles', 'white_buttons'):
@@ -2872,18 +2904,26 @@ def cmd_apply(src, dst, spec):
                         n += 1; return m_.group(0).replace(b'0 .6667 1 rg', cb + b' rg').replace(b'0 .6667 1 RG', cb + b' RG')
                     parts[k] = re.sub(pre + rb'([-\d.]+) ([-\d.]+) m [^f]*? f\b', one, ch)
             print(f'  p{p} {n} icon tiles painted in the band colour'); doc.update_stream(xr, b''.join(parts))
-        for pg, txt, dx, dy in cfg.get('move_text', []):
+        for pg, txt, dx, dy, *k in cfg.get('move_text', []):
             if pg != p: continue
-            sp = [dict(s, dir=l['dir']) for b in page.get_text('dict')['blocks'] for l in b.get('lines', []) for s in l['spans'] if s['text'].strip() == txt]
+            txt, at = txt if isinstance(txt, list) else (txt, None)   # [text, baseline y]: one of several equal texts (always-game p5 2026-12-15: the bullets)
+            sp = [dict(s, dir=l['dir']) for b in page.get_text('dict')['blocks'] for l in b.get('lines', []) for s in l['spans'] if s['text'].strip() == txt and (at is None or abs(s['origin'][1] - at) < 2)]
+            if not sp:   # part of a span (mes-brochure p2 2026-12-15: three diagram tiles' labels read as one line)
+                for s in (s for b in page.get_text('rawdict')['blocks'] for l in b.get('lines', []) for s in [dict(s, dir=l['dir']) for s in l['spans']]):
+                    i = ''.join(c['c'] for c in s['chars']).find(txt)
+                    if i < 0: continue
+                    cs = s['chars'][i:i + len(txt)]
+                    sp.append(dict(s, text=txt, origin=cs[0]['origin'], bbox=(cs[0]['bbox'][0] + 0.1, s['bbox'][1], cs[-1]['bbox'][2] - 0.1, s['bbox'][3])))
             assert len(sp) == 1, f'move_text: {len(sp)} spans match {txt!r} on p{p}'
             sp = sp[0]
             # keep the span's own direction (AI-first p3 2026-12-07: vertical "VALUE CREATION" was re-set horizontally)
             rot = round(math.degrees(math.atan2(-sp['dir'][1], sp['dir'][0]))) % 360
-            page.add_redact_annot(pymupdf.Rect(sp['bbox']), cross_out=False)
-            redact_keep_links(page, images=0, graphics=0)
+            # a thin strip for level text: the full box took the lines it overlaps (fan-engagement p3 2026-12-15)
+            page.add_redact_annot(band(sp['bbox'][0], sp['bbox'][2], sp, 0.2) if rot == 0 else pymupdf.Rect(sp['bbox']), cross_out=False)
+            redact_keep_links(page, keep_invisible=True, images=0, graphics=0)
             bold = bool(sp['flags'] & 16)
             f = 'trebucbd.ttf' if bold else 'trebuc.ttf'
-            page.insert_text((sp['origin'][0] + dx, sp['origin'][1] + dy), sp['text'], fontsize=sp['size'], fontname='TrebMB' if bold else 'TrebMR',
+            page.insert_text((sp['origin'][0] + dx, sp['origin'][1] + dy), sp['text'], fontsize=sp['size'] * (k[0] if k else 1), fontname='TrebMB' if bold else 'TrebMR',
                              fontfile='C:/Windows/Fonts/' + f, color=pymupdf.sRGB_to_pdf(sp['color']), rotate=rot)
         for pg, box, text in cfg.get('text_layer', []):
             if pg != p: continue
@@ -3131,6 +3171,10 @@ if __name__ == '__main__':
     untint_selftest()
     ps_selftest()
     white_buttons_selftest(); unmatte_selftest(); unshare_selftest()
+    _d, _t = pymupdf.open(), pymupdf.open(); _p = _d.new_page(); _t.new_page(width=50, height=50).draw_rect(pymupdf.Rect(0, 0, 50, 50), fill=(1, 0, 0))   # hide_removed: op 0 gone, op 1 stays, count kept
+    for _x in (0, 100): _p.show_pdf_page(pymupdf.Rect(_x, 0, _x + 50, 50), _t)
+    _c = {'move': [[1, [0, 0, 5, 5], 0, 0]], 'remove': [[1, 0], [2, 3]]}; hide_removed(_d, _c); _m = _d[0].get_pixmap()
+    assert _m.pixel(25, 25) == (255, 255, 255) and _m.pixel(125, 25) == (255, 0, 0) and _c['remove'] == [[2, 3]]
     cf ={'white_buttons': [[2, [0, 0, 9, 9]]], 'grid_paths': [[1, [4]]]}
     assert decide([dict(id='p1.3', page=1, op=3), dict(id='p1.k2', page=1, op='k2'), dict(id='p2.0', page=2, op=0, image='10x10'), dict(id='p2.1/k1', page=2, op='k1')],
                   [dict(id='p1.3', members=['p1.3', 'p1.k2'])],

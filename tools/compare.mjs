@@ -128,7 +128,8 @@ function joinSplitNumbers(d0) {
     // a letter-spaced figure reads digit by digit in the source ("2 0 2 7", "$34" + "M") and as one once re-set (video
     // playbook p4 2026-12-09): missing pieces that spell it in order (a unit letter may end it) cancel out
     if (/\d/.test(x) && !tm) {
-      const m = d.missing, used = []; let rest = x;
+      // trailing punctuation rides on the joined word ("2028" + "3" -> "20283,", iiot p4 2026-12-14)
+      const m = d.missing, used = []; let rest = x.replace(/[,.;:]+$/, '');
       while (rest) {
         const k = m.map((w, i) => [w, i]).filter(([w, i]) => !used.includes(i) && w && rest.startsWith(w)).sort((a, b) => b[0].length - a[0].length)[0];
         if (!k) break; used.push(k[1]); rest = rest.slice(k[0].length);
@@ -300,6 +301,9 @@ for (const [p, t] of allOut) {
       const brandedCaseDiff = /Tata Communications\s+$/.test(t.slice(Math.max(0, m.index - 22), m.index)); // wrong caps after the brand
       // already in the source (roaming flyer p1 2026-12-14: two separate labels "…Signalling security" + "DSX" read as one name)
       if (countOf(t, m[0]) <= countOf(sourceTxt[p] || '', m[0])) continue;
+      // the source's own lower-case word after a renamed token: "Tata Communications MOVE™ platform" -> "... IoT platform" (embedded cellular p6 2026-12-15)
+      const full = `Tata Communications ${m[0]}`, flat = (s) => s.replace(/\s+/g, ' ');
+      if (brandedCaseDiff && !spacingDiff && approved.some((r) => +r.page === +p && full.includes(r.proposed) && flat(sourceTxt[p] || '').includes(flat(full.replace(r.proposed, r.original))))) continue;
       if (spacingDiff || brandedCaseDiff) fail('ERROR', 'K1 approved name misspelt', +p, `"${m[0]}" → must be "${core}"`);
     }
   }
@@ -307,7 +311,7 @@ for (const [p, t] of allOut) {
   for (const m of nm.mappings.filter((m) => m.status === 'CHANGE')) for (const a of m.aliases) {
     if (a.length < 5 || /^Tata Communications/i.test(a)) continue;
     const hit = tNoNew.match(new RegExp(`(^|[^\\w])${reE(a).replace(/™/g, '™?').replace(/\\\+/g, '\\+?')}(?![\\w])`, 'i'));
-    if (!hit || protectedText.toLowerCase().includes(a.toLowerCase())) continue;
+    if (!hit || protectedText.replace(/™/g, '').toLowerCase().includes(a.replace(/™/g, '').toLowerCase())) continue;   // ™ optional, as in hit (sheet "Video Connect™", kept "Video Connect": ultra-live-vdn 2026-12-15)
     // a capitalised name found only in lower case is plain prose ("edge infrastructure" in vayu-edge-brief 2026-12-07), not the product
     const prose = a !== a.toLowerCase() && hit[0] === hit[0].toLowerCase();
     fail(prose ? 'WARN' : 'ERROR', `K2 old product name left (any case)${prose ? ': lower-case prose, check' : ''}`, +p, `"${hit[0].trim()}" → ${m.clientName} (${m.ref})`);

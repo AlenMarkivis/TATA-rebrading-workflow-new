@@ -10,6 +10,9 @@ baseline, with the size, letter spacing and colours measured from the removed gl
 outline-edits.json:
   {"edits": {"L-003": {"box": [x0,y0,x1,y1],     # covers the whole source line's glyphs (nothing else)
                        "bold": false,            # or "bold_upto": 17 (a bold run-in: first 17 chars of old and new)
+                       "bold_text": ["access to the"],  # or bold phrases anywhere in the old / new line
+                       "italic": true,
+                       "colors": ["#717171", "#144CA7"],  # optional: [plain, bold] instead of the old glyphs' colours
                        "align": "left",          # "right": keep the right ink edge; "center": keep the centre (badges)
                        "wrap": 243, "lead": 12,  # optional: wrap the new text at this width onto extra baselines
                        "size": 10, "track": 0}},  # optional: fix size/letter spacing when the fit is poor (kerning)
@@ -27,7 +30,8 @@ import pymupdf
 TOK = re.compile(rb"""(?P<ws>\s+) | (?P<com>%[^\r\n]*) | (?P<str>\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)) |
     (?P<hex><[0-9A-Fa-f\s]*>) | (?P<dict><<|>>) | (?P<arr>[\[\]]) | (?P<name>/[^\s/\[\]()<>{}%]*) |
     (?P<num>[+-]?(?:\d+\.?\d*|\.\d+)) | (?P<op>[A-Za-z'"*0-9]+|[^\s])""", re.X | re.S)
-FONTS = {False: 'C:/Windows/Fonts/trebuc.ttf', True: 'C:/Windows/Fonts/trebucbd.ttf'}
+FONTS = {False: 'C:/Windows/Fonts/trebuc.ttf', True: 'C:/Windows/Fonts/trebucbd.ttf', 'i': 'C:/Windows/Fonts/trebucit.ttf'}
+NAMES = {False: 'TrebR', True: 'TrebB', 'i': 'TrebI'}
 FONT = {b: pymupdf.Font(fontfile=f) for b, f in FONTS.items()}
 _ink = {}
 
@@ -100,7 +104,7 @@ def ink(ch, bold):
     """Ink extents of one Trebuchet glyph at 1 pt: (x0, x1, top, bottom) relative to the pen and baseline (y up)."""
     if (ch, bold) not in _ink:
         d = pymupdf.open(); p = d.new_page(width=400, height=400)
-        p.insert_text((100, 300), ch, fontsize=200, fontfile=FONTS[bold], fontname='B' if bold else 'R')
+        p.insert_text((100, 300), ch, fontsize=200, fontfile=FONTS[bold], fontname=NAMES[bold])
         a = np.frombuffer(p.get_pixmap(colorspace=pymupdf.csGRAY).samples, np.uint8).reshape(400, 400) < 128
         cols, rows = np.where(a.any(0))[0], np.where(a.any(1))[0]
         _ink[(ch, bold)] = ((cols[0] - 100) / 200, (cols[-1] + 1 - 100) / 200, (300 - rows[0]) / 200, (300 - rows[-1] - 1) / 200) if len(cols) else None
@@ -123,6 +127,17 @@ def fit(gl, chars, size=None, track=None):
     rms = float(np.sqrt(np.mean((np.array(A) @ [pen, size, track] - bx) ** 2)))
     base = [gl[j]['r'].y1 + size * ink(c, b)[3] for j, (c, b) in enumerate((c, b) for c, b in chars if c != ' ')]
     return pen, size, track, float(np.median(base)), rms
+
+
+def styles(text, e):
+    """Font key of each character: True bold, 'i' italic, False regular."""
+    if e.get('italic'): return ['i'] * len(text)
+    nb = e.get('bold_upto', len(text) if e.get('bold') else 0)
+    out = [i < nb for i in range(len(text))]
+    for b in e.get('bold_text', []):
+        k = text.find(b)
+        if k >= 0: out[k:k + len(b)] = [True] * len(b)
+    return out
 
 
 def edits_from_map(path):
@@ -163,20 +178,22 @@ def apply(src, dst, cmap, spec):
         for rid, e in todo:
             box = pymupdf.Rect(e['box'])
             sel, gl = glyphs_in(us, box)
-            nb = e.get('bold_upto', len(e['old']) if e.get('bold') else 0)
-            old = [(c, i < nb) for i, c in enumerate(e['old'])]
+            old = list(zip(e['old'], styles(e['old'], e)))
             n_old = sum(c != ' ' for c, _ in old)
             if len(gl) != n_old:
                 report.append(f'  FAIL {rid} p{pno}: {len(gl)} glyphs in box, old text has {n_old} characters'); continue
             pen, size, track, base, rms = fit(gl, old, e.get('size'), e.get('track'))
             cols = [u['col'] for u in gl]
-            new, ci = [], 0
-            for i, ch in enumerate(e['new']):
-                new.append((ch, i < nb, cols[min(ci, len(cols) - 1)]))
+            new, ci, own = [], 0, [pymupdf.sRGB_to_pdf(int(h[1:], 16)) for h in e.get('colors', [])]
+            for ch, b in zip(e['new'], styles(e['new'], e)):
+                new.append((ch, b, own[b is True] if own else cols[min(ci, len(cols) - 1)]))
                 if ch != ' ': ci += 1
             width = sum(FONT[b].text_length(c, size) + track for c, b, _ in new) - track
             old_w = sum(FONT[b].text_length(c, size) + track for c, b in old) - track
             x = pen + (old_w - width) * {'right': 1, 'center': 0.5}.get(e.get('align'), 0)
+            if e.get('align') == 'center': x = (gl[0]['r'].x0 + gl[-1]['r'].x1 - width) / 2   # the ink's centre / right edge,
+            if e.get('align') == 'right':   # not the fitted pen's: labels of one column ended up to 3 pt apart (msps 2026-12-15)
+                c1, b1, _ = new[-1]; x = gl[-1]['r'].x1 - width + FONT[b1].text_length(c1, size) - size * ink(c1, b1)[1]
             if e.get('align', 'left') == 'left':   # keep the left ink edge (instacc p1: a fitted pen sat 6 pt right of it)
                 c0 = next((c, b) for c, b, _ in new if c != ' '); x = gl[0]['r'].x0 - size * ink(*c0)[0]
             lines = wrap([(c, b) for c, b, _ in new], e['wrap'], size, track) if e.get('wrap') else [[(c, b) for c, b, _ in new]]
@@ -213,7 +230,7 @@ def apply(src, dst, cmap, spec):
         for x, y, ln, size, track in draws:
             for ch, bold, col in ln:
                 if ch != ' ':
-                    page.insert_text((x, y), ch, fontsize=size, fontfile=FONTS[bold], fontname='TrebB' if bold else 'TrebR', color=col)
+                    page.insert_text((x, y), ch, fontsize=size, fontfile=FONTS[bold], fontname=NAMES[bold], color=col)
                 x += FONT[bold].text_length(ch, size) + track
     doc.save(dst, garbage=3, deflate=True)
     print(f'outline edits -> {dst}'); print('\n'.join(report))
@@ -239,6 +256,7 @@ def lines(pdf, pno, box=None):
 
 
 if __name__ == '__main__':
+    assert styles('a bc d', {'bold_text': ['bc']}) == [False, False, True, True, False, False] and styles('ab', {'bold_upto': 1}) == [True, False]
     assert abs(sum(ink('H', False)[:2]) - 2 * 0.3) < 0.3 and ink('g', False)[3] < 0 < ink('T', False)[2]   # self-check
     if sys.argv[1] == 'lines': lines(sys.argv[2], sys.argv[3], [float(v) for v in sys.argv[4:8]] if len(sys.argv) > 7 else None)
     else: apply(*sys.argv[2:6])

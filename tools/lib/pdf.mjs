@@ -41,6 +41,13 @@ export function itemsToLines(items, styles, viewportHeight) {
       };
     });
   const lines = [];
+  // the word stands in line l about where r is drawn, not just anywhere in it (cdn-esd p1 2026-12-15: "updates at scale" began
+  // a line 0.8 pt under a hidden line that ends in the same words). Place by share of the letters: 15 % of the width is slack
+  const sameSpot = (l, r) => {
+    const w = r.str.trim(), W = l.x1 - l.x;
+    for (let i = l.text.indexOf(w); i >= 0; i = l.text.indexOf(w, i + 1)) if (Math.abs(l.x + (i / l.text.length) * W - r.x) < 0.15 * W + r.size) return true;
+    return false;
+  };
   const near = (l, r, gap) => l && Math.abs(l.ang - r.ang) < 0.02 && Math.abs(l.v - r.v) < Math.max(1.5, r.size * 0.3) && r.u >= l.u1 - Math.max(2, r.size * 0.3) && r.u - l.u1 < r.size * gap;
   for (const r of rows) {
     const prev = lines[lines.length - 1];
@@ -48,7 +55,8 @@ export function itemsToLines(items, styles, viewportHeight) {
     const last = near(prev, r, 1.5) ? prev : lines.findLast((l) => near(l, r, 0.5));
     // a line drawn again word by word (a shadow copy re-set per word; ddos-protection p2 2026-12-11: "Feature" "Overview"
     // twice): a word inside a line already read, same baseline, same text, is that line again
-    if (!last && r.str.trim() && lines.some((l) => Math.abs(l.y - r.y) < 1 && r.x >= l.x - 0.5 && r.x + r.w <= l.x1 + 0.5 && l.text.includes(r.str.trim()))) continue;
+    // never a lone ©: it starts a line of its own (cdn-datasheet p2 2026-12-15: hidden 2022 / 2023 lines under the 2024 one)
+    if (!last && r.str.trim() && r.str.trim() !== '©' && lines.some((l) => Math.abs(l.y - r.y) < 1 && r.x >= l.x - 0.5 && r.x + r.w <= l.x1 + 0.5 && sameSpot(l, r))) continue;
     // a later item ending exactly where an earlier line starts is its head (air-asia p7 2026-12-09: the invisible
     // "Dinesh, Lead - Custome" put back after an edit, in front of the kept "r Experience- AirAsia")
     // drawn again over a shorter line that starts at the same point (ucc-cx p2 2026-12-10: "1." under "1, 2, 3." reads

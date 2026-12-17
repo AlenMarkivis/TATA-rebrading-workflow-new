@@ -31,7 +31,7 @@ LINK_RX = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?://|www\.)\S+|\S*/\
 CTA = re.compile(r'\s*(?:Explore|Discover|Learn|Contact|Get|Start|Try|Visit|Request|Book|Sign|Talk|Schedule|Download|Find out|Know more|Read more)\b')
 TITLE = re.compile(r'\b(?:Manager|Director|Head|Officer|President|VP|Architect|Engineer|Lead|Specialist|Consultant|Analyst|CEO|CTO|CIO|COO|CFO)\b')
 # "the <word> X": not a plural noun ("the initiatives MOVE is utilizing" -> "our IoT", ilm p13 2026-12-14)
-DET = re.compile(r"(?:\b(?:the|this|that|these|those)\s+[\w-]*(?:[^\Ws]|ss)|\b(?:the|this|that|these|those|each|every|any|its|their|your|our|first|second|third|new|latest))\s+$", re.I)
+DET = re.compile(r"(?:\b(?:the|this|that|these|those)\s+[\w-]*(?:[^\Ws]|ss)|\b(?:the|this|that|these|those|each|every|any|its|their|your|our|first|second|third|new|latest)|\ban?(?:\s+[\w-]+)?)\s+$", re.I)
 assert not DET.search("the initiatives ") and DET.search("the first ") and DET.search("the business ")
 DROP_IZO = dict(type='PRODUCT-NAME', why='bare IZO sub-brand with no mapping: removed', source='CLAUDE.md decision 2026-11-26')
 
@@ -263,7 +263,8 @@ def build(pdf, rules, names):
         # "the" may end the line above (GlobalRapide p5/p6 2026-12-07: "including the / GlobalRapide" -> "the our")
         if DET.search(text[:a]) or not text[:a].strip() and DET.search(prev.rstrip() + ' '): return ''
         lead = text[:a].rstrip() or prev.rstrip()
-        return 'OUR' if caps else 'Our' if not lead or lead[-1] in '.!?:•▪●◦·' else 'our'  # a bullet starts one (brief p6)
+        # a bullet starts one (brief p6); so does a list number "2)" (ilm p13 2026-12-14: "2) our IoT CMP")
+        return 'OUR' if caps else 'Our' if not lead or lead[-1] in '.!?:•▪●◦·' or re.fullmatch(r'(?:.*\s)?\(?(?:\d{1,2}|[a-z])[.)]', lead) else 'our'
     def repeat_fn(keep, prev, lead, pend):
         def f(text, a, b, new, kind):
             # "Tata" ends the line above, "Communications’ Vayu AI" starts this one (hackathon p4): the "Tata" row is build()'s
