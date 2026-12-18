@@ -158,8 +158,13 @@ def cut(job, page, x0, y0, x1, y1, kind='icon', d=None):
     k = 1 + sum(1 for a in assets if a['id'].startswith(f'p{n}-cut'))
     # a picture is cut without the text and cards drawn over it (a part of a background photo)
     tmp, pg = pictures_only(src, n - 1) if kind == 'image' else (None, src[n - 1])
-    aid = cut_one(pg, pymupdf.Rect(float(x0), float(y0), float(x1), float(y1)), kind, f'p{n}-cut{k}', d, assets)
+    r = pymupdf.Rect(float(x0), float(y0), float(x1), float(y1))
+    # 'map': a map or diagram drawn as shapes, cut as the page shows it, its labels in the picture; the words in the box
+    # go with the asset, so the word check does not expect them as live text (cdn-poplist-map 2026-12-18)
+    aid = cut_one(pg, r, 'image' if kind == 'map' else kind, f'p{n}-cut{k}', d, assets)
     if not aid: print('ERROR nothing drawn in that box'); return 1
+    assets[-1]['page'] = n   # an 'image' cut comes from a one-page copy: its own page number is 1
+    if kind == 'map': assets[-1]['text'] = pg.get_textbox(r)
     json.dump(assets, open(af, 'w', encoding='utf-8'), indent=1); print(aid); return 0
 
 
@@ -182,9 +187,13 @@ def main(job, d=None):
         n = page.number + 1
         page.get_pixmap(dpi=100).save(os.path.join(d, 'pages', f'p{n}.png'))
         lines = text_of(page)
-        links = [dict(uri=l['uri'], text=' '.join(page.get_textbox(l['from']).split())) for l in page.get_links() if l.get('uri')]
+        # a link to another page of the document (a contents list) is "#page:N", as tools/extract.mjs writes it (SEBI 2026-12-18)
+        links = [dict(uri=l.get('uri') or f"#page:{l['page'] + 1}", text=' '.join(page.get_textbox(l['from']).split())) for l in page.get_links()
+                 if l.get('uri') or (l.get('kind') == pymupdf.LINK_GOTO and l.get('page', -1) >= 0)]
         chars = sum(len(l['t']) for l in lines)
-        if chars < 40 and len(page.get_drawings()) > 150: need_ocr.append(n)
+        # outlined text (many paths) or a flattened page: one picture covering most of it (retail deck 2026-12-18)
+        flat = any(abs(pymupdf.Rect(i['bbox']) & page.rect) > 0.8 * abs(page.rect) for i in page.get_image_info())
+        if chars < 40 and (len(page.get_drawings()) > 150 or flat): need_ocr.append(n)
         pages.append(dict(page=n, ocr=False, lines=lines, links=links))
     got = ocr_pages(src, need_ocr, d) if need_ocr else {}
     if got:

@@ -65,7 +65,9 @@ const inEmailOnly = (f) => {
 };
 // "No changes made" is right when the user kept the only old name (hubspot-inbound 2026-12-15 "(formerly The Switch)")
 const keptAll = (f) => f.rule === 'R-C.13' && kept.length > 0 && !flagged.size && !renames;
-const isAccepted = (f) => keptAll(f) || inEmailOnly(f) || (f.rule === 'R-8.9' && f.origin === 'PRE-EXISTING') || (f.rule === 'R-6.2' && f.origin === 'PRE-EXISTING' && inSource(f)) || !!f.match && kept.some((k) => (!f.page || k.page === f.page) && ` ${k.text} `.includes(` ${words(f.match)} `));
+// the portal's match can carry the company name before the kept name (customer-experiences-connected-customers 2026-12-18:
+// quote "Tata Communications InstaCC™", Protected row "InstaCC™"): the company name is never the legacy part
+const isAccepted = (f) => keptAll(f) || inEmailOnly(f) || (f.rule === 'R-8.9' && f.origin === 'PRE-EXISTING') || (f.rule === 'R-6.2' && f.origin === 'PRE-EXISTING' && inSource(f)) || !!f.match && kept.some((k) => (!f.page || k.page === f.page) && ` ${k.text} `.includes(` ${words(f.match).replace(/^tata communications /, '')} `));
 
 const s = res.summary;
 let md = `# Portal rulebook check (rulebook ${rules.RULEBOOK_VERSION}, name map ${names.NAME_MAP_VERSION})\n\n`;

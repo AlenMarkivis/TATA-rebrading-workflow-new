@@ -11,6 +11,10 @@ Light folder (L): `jobs/<slug>/03-build/light/`. Read, in this order, once each:
 - `L/assets.png` (numbered sheet) and `L/assets.json`: pictures (`image`), full-page background pictures (`background`),
   icons (`icon`), QR codes (`qr`), by id, with their box on the source page.
 
+Commands: only `python -P -E tools/light/render.py ...`, `tools/light/wordcheck.py ...` and `tools/light/extract.py cut ...`,
+run from the repo root with relative paths, are allowed; any other command (python -c, --help, absolute paths) is refused.
+A refused command does not mean Python is blocked: read JSON and PNG files with Read and run those three commands.
+
 ## Rules (the word check enforces 2, 4 and 5; a FAIL blocks delivery)
 1. Keep the source layout and hierarchy. Same order top to bottom; side-by-side stays side-by-side (`split` with the
    source's proportions), a picture stays where it was (top right stays top right); a big heading stays big (`title`),
@@ -34,7 +38,8 @@ Light folder (L): `jobs/<slug>/03-build/light/`. Read, in this order, once each:
 4. The Tata logo wordmark ("TATA COMMUNICATIONS", "TATA") is the template's logo band: leave it out. The legal line and the
    tag ("#togetherlimitless") go in `footer` once (they repeat on every page); other running text is left out only when
    it is a page number.
-5. Links: write `[visible text](url)` with the exact url from text.json `links`. A button stays a button: `button`
+5. Links: write `[visible text](url)` with the exact url from text.json `links`. A link to another page of this document is listed as
+   `#page:N`: write `[visible text](#page:N)` (a contents list keeps its page links). A button stays a button: `button`
    {"text","url"} in the `cta` or the footer strip (never plain underlined text).
 6. Pictures are kept (brief "illustrations": "frame" = every illustration and photo stays; "omit" = only decorative
    illustrations may go). An `image` with no height shows the whole picture uncropped: give a height only to crop, and
@@ -47,6 +52,9 @@ Light folder (L): `jobs/<slug>/03-build/light/`. Read, in this order, once each:
    (pt; it prints the new id); a noisy one (letters of a nearby word in it): cut it again with a tighter box.
    Part of a picture (a background with old icons or a logo in one corner): the same command with `image` at the end
    cuts that box from the pictures alone, without the text and cards drawn over them.
+   A map or diagram drawn as shapes with labels on it (a POP / cable map) that no block can rebuild: the same command with
+   `map` at the end cuts the box as the page shows it, labels included, into one framed `image`; its labels then count as
+   on the page (the word check knows them). Keep the title, legend and legal line out of the box: they stay live text.
 7. Page size and orientation are the source's: each page prints at the source page's size (a landscape slide stays
    landscape). Plan for its height: on a landscape page put columns side by side, as the source does.
 8. Margins: everything starts at the page margin; a labelled paragraph ("SERVICE & SUPPORT ...") is a `heading` plus a

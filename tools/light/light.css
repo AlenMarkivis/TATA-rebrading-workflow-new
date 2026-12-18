@@ -3,7 +3,7 @@
    sets both per page so the content fits between the header rule and the footer. */
 @page{size:595.28pt 841.89pt;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Trebuchet MS",sans-serif;color:#717171;-webkit-print-color-adjust:exact}
+body{font-family:"Trebuchet MS","Segoe UI Symbol",sans-serif;color:#717171;-webkit-print-color-adjust:exact}
 a{color:inherit;text-decoration:underline;text-decoration-color:#00AAFF}
 .page{--s:1;--g:1;position:relative;width:595.28pt;height:841.89pt;overflow:hidden;background:#FFFFFF;page-break-after:always}
 .page:last-child{page-break-after:auto}
@@ -17,7 +17,7 @@ a{color:inherit;text-decoration:underline;text-decoration-color:#00AAFF}
 .strip .r1{display:flex;justify-content:space-between;align-items:center;column-gap:16pt;padding-bottom:9pt;margin-bottom:8pt;border-bottom:.5pt solid #00AAFF}
 .strip .r1 p{color:#FFFFFF;font-weight:bold;font-size:calc(10pt*var(--s));line-height:1.35}
 .strip .r2{display:flex;justify-content:space-between;align-items:flex-start;column-gap:20pt}
-.strip b{color:#FFFFFF}
+.strip b{color:#FFFFFF}.strip .r2 b{font-size:inherit}   /* the folio at the legal size, as the source's */
 .strip .btn{background:#FFFFFF;color:#003080;font-weight:bold;font-size:8pt;padding:4pt 12pt;border-radius:4pt;text-decoration:none;white-space:nowrap}
 .strip .so{background:#FFFFFF}.strip .so svg{fill:#003080}.strip .so svg [stroke]{stroke:#003080}.strip .so svg [fill="#003080"]{fill:#FFFFFF}
 .so{display:flex;width:16pt;height:16pt;border-radius:4pt;background:#003080;align-items:center;justify-content:center}

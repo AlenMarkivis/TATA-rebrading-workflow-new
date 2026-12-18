@@ -265,6 +265,23 @@ def weigh(page, spans, full=True):
             if abs(a_['size'] - b_['size']) < 0.05 * a_['size'] and 0 < b_['origin'][1] - a_['origin'][1] < 1.6 * a_['size'] \
                     and abs(a_['_w'] - b_['_w']) < 0.05 * max(a_['_w'], b_['_w']) and a_['_bold'] != b_['_bold']:
                 a_['_bold'] = b_['_bold'] = bool((a_['_w'] + b_['_w']) / 2 >= 0.08)
+        # one line, one weight (logistics p1 2026-12-18: white body words on a dark photo measured 0.075-0.088 against 0.08,
+        # so "The", "But many", "support" went bold): in a regular line a word stays bold only when clearly heavier than
+        # the line's median (bold_words' margins: figures 1.12x, words 1.2x; air-asia "40%" and bold words still pass)
+        import statistics
+        rows = {}
+        for s in ws: rows.setdefault((round(s['origin'][1]), round(s['size'], 1)), []).append(s)
+        for ss in rows.values():
+            # by letters, so a cut-off "P" does not weigh like the 40-letter rest of its line (logistics p1)
+            med = statistics.median([s['_w'] for s in ss for _ in s.get('chars') or [0]]) if len(ss) >= 2 else 1
+            # a regular line: most of its letters measured regular (a line at the 0.08 mark, logistics p1 "and customers")
+            n = lambda xs: sum(len(x.get('chars') or [0]) for x in xs)
+            regular = med < 0.08 or n([x for x in ss if not x['_bold']]) > 0.5 * n(ss)
+            for s in (s for s in ss if regular and s['_bold']):
+                t = ''.join(c['c'] for c in s.get('chars', [])).strip()
+                fig = any(c.isdigit() for c in t)
+                # 1-2 letters cut out of a word (Figma spans p2: "P", "f", "AI" read 0.09+) are too little ink to weigh
+                if (len(ss) >= 4 and s['_w'] < (1.12 if fig else 1.2) * med) or (len(t) < 3 and not fig): s['_bold'] = False
 
 
 def bold_words(page, raw):

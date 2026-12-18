@@ -11,6 +11,14 @@ import html, json, os, re, subprocess, sys
 import pymupdf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+K = [1.0]   # the page being rendered: source pt per template pt (the template's type is A4-sized)
+
+
+def scale_of(W, H):
+    """A big page (a 1600x1200 slide) is built at an A4-like size and scaled up to the source's, so the type keeps its
+    proportion to the page (retail deck 2026-12-18: text came out a third of the source size). A4/Letter: 1."""
+    k = min(W, H) / 595.276   # an A5 page (smarter-cities 2026-12-18, 7-8pt body) is built at A4 and scaled down
+    return k if k > 1.5 or k < 0.85 else 1.0
 ARR = '<div class="arr"><svg viewBox="0 0 9 12"><path d="M1.5 1.5 7 6 1.5 10.5" fill="none" stroke="#00AAFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'
 CHK = ('<svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.2" fill="none" stroke="#00AAFF" stroke-width="1.3"/>'
        '<path d="M5.3 9.3 7.9 11.8 12.8 6.4" fill="none" stroke="#144CA7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
@@ -39,7 +47,8 @@ def inline(t):
     """Escaped text; **bold** and [label](url) are the only markup."""
     t = html.escape(str(t or ''), quote=False)
     t = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
-    t = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', t)
+    # "#page:N" (a link to page N of this document) is carried as an internal.page URL and made a page link after the print
+    t = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', lambda m: f'<a href="{html.escape(re.sub(r"^#page:(\d+)$", r"https://internal.page/\1", m.group(2)))}">{m.group(1)}</a>', t)
     # a "Tata Communications <Name>" product name never breaks over two lines (content rule K8)
     return re.sub(r'Tata Communications(?: [A-Z][\w+-]*){0,2}', lambda m: f'<span style="white-space:nowrap">{m.group(0)}</span>', t)
 
@@ -71,7 +80,7 @@ def render(doc, d, assets, sizes, links):
             # no height: the whole picture at its own proportions (nothing cropped); a height crops it, around "position"
             # (the subject: e.g. "50% 30%"); a banner runs the full page width
             a = assets[b['asset']]
-            h = f'height:{float(b["height"])}pt' if b.get('height') else f'aspect-ratio:{a["w"]}/{a["h"]}'
+            h = f'height:{float(b["height"]) / K[0]:.1f}pt' if b.get('height') else f'aspect-ratio:{a["w"]}/{a["h"]}'
             fit = 'contain' if b.get('fit') == 'contain' else 'cover'
             return f'<div class="{"banner" if t == "banner" else "frame"}" style="{h}"><img src="{img(b["asset"])}" style="object-fit:{fit};object-position:{b.get("position", "50% 50%")}" alt=""></div>'
         if t == 'hub':   # radial infographic: a centre label, items around a ring (left half, right half), icons on the ring
@@ -129,7 +138,7 @@ def render(doc, d, assets, sizes, links):
             hd = ''.join(f'<th>{inline(x)}</th>' for x in b.get('header') or [])
             return f'<table class="tbl">{f"<tr>{hd}</tr>" if hd else ""}' + ''.join('<tr>' + ''.join(f'<td>{inline(x)}</td>' for x in r) + '</tr>' for r in b['rows']) + '</table>'
         if t == 'logos':
-            h = float(b.get('height', 26))
+            h = float(b.get('height', 26 * K[0])) / K[0]
             return '<div class="logos">' + ''.join(f'<img src="{img(a)}" style="height:{h}pt" alt="">' for a in b['assets']) + '</div>'
         if t == 'cta':
             qr = f'<div class="qr"><img src="{img(b["qr"], "" if doc.get("qr_style") == "as-source" else "-ink")}" alt="QR code"></div>' if b.get('qr') else ''
@@ -137,18 +146,18 @@ def render(doc, d, assets, sizes, links):
             btn = b.get('button') or {}
             bt = (f'<a class="btn" href="{html.escape(btn["url"])}">{inline(btn.get("text"))}</a>' if btn.get('url') else f'<span class="btn">{inline(btn.get("text"))}</span>') if btn.get('text') else ''
             return f'<div class="cta{" pin" if b.get("pin", True) else ""}"><div><p>{inline(b["text"])}</p>{sub}{f"<div class=bw>{bt}</div>" if bt else ""}</div>{qr}</div>'
-        if t == 'spacer': return f'<div style="height:{float(b.get("pt", 10))}pt"></div>'
+        if t == 'spacer': return f'<div style="height:{float(b.get("pt", 10 * K[0])) / K[0]:.1f}pt"></div>'
         raise Bad(f'unknown block type "{t}"')
 
     foot = doc.get('footer') or {}
     out = []
     for i, pg in enumerate(doc['pages']):
-        W, H = sizes[i]; size = f'width:{W}pt;height:{H}pt'
+        W, H = sizes[i]; K[0] = scale_of(W, H); W, H = round(W / K[0], 2), round(H / K[0], 2); size = f'width:{W}pt;height:{H}pt'
         if pg.get('keep_source'): out.append(f'<section class="page keep" style="{size}"></section>'); continue
         # a source link the page's text does not carry (social icons, icon buttons) is kept as a tile in the footer
         used = json.dumps([pg, foot], ensure_ascii=False)   # links the page or the footer strip already carries
-        soc = ''.join(social(u) for u in dict.fromkeys(l['uri'] for l in links[i] if l['uri'] not in used))
-        legal, tag = inline(foot.get('legal', '')).replace(chr(10), '<br>'), inline(foot.get('tag', ''))
+        soc = ''.join(social(u) for u in dict.fromkeys(l['uri'] for l in links[i] if l['uri'] not in used and not l['uri'].startswith('#page:')))
+        legal, tag = inline(foot.get('legal', '')).replace(chr(10), '<br>'), inline(pg.get('tag', foot.get('tag', '')))   # a page's own folio in the strip ("tag" on the page)
         if pg.get('footer') is False: foot_html = ''   # the source page has no footer
         elif doc.get('footer_style') == 'strip':   # the source's footer strip, kept as a Royal band across the bottom
             btn = foot.get('button') or {}
@@ -165,7 +174,7 @@ def render(doc, d, assets, sizes, links):
                    + ''.join(block(b, False) for b in pins) + foot_html + '</section>')
     return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>light</title><style>'
             + open(os.path.join(ROOT, 'tools/light/light.css'), encoding='utf-8').read()
-            + f'@page{{size:{sizes[0][0]}pt {sizes[0][1]}pt;margin:0}}</style></head><body>' + ''.join(out) + '</body></html>')
+            + f'@page{{size:{sizes[0][0] / scale_of(*sizes[0]):.2f}pt {sizes[0][1] / scale_of(*sizes[0]):.2f}pt;margin:0}}</style></head><body>' + ''.join(out) + '</body></html>')
 
 
 def main(job, d=None):
@@ -190,9 +199,25 @@ def main(job, d=None):
         if pg.get('keep_source'):
             out.delete_page(i); out.insert_pdf(src, from_page=i, to_page=i, start_at=i)
         else:   # the band's wordmark at the left margin, the TATA mark at the right one, whatever the page width
+            k = scale_of(src[i].rect.width, src[i].rect.height)
+            if k != 1:   # built at A4-like size: scaled to the source page, links with it
+                big = pymupdf.open(); big.new_page(width=src[i].rect.width, height=src[i].rect.height)
+                big[0].show_pdf_page(big[0].rect, out, i)
+                f = big[0].rect.width / out[i].rect.width
+                for l in out[i].get_links():
+                    l['from'] = l['from'] * f; l.pop('id', None); big[0].insert_link(l)
+                out.delete_page(i); out.insert_pdf(big, start_at=i)
+            # Chrome rounds the page size to whole px: give the page the source's exact size (webex 2026-12-18: 0.5pt off failed the geometry gate)
+            if out[i].rect != src[i].rect and abs(out[i].rect.width - src[i].rect.width) < 2 and abs(out[i].rect.height - src[i].rect.height) < 2:
+                out[i].set_mediabox(pymupdf.Rect(0, 0, src[i].rect.width, src[i].rect.height))
             W = out[i].rect.width
-            out[i].show_pdf_page(pymupdf.Rect(0, 0, 300, 70), logo, 0, clip=pymupdf.Rect(0, 0, 300, 70))
-            out[i].show_pdf_page(pymupdf.Rect(W - 115.276, 0, W, 70), logo, 0, clip=pymupdf.Rect(480, 0, 595.276, 70))
+            out[i].show_pdf_page(pymupdf.Rect(0, 0, 300 * k, 70 * k), logo, 0, clip=pymupdf.Rect(0, 0, 300, 70))
+            out[i].show_pdf_page(pymupdf.Rect(W - 115.276 * k, 0, W, 70 * k), logo, 0, clip=pymupdf.Rect(480, 0, 595.276, 70))
+    for p in out:   # internal.page/N -> a link to page N (a kept source page keeps its own links)
+        for l in p.get_links():
+            m = re.match(r'https://internal\.page/(\d+)$', l.get('uri') or '')
+            if m and int(m.group(1)) <= len(out):
+                p.delete_link(l); p.insert_link({'kind': pymupdf.LINK_GOTO, 'from': l['from'], 'page': int(m.group(1)) - 1, 'to': pymupdf.Point(0, 0)})
     out.save(os.path.join(d, 'light.pdf'), garbage=3, deflate=True)
     os.makedirs(os.path.join(d, 'out'), exist_ok=True)
     for p in out: p.get_pixmap(dpi=100).save(os.path.join(d, 'out', f'p{p.number + 1}.png'))

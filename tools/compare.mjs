@@ -196,6 +196,14 @@ for (const pg of S.pages) {
     fail('INFO', 'words split differently (same letters: text on a curve)', pg.page, `${d.missing.join(', ')} → ${d.extra.join(', ')}`);
     d.missing = []; d.extra = [];
   }
+  // a Type3 font's text layer can name a glyph wrongly (logistics-network-planning p2 2026-12-18: pdf.js reads "Let’s" as
+  // "Set’s"; the glyphs and PyMuPDF say "Let’s"): one letter off, on a source line set in a Type3 font, is the same word
+  const t3 = (S.pages.find((x) => x.page === pg.page)?.lines || []).filter((l) => (l.fontNames || []).some((f) => /^T3Font/.test(f))).map((l) => l.text).join(' ');
+  const oneOff = (a, b) => a.length === b.length && [...a].filter((ch, i) => ch !== b[i]).length === 1;
+  for (const w of [...d.missing]) {
+    const i = d.extra.findIndex((x) => oneOff(x, w));
+    if (i >= 0 && words(t3).includes(w)) { fail('INFO', 'Type3 text layer misread (one letter, glyphs unchanged)', pg.page, `${w} → ${d.extra[i]}`); d.extra.splice(i, 1); d.missing.splice(d.missing.indexOf(w), 1); }
+  }
   if (d.missing.length) fail('ERROR', 'MISSING words (in source, not in PDF)', pg.page, d.missing.join(', '));
   if (d.extra.length) fail('ERROR', 'EXTRA words (in PDF, not in source/approved map)', pg.page, d.extra.join(', '));
   if (d.missing.length || d.extra.length) hunksOut[pg.page] = seqDiff(ew, ow).slice(0, 25);

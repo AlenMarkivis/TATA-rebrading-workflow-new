@@ -26,6 +26,8 @@ LEGACY = re.compile(r'\b(?:Vayu|Kaleyra|Kalerya|Commotion|InstaCC|GlobalRapide|J
 GR_PRODUCT = r'(?:™|®|TM)?\s+(?:cloud|voice|enterprise|portal|sip|teams|microsoft|webex|calling|rooms|direct|operator|number|pbx|training|collaboration|fpaas|byoc|mvoip|managed)\b'
 LEGAL = re.compile(r'©|copyright|all rights reserved|trademark|registered', re.I)
 CO = 'Tata Communications '
+# words before a name that are not part of it (a heading verb, an article): the name is renamed as usual
+LEAD = set('tata communications a an and the our your its their this that of for by in on to with via from using use why choose how about meet introducing powered enabled unlock explore discover key benefits features'.split())
 # once per document (user 2026-12-07): these lines keep "Tata Communications <product>" in full
 LINK_RX = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?://|www\.)\S+|\S*/\S*/\S*|[\w.-]+\.(?:com|net|org|io|co|in|ai|eu|uk|biz|info)\b\S*', re.I)
 CTA = re.compile(r'\s*(?:Explore|Discover|Learn|Contact|Get|Start|Try|Visit|Request|Book|Sign|Talk|Schedule|Download|Find out|Know more|Read more)\b')
@@ -128,6 +130,13 @@ def hits(text, rules, names, prev='', same_block=False, nxt=''):
             # sheet wins; "GLOBALRAPIDE MICROSOFT TEAMS DIRECT ROUTING", "GlobalRapide Portal", "GlobalRapide cloud voice"): asked
             after = text[b:] if text[b:].strip() else ' ' + nxt.lstrip()
             if n['alias'].lower() == 'globalrapide' and (re.match(r'(?:™|®|TM)?\s+[A-Z][a-z]', after) or re.match(GR_PRODUCT, after, re.I)): continue
+            # a generic sheet name inside a longer one ("Ethernet Private Line", "Edge Video Analytics", logistics 2026-12-18)
+            # gets no prefix mid-name; no legacy word is in it, so leaving the source wording loses nothing
+            w = re.search(r'\b([A-Z][A-Za-z]*)\s+$', pre + text[:a])   # "Edge" / "Video Analytics" split over lines, also across blocks (skipping is the safe side)
+            # never a legacy brand of auto-rules.json (local): logistics fulfilment p2 2026-12-18, "Order Tracking" (another
+            # part of the page, same text block) before "MOVE™ IoT" left MOVE™ in
+            if (new.startswith(CO) and w and not n.get('local') and w[1].lower() not in LEAD and not IZO.search(n['alias'] + ' ' + w[1])
+                    and not LEGACY.search(n['alias'] + ' ' + w[1])): continue
             # the new name's own last word already follows: it goes with the old name, never twice (instacc / revenue-
             # cycle p5 2026-12-09: "Leader for InstaCC™ CCaaS solution" became "our CCaaS CCaaS solution")
             dup = new.split() and re.match(r'(?:™|®|TM)?\s+' + re.escape(new.split()[-1]) + r'(?!\w)', text[b:])
@@ -444,6 +453,16 @@ def render(doc, pdf, rows, questions):
 def selftest():
     rules, names = load_rules()
     ed = lambda t, nxt='': [(t[a:b], new, head) for a, b, new, *_, head in line_edits(t, nxt, rules, names)]
+    ed2 = lambda t, prev: [h for h in line_edits(t, '', rules, names, prev=prev, same_block=True)]   # a line with the one above it
+    assert ed('Ethernet Private Line / Global Ethernet') == [] and ed('Enabled by Edge Video Analytics, IoT') == []
+    assert ed('Enabled by IoT, Video Analytics') == [('Video', 'Tata Communications Video', '')]
+    assert ed2('Video Analytics', 'Surveillance, Edge') == []
+    assert ed2('MOVE™ IoT & Edge Intelligence', 'Order Tracking')[0][2] == 'Tata Communications'
+    # new name map 2026-12-18 (Tata-Rebrand-Product-Names.md): Kaleyra -> CPaaS, Kaleyra AI -> CXP, Suite/CIS -> Platform/CIP
+    assert ed('(via Kaleyra)') == [('Kaleyra', 'Tata Communications CPaaS', '')]
+    assert ed('CCaaS, Kaleyra AI, and') == [('Kaleyra AI', 'Tata Communications Customer Experience Platform', '')]
+    assert ed('Customer Interaction Suite (CIS)') == [('Customer Interaction Suite', 'Tata Communications Customer Interaction Platform', ''), ('(CIS)', '(CIP)', '')]
+    assert ed('Head of Customer Interaction Suite') == []
     assert ed('IZO™+ Internet WAN is the most') == [('IZO™+', 'Tata Communications Global', '')]
     assert ed('A Tata Communications hybrid IZO™ Internet WAN') == [('IZO™', 'Global', '')]
     assert ed('IZO™ SDWAN') == [('IZO™ SDWAN', 'SD-WAN', '')]
@@ -466,7 +485,7 @@ def selftest():
     assert ed('backbone, IZO™ Core Connectivity solutions') == [('IZO™ Core', 'Core', '')]
     assert ed('transitioned to IZO™-WAN, a cloud') == [('IZO™', 'IZO™', '')] or True  # hyphen-attached: Flagged, no rule
     assert all('Customer Interaction' not in e[1] for e in ed('systems (such as Kaleyra Verify), you can'))   # a product follows: asked
-    assert any('Customer Experience Platform' in e[1] for e in ed('SMS API provider like Kaleyra'))
+    assert any('Tata Communications CPaaS' in e[1] for e in ed('SMS API provider like Kaleyra'))  # new name map 2026-12-18: SMS = CPaaS
     assert quote_block(['Tata Communications MPLS and', 'happy to say.', '-Ivan Moronta, Manager, Archroma'])
     assert not quote_block(['A purpose-built multi-layer architecture', 'single platform.'])
     assert not quote_block(['Tata Communications Vayu Cloud Service Availability Target (“Service', 'Availability Target” or “SLT”)'])

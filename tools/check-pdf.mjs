@@ -100,12 +100,13 @@ for (const l of outLinks) if (!srcLinks.some((u) => u.replace(/\/$/, '') === l.u
 const pageNo = (pg) => {
   // a footnote mark is not a page number (threat-report q3-2024 p4 2026-12-11: superscript "8" after "other files" at 87%)
   const sup = (l) => pg.lines.some((o) => o !== l && o.size > l.size * 1.2 && /\p{L}/u.test(o.text) && Math.abs(o.y - l.y) < o.size && l.x >= o.x - 2 && l.x <= o.x + o.w + 2);
-  const foot = pg.lines.filter((l) => l.size <= 14 && (l.y > pg.heightPt * 0.85 || l.y < pg.heightPt * 0.1) && !sup(l));
+  const foot = pg.lines.filter((l) => l.size <= 14 && (l.y > pg.heightPt * 0.85 || l.y < pg.heightPt * 0.1) && !sup(l)).sort((a, b) => b.y - a.y);
+  // several bare numbers: the lowest on the page is the folio (threat report oct-dec 2025 p18 2026-12-18: a stray "6" of an outlined "©2026" sits above the "12")
   const c = foot.map((l) => l.text.trim().match(/^(?:page\s*)?0*(\d{1,3})(?:\s*(?:\/|of)\s*\d{1,3})?$/i)).filter(Boolean);
   // no bare number: the number at the end of a footer line (multichannel p10-20 2026-12-09: font_swap.py joins the
   // source's separate "12" to "© 2023 Kaleyra Inc. All rights reserved." on the same baseline)
   if (!c.length) c.push(...foot.map((l) => l.text.trim().match(/\D\s+0*(\d{1,3})$/)).filter(Boolean));
-  return c.length === 1 ? +c[0][1] : c.length > 1 ? +c.sort((a, b) => a[0].length - b[0].length)[0][1] : null;
+  return c.length ? +(c.find((m) => /^\d+$/.test(m[0].trim())) || c[0])[1] : null;   // a bare number first, the lowest on the page
 };
 const offs = [];
 let asSource = true; // every printed number equals the source's: the source's own numbering, not ours to flag

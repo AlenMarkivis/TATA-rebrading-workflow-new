@@ -9,6 +9,27 @@
    "why": "a 'formerly known as <old name>' note: renaming the old name makes it nonsense; the user decides (burjeel p2)"
   },
   {
+   "find": "Head\\s+of\\s+(?:the\\s+)?Customer\\s+Interaction\\s+Suite",
+   "replace": "\\g<0>",
+   "type": "KEEP",
+   "source": "Tata-Rebrand-Product-Names.md 2026-12-18",
+   "why": "a job title in a quote attribution: kept (new name map, Naming decisions)"
+  },
+  {
+   "find": "(?:(?:Kaleyra|Tata\\s+Communications)(?:™|®)?\\s+)?Customer\\s+Interaction\\s+Suite",
+   "replace": "Tata Communications Customer Interaction Platform",
+   "type": "PRODUCT-NAME",
+   "source": "Tata-Rebrand-Product-Names.md 2026-12-18",
+   "why": "Ajit's rules: Platform, not Suite; Customer Interaction Suite is retired everywhere"
+  },
+  {
+   "find": "\\(CIS\\)",
+   "replace": "(CIP)",
+   "type": "PRODUCT-NAME",
+   "source": "Tata-Rebrand-Product-Names.md 2026-12-18",
+   "why": "Ajit's rules: CIS is retired; Customer Interaction Platform (CIP)"
+  },
+  {
    "find": "(?:managed|cloud)\\s+hosting\\s+services",
    "replace": "\\g<0>",
    "type": "KEEP",
@@ -166,9 +187,15 @@
  "names": [
   {
    "alias": "Kaleyra",
+   "new": "Tata Communications CPaaS",
+   "source": "Tata-Rebrand-Product-Names.md 2026-12-18",
+   "why": "new name map: Customer Experience Platform is only for Kaleyra.ai / CXP; bare Kaleyra (SMS, WhatsApp, MMS, voice, video) becomes Tata Communications CPaaS"
+  },
+  {
+   "alias": "Kaleyra AI",
    "new": "Tata Communications Customer Experience Platform",
-   "source": "rules/decisions.md 2026-12-07",
-   "why": "user: Kaleyra as a company or platform name (no product after it) becomes the Customer Experience Platform (client QC checklist 2026-12-08: Customer Interaction Platform is not on the sheet)"
+   "source": "Tata-Rebrand-Product-Names.md 2026-12-18",
+   "why": "Kaleyra.ai, the AI CX platform, is the Customer Experience Platform (new name map row Kaleyra.ai / Kaleyra CXP)"
   },
   {
    "alias": "Roampulse",
@@ -178,15 +205,9 @@
   },
   {
    "alias": "DIGO",
-   "new": "Tata Communications Programmable Voice",
-   "source": "rules/decisions.md 2026-12-08",
-   "why": "user 2026-12-08 (winning-the-customer-experience-battle p18): bare DIGO, the CPaaS platform, becomes Tata Communications Programmable Voice"
-  },
-  {
-   "alias": "Kaleyra Customer Interaction Suite",
-   "new": "Tata Communications Customer Interaction Suite",
-   "source": "rules/decisions.md 2026-12-08",
-   "why": "user 2026-12-08 (Juniper p7): \"The Kaleyra Customer Interaction Suite (CIS)\" becomes \"The Tata Communications Customer Interaction Suite (CIS)\""
+   "new": "Tata Communications CPaaS",
+   "source": "Tata-Rebrand-Product-Names.md 2026-12-18",
+   "why": "Ajit's rules: Digo is retired; Digo CPaaS text becomes Tata Communications CPaaS (Digo Programmable Voice keeps its name-map row)"
   },
   {
    "alias": "Kaleyra Video",

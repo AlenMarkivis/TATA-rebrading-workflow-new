@@ -524,7 +524,31 @@ def room(page, lines, ours, below, lead, text_only, tight=False):
     # [fit:tight] (user-chosen only, 10dlc p11 2026-12-08: a 3-line heading over its intro, graphics below so no push_down):
     # the extra line may take the blank line; give the gap back with a design.json move of the next paragraph
     if area_free(page, below, text_only) and (tight or not eats): return True
-    return push_down(page, lines, ours, below.y0, below.height)
+    return push_down(page, lines, ours, below.y0, below.height) or push_in_card(page, lines, ours, below.y0, below.height)
+
+
+def push_in_card(page, lines, ours, top, dy):
+    """push_down inside one drawn card only (multimodal logistics p2 2026-12-18: a renamed card title needs a 2nd line,
+    the card's description is right below and the card has the room under it; push_down refuses, the page is full of
+    shapes). The text below `top` inside the smallest card holding the edited line moves down by dy, when it all still
+    fits in the card and nothing else of the card's band is in the way."""
+    own = [l for l in lines if id(l) in ours]
+    if not own: return False
+    lr = pymupdf.Rect(min(l[0]['bbox'][0] for l in own), min(l[0]['bbox'][1] for l in own),
+                      max(l[-1]['bbox'][2] for l in own), max(l[0]['bbox'][3] for l in own))
+    d = card_of(page, lr)
+    if not d: return False
+    card = d['rect']
+    box = lambda l: pymupdf.Rect(l[0]['bbox'][0], l[0]['bbox'][1], l[-1]['bbox'][2], l[0]['bbox'][3])
+    low = [[s for s in l if s['text'].strip()] for l in lines if id(l) not in ours and l[0]['origin'][1] > top and card.contains(box(l))]
+    low = [l for l in low if l]
+    if not low or any(not font_of(s) for l in low for s in l): return False
+    # the card's inside bottom edge under each line (a ring outline, a slanted side), not its box
+    if any(l[0]['bbox'][3] + dy > top + min(ray(d, x, top, 0, 1) for x in (l[0]['bbox'][0] + 0.5, l[-1]['bbox'][2] - 0.5)) - 1 for l in low): return False
+    for l in low: page.add_redact_annot(band(l[0]['bbox'][0], l[-1]['bbox'][2], l[0]))
+    redact_keep_links(page, True, images=0, graphics=0, text=0); _PAGE.clear()
+    for l in low: draw(page, l[0]['origin'][0], l[0]['origin'][1] + dy, [(ch, s) for s in l for ch in s['text']], tracking(l))
+    return True
 
 
 def free_right(page, spans):
@@ -533,16 +557,51 @@ def free_right(page, spans):
     # the page's left text margin mirrored (unified p7: a right-column heading at x 442 mirrored its own x to 400)
     edge = page.rect.width - max(min([r.x0 for r, t in cached(page)['lines'] if t.strip()] + [b.x0]), 20)
     for r, t in cached(page)['lines']:
-        if r.x0 >= b.x1 - 1 and r.y0 < b.y1 and r.y1 > b.y0 and t.strip(): edge = min(edge, r.x0 - 6)
+        # 2 em short of the next text: nearer, joined() reads both as one line and the next edit wraps under this one's
+        # left edge (logistics card titles 2026-12-18: card 3's "Analytics" landed under card 2)
+        if r.x0 >= b.x1 - 1 and r.y0 < b.y1 and r.y1 > b.y0 and t.strip(): edge = min(edge, r.x0 - max(6, 2 * spans[0]['size']))
     # a picture or a drawn shape beside the label stops it too (practo cover 2026-12-08: the renamed title ran over the
     # shield icon and the photo); one that holds the label is its background, not an obstacle
     for r in cached(page)['rects'] + cached(page)['images']:
         if r.x0 >= b.x1 - 1 and r.y0 < b.y1 and r.y1 > b.y0 and not r.contains(b): edge = min(edge, r.x0 - 6)
     # a card drawn as a picture holds the label: its right padding mirrors the left (leonardo p3 2026-12-10: the white
     # card with its shadow is one image; a renamed line ran past it onto the Cobalt band)
+    # ...never left of where the label already ends: then the picture is a background (multimodal logistics p2 2026-12-18:
+    # a 40 % page graphic running off the page set the edge at 567, left of the card title's own start at 618)
     for r in cached(page)['images']:
-        if r.contains(b) and r.get_area() < 0.5 * page.rect.get_area(): edge = min(edge, r.x1 - max(6, b.x0 - r.x0))
+        if r.contains(b) and r.get_area() < 0.5 * page.rect.get_area() and r.x1 - max(6, b.x0 - r.x0) >= b.x1: edge = min(edge, r.x1 - max(6, b.x0 - r.x0))
+    # a card drawn as a filled path (an arrow shape) holds the label: same padding right as left
+    # ...measured to its inside edge at the label's height, not its box (multimodal p2: a slanted chevron, the renamed
+    # title ran over the diagonal)
+    card = card_of(page, b)
+    if card:
+        lim = b.x0 + min(ray(card, b.x0, yy, 1, 0) for yy in (b.y0 + 0.5, b.y1 - 0.5)) - 0.5 * spans[0]['size']
+        if lim >= b.x1: edge = min(edge, lim)
     return edge
+
+
+def card_of(page, r):
+    """The smallest filled shape (a drawn card) holding `r`, or None."""
+    cards = [d for d in page.get_drawings() if d.get('fill') and d['rect'].contains(r) and d['rect'].get_area() < 0.1 * page.rect.get_area()]
+    return min(cards, key=lambda d: d['rect'].get_area(), default=None)
+
+
+def ray(d, x, y, dx, dy):
+    """Distance from (x, y), going right (dx=1) or down (dy=1), to the nearest edge of drawing d (curves as chords)."""
+    best = float('inf')
+    for it in d['items']:
+        if it[0] == 're': r = it[1]; pts = [r.tl, r.tr, r.br, r.bl, r.tl]
+        elif it[0] == 'qu': q = it[1]; pts = [q.ul, q.ur, q.lr, q.ll, q.ul]
+        else: pts = [q for q in it[1:] if hasattr(q, 'x')]
+        for a, b in zip(pts, pts[1:]):
+            if dx:
+                if a.y == b.y or (a.y - y) * (b.y - y) > 0: continue
+                t = a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y) - x
+            else:
+                if a.x == b.x or (a.x - x) * (b.x - x) > 0: continue
+                t = a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x) - y
+            if t > 0: best = min(best, t)
+    return best
 
 
 def exact_first(lines, old):
@@ -702,10 +761,13 @@ def apply_edit(page, e):
         # a whole line of a stacked centred label (ushering p3 cloud: "Cloud Platform Services for" / "Kubernetes® Solutions",
         # both centred): the new line is centred on the old line's centre, not drawn from its left edge
         c = (spans[0]['bbox'][0] + right) / 2; sz = spans[0]['size']
-        if text.strip() == e['old'].strip() and any(
+        # also a name inside a one-line centred label (logistics p2 2026-12-18: "CPaaS & Customer Interaction Solutions
+        # (Via Kaleyra)" over its centred text grew left onto the hexagon icon): the whole line is re-centred
+        whole = chars[:i] + new_tail
+        if (text.strip() == e['old'].strip() or (not rest and not prev)) and any(
                 0.5 < abs(l[0]['origin'][1] - y) < 2.2 * sz and abs((l[0]['bbox'][0] + l[-1]['bbox'][2]) / 2 - c) < 3   # 3: a line's trailing space moves its centre 2 pt (red-cross p1)
                 and abs(l[0]['bbox'][0] - spans[0]['bbox'][0]) > 3 for l in orig):
-            w = width(new_tail) + tc * len(new_tail); nx = c - w / 2
+            w = width(whole) + tc * len(whole); nx = c - w / 2
             lb = pymupdf.Rect(spans[0]['bbox'][0], spans[0]['bbox'][1], right, spans[0]['bbox'][3])
             # inside its card (banca-widiba p9 "Customer Interaction Platform" ran over the label's outline): the label's
             # lines are set smaller together, centred (at most 25 %, with [fit:shrink]); else left to the layout below
@@ -720,19 +782,22 @@ def apply_edit(page, e):
                 if 'shrink' in e.get('fit', '') and f >= 0.75: break
             else:
                 if card and f < 1 and ('shrink' not in e.get('fit', '') or f < 0.75): f = 0
+            # no card, [fit:shrink]: back toward the source line's width, at most 15 % (logistics p2 2026-12-18: the
+            # re-centred label touched the hexagon icons on both sides)
+            if not card and 'shrink' in e.get('fit', '') and w > lb.width: f = max(0.85, lb.width / w)
             if f and nx >= 0 and nx + w <= page.rect.width:
                 mates = [l for l in orig if 0.5 < abs(l[0]['origin'][1] - y) < 2.2 * sz and (card + (-1, -1, 1, 1)).contains(
-                         pymupdf.Rect(l[0]['bbox'][0], l[0]['bbox'][1], l[-1]['bbox'][2], l[-1]['bbox'][3]))] if f < 1 else []
+                         pymupdf.Rect(l[0]['bbox'][0], l[0]['bbox'][1], l[-1]['bbox'][2], l[-1]['bbox'][3]))] if f < 1 and card else []
                 for l in [None] + mates:
-                    t = new_tail if l is None else [(ch, s) for s in l for ch in s['text']]
+                    t = whole if l is None else [(ch, s) for s in l for ch in s['text']]
                     if f < 1: t = [(ch, dict(s, size=s['size'] * f)) for ch, s in t]
                     ww = width(t) + tc * f * len(t)
                     cx = c if l is None else (l[0]['bbox'][0] + l[-1]['bbox'][2]) / 2
                     s0 = spans[0] if l is None else l[0]
-                    lo, hi = (min(x0, cx - ww / 2), max(right, cx + ww / 2)) if l is None else (l[0]['bbox'][0], l[-1]['bbox'][2])
+                    lo, hi = (min(spans[0]['bbox'][0], cx - ww / 2), max(right, cx + ww / 2)) if l is None else (l[0]['bbox'][0], l[-1]['bbox'][2])
                     page.add_redact_annot(band(lo, hi, s0)); redact_keep_links(page, True, images=0, graphics=0, text=0); _PAGE.clear()
                     draw(page, cx - ww / 2, y if l is None else l[0]['origin'][1], t, tc * f)
-                return 'applied (centred label line re-centred)' if f == 1 else f'applied (centred label set at {f:.0%} in its card)'
+                return 'applied (centred label line re-centred)' if f == 1 else f'applied (centred label set at {f:.0%}' + (' in its card)' if card else ')')
         # a centred paragraph (leonardo p7 2026-12-10: three centred lead lines, the first grew by the new name and was
         # wrapped from its left edge, the rest left where they were): its lines are re-wrapped together, each new line
         # centred on the paragraph's centre, on the old baselines, never more lines than before (else the usual layout)
@@ -852,7 +917,11 @@ def apply_edit(page, e):
             # sidebar): a text line just above or below starts at the same left edge
             column = any(t.strip() and abs(r.x0 - lx) < 1.5 and not (r.y0 < b[3] and r.y1 > b[1]) and min(abs(r.y0 - b[3]), abs(b[1] - r.y1)) < 1.5 * lh
                          for r, t in cached(page)['lines'])
-            if nx >= 20 and not column and not any(r.x1 > nx - 6 and r.x0 < lx - 1 and r.y0 < b[3] and r.y1 > b[1] and t.strip() for r, t in cached(page)['lines']):
+            # never out of the card that holds it (logistics-network-planning p2 2026-12-18: "Tata Communications IoT & Edge
+            # Intelligence" grew left over its card's border)
+            lb_ = pymupdf.Rect(lx, b[1], right, b[3])
+            box = min([r for r in cached(page)['rects'] if r.contains(lb_) and r.get_area() < 0.5 * page.rect.get_area()], key=lambda r: r.get_area(), default=None)
+            if nx >= 20 and not (box and nx < box.x0 + 2) and not column and not any(r.x1 > nx - 6 and r.x0 < lx - 1 and r.y0 < b[3] and r.y1 > b[1] and t.strip() for r, t in cached(page)['lines']):
                 page.add_redact_annot(band(lx, right, spans[0])); redact_keep_links(page, True, images=0, graphics=0, text=0); _PAGE.clear()
                 draw(page, nx, y, full, tc)
                 return 'applied (line grown to the left, right edge kept)'
@@ -930,8 +999,16 @@ def apply_edit(page, e):
         if why: return why + (' (fit options tried: ' + fit + ')' if fit else '')
         for r in redact: page.add_redact_annot(r)
         redact_keep_links(page, True, images=0, graphics=0, text=0); _PAGE.clear()
+        # a one-line title centred over the text below it (logistics card titles 2026-12-18) wraps centred, not from its
+        # left edge; a left-aligned title (same left edge as the text below) keeps the plain wrap. Only an edit from the
+        # line's start: the words before the edit stay where they are
+        mid = lambda l: (l[0]['bbox'][0] + l[-1]['bbox'][2]) / 2
+        centred = i == 0 and k == 1.0 and not rest and not prev and len(lines_out) > 1 and any(
+            l is not spans and 0 < l[0]['origin'][1] - y < 3 * sz and abs(mid(l) - c) < 2 and abs(l[0]['bbox'][0] - spans[0]['bbox'][0]) > 2
+            for l in lines)
         for n, ln in enumerate(lines_out):
-            draw(page, x0 if n == 0 else para_x, y + lead * k * n, ln, tc)
+            lx = c - (width(ln) + tc * len(ln)) / 2 if centred else x0 if n == 0 else para_x
+            draw(page, lx, y + lead * k * n, ln, tc)
         out = lines_out
         if k < 1: return f'applied (paragraph set at {k:.0%} size on {len(out)} lines, fit:shrink)'
         if len(out) == 1: return 'applied' if x0 + width(out[0]) <= right + 1 else 'applied (line longer, into free space)'
@@ -997,9 +1074,16 @@ def remove_hidden(page, rows):
             else: others.append(ln)
     if not fonts: return 0 if not any(o in norm(page.get_text()) for o in olds) else None   # already removed (an earlier pass)
     if any(s['font'] in fonts and s['text'].strip() for ln in others for s in ln['spans']): return None
-    names = {f[4].encode() for f in page.get_fonts() if f[3].split('+')[-1] in fonts}
+    # resource names per stream: the page and a form can both call different fonts "T1_0" (customer-experiences p3 2026-12-18:
+    # the form's MyriadPro and the page's heading font; one name set removed the headings too)
+    own = {}
+    for f in page.get_fonts(full=True):
+        if f[3].split('+')[-1] in fonts: own.setdefault(f[-1], set()).add(f[4].encode())
     n = 0
-    for x in page.get_contents():
+    # + forms drawn straight on the page (customer-experiences p3 2026-12-18: the hidden mailto line sits in the button's Fm0)
+    forms = set(own) & {f[0] for f in page.get_xobjects() if f[2] == 0}
+    for x in page.get_contents() + sorted(forms):
+        names = own.get(x if x in forms else 0, set())
         out, ops, font, stack = [], [], None, []
         for m in TOK.finditer(page.parent.xref_stream(x)):
             kind, tok = m.lastgroup, m.group()
@@ -1012,7 +1096,7 @@ def remove_hidden(page, rows):
             else: out += ops + [tok]
             ops = []
         page.parent.update_stream(x, b''.join(out + ops))
-    # shortcut: page streams only; a hidden line inside a form stays and is reported NOT DONE below
+    # shortcut: page streams + first-level forms only; a hidden line in a nested form stays and is reported NOT DONE below
     left = [o for o in olds if o in norm(page.get_text())]
     return None if left else n
 
@@ -1151,6 +1235,9 @@ def main(src, dst, spec, hidden_only=False):
 
 
 if __name__ == '__main__':
+    _d = {'items': [('l', pymupdf.Point(0, 0), pymupdf.Point(100, 0)), ('l', pymupdf.Point(100, 0), pymupdf.Point(150, 50)),
+                    ('l', pymupdf.Point(150, 50), pymupdf.Point(0, 50))]}   # a chevron: top edge to 100, slant to (150, 50)
+    assert abs(ray(_d, 10, 20, 1, 0) - 110) < 0.01 and abs(ray(_d, 10, 5, 0, 1) - 45) < 0.01
     L = lambda t: [{'text': t}]
     assert exact_first([L('and business continuity disciplines'), L('business continuity ')], 'business continuity')[0] == L('business continuity ')
     assert exact_first([L('a b'), L('b')], 'x') == [L('a b'), L('b')]

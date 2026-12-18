@@ -12,13 +12,34 @@ over fails, on every page. Writes lightDir/wordcheck.json. Exit 1 = FAIL.
 import collections, json, os, re, sys
 import pymupdf
 
-LOGO = re.compile(r'^\s*TATA(\s+COMMUNICATIONS)?\s*$', re.I)
+# Case-sensitive: the wordmark is set in capitals; a "Tata Communications" line in mixed case is real text (an
+# eyebrow over a title, a heading, a diagram label) and must be counted.
+LOGO = re.compile(r'^\s*TATA(\s+COMMUNICATIONS)?\s*$')
+
+
+def reading_order(lines):
+    """Lines in text.json order, except that a line ending in a hyphen is followed by the line directly below it
+    (same left edge, next line down), so a word broken over two lines in one column is joined even when a line of
+    the next column comes between them in the extraction order."""
+    ls = list(lines)
+    i = 0
+    while i < len(ls) - 1:
+        a = ls[i]
+        if a['t'].rstrip().endswith('-') and a.get('bbox'):
+            ax0, ay0, ax1, ay1 = a['bbox'][:4]
+            h = max(ay1 - ay0, 1)
+            j = next((k for k in range(i + 1, len(ls)) if ls[k].get('bbox') and abs(ls[k]['bbox'][0] - ax0) < 4
+                      and 0 < ls[k]['bbox'][1] - ay0 < 2.2 * h), None)
+            if j is not None and j != i + 1: ls.insert(i + 1, ls.pop(j))
+        i += 1
+    return ls
 
 
 def words(text):
     t = text.replace('\u2019', "'").replace('\u2018', "'").replace('\u00a0', ' ').replace('\u2013', '-').replace('\u2014', '-')
     t = re.sub(r'(\w)-\s*\n\s*(\w)', r'\1-\2', t)   # a hyphenated word broken over two lines
-    return [w.lower() for w in re.findall(r"[\w©®™$€£%+#@&'./:-]+", t) if re.search(r'[\w©$€£%#@&]', w)]
+    # hyphen parts counted apart: a line-end hyphen joined to the wrong next line is not a lost word (light batch 2026-12-18)
+    return [p.lower() for w in re.findall(r"[\w©®™$€£%+#@&'./:-]+", t) for p in w.split('-') if re.search(r'[\w©$€£%#@&]', p)]
 
 
 def strip(w): return w.strip(".,:;'\"()")
@@ -43,10 +64,35 @@ def main(job, d=None):
     doc = json.load(open(os.path.join(d, 'content.json'), encoding='utf-8'))
     out = pymupdf.open(os.path.join(d, 'light.pdf'))
     res, fail, explained = [], False, []
+    allassets = json.load(open(os.path.join(d, 'assets.json'), encoding='utf-8'))
+    pics = [a for a in allassets if a.get('text')]
+    # typo fixes the user approved in <pdf>.light.json "fixes" {"old word": "new word"}: the source counts as fixed
+    # words on the source page that its text layer lacks (drawn as shapes), checked on the page picture: "source_words" {"<page>": "text"}
+    seen = (json.load(open(os.path.join(job, 'job.json'), encoding='utf-8')).get('brief') or {}).get('source_words') or {}
+    removed = (json.load(open(os.path.join(job, 'job.json'), encoding='utf-8')).get('brief') or {}).get('removed_logo') or []
+    brief = json.load(open(os.path.join(job, 'job.json'), encoding='utf-8')).get('brief') or {}
+    misread = {k: ' '.join((brief.get(key) or {}).get(k, '') for key in ('ocr_misread', 'hidden_text')) for k in {*(brief.get('ocr_misread') or {}), *(brief.get('hidden_text') or {})}}   # hidden_text: text layer words the page never shows (covered), checked on the page picture
+    fixes = {strip(k.lower()): strip(v.lower()) for k, v in ((json.load(open(os.path.join(job, 'job.json'), encoding='utf-8')).get('brief') or {}).get('fixes') or {}).items()}
     for p in tj['pages']:
         n = p['page']
         if n > len(out) or doc['pages'][n - 1].get('keep_source'): continue
-        src = collections.Counter(strip(w) for w in words('\n'.join(l['t'] for l in p['lines'] if not LOGO.match(l['t']))))
+        # a line drawn twice at the same place (fake bold / shadow, CTI 2026-12-18) is one line on the page
+        # (within 1.5pt: rounding split the threat report's 944.3 / 944.8 copies, 2026-12-18)
+        same = lambda a, b: a['t'] == b['t'] and all(abs(x - y) <= 1.5 for x, y in zip(a.get('bbox') or (), b.get('bbox') or ()))
+        lines = p['lines'] if p['ocr'] else [l for i, l in enumerate(p['lines']) if not any(same(l, m) for m in p['lines'][:i])]
+        if p['ocr']:   # a flattened page: a line inside a picture the page uses is shown by that picture (retail 2026-12-18)
+            boxes = [a['bbox'] for a in allassets if a['id'].startswith(f'p{n}-') and f'"{a["id"]}"' in json.dumps(doc['pages'][n - 1])]
+            inside = lambda bb: bb and any(x0 <= (bb[0] + bb[2]) / 2 <= x1 and y0 <= (bb[1] + bb[3]) / 2 <= y1 for x0, y0, x1, y1 in boxes)
+            lines = [l for l in lines if not inside(l.get('bbox'))]   # bbox to the point: a 0.1pt offset copy is the same line
+        src = collections.Counter(fixes.get(strip(w), strip(w)) for w in words('\n'.join(l['t'] for l in reading_order(lines) if not LOGO.match(l['t']))))
+        src.update(strip(w) for w in words(seen.get(str(n), '')))
+        src.subtract(strip(w) for w in words(misread.get(str(n), ''))); src = +src   # OCR misreads, checked on the page picture
+        # a legacy logo lockup removed by rule ("removed_logo": its words, on every page that has them)
+        for t in removed:
+            if all(src[strip(w)] for w in words(t)): src.subtract(strip(w) for w in words(t)); src = +src
+        used = json.dumps(doc['pages'][n - 1])   # a map cut ('map') carries its labels in the picture
+        for a in pics:
+            if f'"{a["id"]}"' in used: src -= collections.Counter(strip(w) for w in words(a['text']))
         got = collections.Counter(strip(w) for w in words(out[n - 1].get_text()))
         miss, extra = src - got, got - src
         miss.pop('', None); extra.pop('', None)

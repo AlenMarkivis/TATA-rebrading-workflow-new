@@ -25,7 +25,7 @@ const CFG = { models: { sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5', de
   // one Check call -> at most one repair build -> script gates -> delivery. No advisor call, no recheck call, no repair
   // loops. A file whose content gates pass is delivered; design remarks left over go with it as a list (QA.md), they
   // do not hold it back. Only content faults and open client questions do.
-  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, 'light-designer': 1_500_000 /* renders and looks at every page a few times */, qa: 1_300_000 /* globalrapide 2026-12-10: two QA calls stopped at 1.21M and 1.17M of 1.17M (14 pages) */ } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
+  simple: true, buildMins: 20, maxBudget: 60, callMins: 6 /* one agent call: the longest good one took 2 min; a recheck hung for 17 (Retail 2026-12-08) */, callCap: { proofreader: 100_000, look: 250_000, advisor: 300_000, builder: 400_000, recheck: 350_000, 'light-designer': 3_000_000 /* renders and looks at every page a few times */, qa: 1_300_000 /* globalrapide 2026-12-10: two QA calls stopped at 1.21M and 1.17M of 1.17M (14 pages) */ } /* a runaway stop, not a budget: for a PDF of up to 12 pages, more in proportion (batch 2026-12-08: tighter fixed caps cut off five working calls) */, minPerPage: 1.7 /* user 2026-12-08: about 10 minutes for a 6-page document */, minBudget: 10 /* user 2026-12-05: 1-2 page PDFs ran out at 3-6 min */, builderTurns: 14 /* retail 2026-12-07: 10 ran out before any setting changed */, qcLimit: 20, wide: Math.max(1, Math.min(8, Math.floor(os.cpus().length / 2))), narrow: 3 };
 const OUT = path.join(ROOT, 'output');
 const PY = ['python', '-P', '-E'];
 // Windows: npm installs claude as a .cmd shim, which spawn() can't run without a shell
@@ -39,7 +39,10 @@ const writeJ = (f, o) => fs.writeFileSync(f, JSON.stringify(o, null, 1));
 
 function sh(cmd, args, { input, ok = [0], onLine, killAfterMs } = {}) {
   return new Promise((res) => {
-    const p = spawn(cmd === 'claude' ? CLAUDE : cmd, args, { cwd: ROOT, windowsHide: true });
+    // an agent's long command (a render under load) must run in the foreground: in -p nothing reports a background task
+    // back, and the call waited until it was stopped (light batch 2026-12-18: cdn, kaleyra-tx-hub silent for 30+ min)
+    const env = cmd === 'claude' ? { ...process.env, BASH_DEFAULT_TIMEOUT_MS: '600000', BASH_MAX_TIMEOUT_MS: '900000', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' } : process.env;
+    const p = spawn(cmd === 'claude' ? CLAUDE : cmd, args, { cwd: ROOT, windowsHide: true, env });
     p.on('error', (e) => res({ code: -1, out: '', err: String(e), ok: false }));
     let out = '', err = '', buf = '', late = false;
     // the whole tree on Windows (globalrapide 2026-12-10: a stopped QA call left its `design.py list` running for 10+ min,
@@ -89,7 +92,7 @@ async function agent(job, role, task, { model, tools, turns }) {
   if (mine >= jobCap) throw Object.assign(new Error(`token cap ${(jobCap / 1e6).toFixed(2)}M reached (${(mine / 1e6).toFixed(2)}M this run)`), { escalate: true });
   // agent time only (user 2026-12-08: files were stopped by the clock while a script build hung or the machine was busy)
   // this run's calls only, like the token cap (ricoh 2026-12-09: a --continue stopped before QA on the earlier runs' 10 min)
-  const mins = (job.meta.calls || []).slice(job.meta.calls_run_start || 0).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = job.meta.light ? Math.max(25, 4 * job.meta.pages.length) /* light redesign: one long designer call that renders itself */ : Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
+  const mins = (job.meta.calls || []).slice(job.meta.calls_run_start || 0).reduce((t, c) => t + (c.seconds || 0), 0) / 60, budget = job.meta.light ? Math.max(45, 6 * job.meta.pages.length) /* light redesign: one long designer call that renders itself; 25 min stopped 4-page jobs (2026-12-18) */ : Math.min(CFG.maxBudget, Math.max(CFG.minBudget, CFG.minPerPage * job.meta.pages.length));   // about 600 PDFs to do: 10 min for up to 6 pages, 1.7 min a page above that, never over an hour
   if (mins >= budget) throw Object.assign(new Error(`time budget ${budget} min reached (${mins.toFixed(0)} min) before ${role}`), { escalate: true });
   // the user's notes for this PDF (<pdf>.notes.md beside the source), given to every role
   const notes = read(job.meta.source.path.replace(/\.pdf$/i, '.notes.md'));
@@ -101,7 +104,7 @@ async function agent(job, role, task, { model, tools, turns }) {
     ...(tools.length ? ['--allowedTools', tools.join(',')] : [])];
   const t0 = Date.now();
   // live log (user 2026-12-04: watch the agents in VS Code): every step the agent takes, as it happens, no extra tokens
-  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const seen = {}; const cap = (CFG.callCap[role] || 400_000) * Math.max(1, job.meta.pages.length / 12);
+  const lf = path.join(job.dir, 'logs', `${role}.log`); let d = null, live = 0; const seen = {}; const cap = Math.max((CFG.callCap[role] || 400_000) * Math.max(1, job.meta.pages.length / 12), +process.env.TATA_TOKEN_CAP || 0);   // the user's raised cap (TATA_TOKEN_CAP) covers the call too
   fs.appendFileSync(lf, `\n===== ${new Date().toISOString()} ${role} (${CFG.models[model]}, max ${turns} turns)\n`);
   const r = await sh('claude', args, { input: prompt, killAfterMs: Math.min(/patcher|light-designer/.test(role) ? Infinity : CFG.callMins * 60_000 /* a patcher runs builds inside its call */, Math.max(60_000, (budget - mins) * 60_000)), onLine: (l) => {
     let e; try { e = JSON.parse(l); } catch { return; }
@@ -380,9 +383,11 @@ async function runJob(job) {
           const c = l.split('|').map((x) => x.trim());
           // a Protected row the user says is not a quote (kotak 2026-12-04: italic narrative auto-protected) is answered the same way
           // an auto N- row the user overrides (bajaj 2026-12-05: "IZO™ SDWAN" -> "SD-WAN", not the doubled possessive) too
-          if (/^[FPN]-\d+$/.test(c[1]) && ['Flagged', 'Protected', 'Approved'].includes(c[9]) && ans.rows?.[c[4]] != null) {
+          // a row ID key ("F-002") wins over the original text: same text, different answers (enabling p6/p9 "IZO™+" 2026-12-18)
+          const key = ans.rows?.[c[1]] != null ? c[1] : c[4];
+          if (/^[FPN]-\d+$/.test(c[1]) && ['Flagged', 'Protected', 'Approved'].includes(c[9]) && ans.rows?.[key] != null) {
             // [fit:shrink]: answered after v1, so the plan never fitted it; full size is tried first
-            done.set(c[1], ans.rows[c[4]]); c[5] = ans.rows[c[4]]; c[7] = `${c[7]}; ${by} [fit:shrink]`; c[9] = 'Approved'; return c.join(' | ').trim();
+            done.set(c[1], ans.rows[key]); c[5] = ans.rows[key]; c[7] = `${c[7]}; ${by} [fit:shrink]`; c[9] = 'Approved'; return c.join(' | ').trim();
           }
           const hex = c[3]?.match(/^Colour (#[0-9A-F]{6}) /)?.[1];
           const a = done.get(c[2]) ?? ans.colours?.[hex];
